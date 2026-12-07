@@ -1,0 +1,14 @@
+{
+	"nodes": [
+		{
+			"id": "brief",
+			"type": "text",
+			"x": -520,
+			"y": 0,
+			"width": 440,
+			"height": 320,
+			"text": "# Brief\n\nWhat this board is for, who it's for and what's decided so far.\n\nAsk your agent to set up likeit here, and it fills this in."
+		}
+	],
+	"edges": []
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#ECECE8"/></linearGradient>
+<pattern id="dots" width="48" height="48" patternUnits="userSpaceOnUse" x="100" y="100"><circle cx="24" cy="24" r="3" fill="#D3D3CD"/></pattern>
+<clipPath id="c"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+<filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity="0.12"/></filter></defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="100" y="100" width="824" height="824" fill="url(#dots)" clip-path="url(#c)"/>
+<rect x="100.5" y="100.5" width="823" height="823" rx="185" fill="none" stroke="#000" stroke-opacity="0.06" stroke-width="3"/><g filter="url(#sh)"><path d="M296 728 V472 A176 176 0 0 1 472 296 H552 A176 176 0 0 1 728 472 V552 A176 176 0 0 1 552 728 Z" fill="#0A0A0A"/></g>
+<rect x="400" y="440" width="224" height="40" rx="20" fill="#FFFFFF"/>
+<rect x="400" y="532" width="148" height="40" rx="20" fill="#FFFFFF" opacity="0.7"/></svg>

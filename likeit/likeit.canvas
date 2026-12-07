@@ -1,0 +1,777 @@
+{
+	"nodes": [
+		{
+			"id": "g-sidebar",
+			"type": "group",
+			"label": "Sidebar: tags og projekt-header",
+			"x": -40,
+			"y": -1200,
+			"width": 760,
+			"height": 980
+		},
+		{
+			"id": "g-documents",
+			"type": "group",
+			"label": "Filtyper: .md, .html og .canvas",
+			"x": -40,
+			"y": -40,
+			"width": 4560,
+			"height": 980
+		},
+		{
+			"id": "g-states",
+			"type": "group",
+			"label": "Indstillinger og tomme tilstande",
+			"x": -40,
+			"y": 1100,
+			"width": 4560,
+			"height": 980
+		},
+		{
+			"id": "g-tabs",
+			"type": "group",
+			"label": "Tabs og redigering i frames",
+			"x": -40,
+			"y": 2260,
+			"width": 6080,
+			"height": 980
+		},
+		{
+			"id": "g-home-cards",
+			"type": "group",
+			"label": "Hjem: projekter som kort",
+			"x": -40,
+			"y": 3360,
+			"width": 6080,
+			"height": 980
+		},
+		{
+			"id": "panel-group",
+			"type": "group",
+			"x": -40,
+			"y": 4540,
+			"width": 7600,
+			"height": 980,
+			"label": "Properties: Comments, Design, Motion"
+		},
+		{
+			"id": "g-update",
+			"type": "group",
+			"label": "Opdateringer: besked om ny version",
+			"x": -40,
+			"y": 5720,
+			"width": 7600,
+			"height": 980
+		},
+		{
+			"id": "g-md-comments",
+			"type": "group",
+			"label": "Kommentarer i markdown",
+			"x": -40,
+			"y": 6940,
+			"width": 4560,
+			"height": 980
+		},
+		{
+			"id": "g-md-contents",
+			"type": "group",
+			"x": -40,
+			"y": 8160,
+			"width": 3040,
+			"height": 980,
+			"label": "Contents i markdown"
+		},
+		{
+			"id": "g-live",
+			"type": "group",
+			"x": -40,
+			"y": 9380,
+			"width": 1520,
+			"height": 980,
+			"label": "Live-frames uden dev-server"
+		},
+		{
+			"id": "g-tabnav",
+			"type": "group",
+			"label": "Fanegrupper efter projekt (#16): flow",
+			"x": -560,
+			"y": 10600,
+			"width": 6600,
+			"height": 980
+		},
+		{
+			"id": "g-tabnav-old",
+			"type": "group",
+			"label": "Tidligere varianter (#16)",
+			"x": -40,
+			"y": 11820,
+			"width": 4560,
+			"height": 980
+		},
+		{
+			"id": "brief",
+			"type": "text",
+			"x": -1080,
+			"y": -1200,
+			"width": 440,
+			"height": 480,
+			"text": "# Brief\n\nlikeit-appen selv tegnet som HTML-skærme: vindue, sidebar, faner, Home, properties-panelet, indstillinger og opdateringer. Her prøver vi UI-ændringer af, før de bygges i Swift.\n\n- Koden i `../Sources/likeit` er facit. En skærm viser appen som den er, eller et forslag.\n- Vinduets chrome tegnes ét sted: `screens/window/chrome.js` og `app.css`.\n- Én gruppe per feature, med en note om varianterne og hvad der er valgt.\n\nRegler: `AGENTS.md`, `DESIGN.md`, `MOTION.md`."
+		},
+		{
+			"id": "sidebar-note",
+			"type": "text",
+			"x": -520,
+			"y": -1160,
+			"width": 440,
+			"height": 560,
+			"text": "# Sidebar\n\nValgt og bygget i `UI/FileSidebar.swift`. De fravalgte varianter ligger i `screens/archive/`.\n\n**Filtyper som tags (left):** filnavne uden endelse, og typen som et tag med fast bredde foran navnet, så navnene står på linje. Farver: md = blå, html = orange, canvas = lilla. Valgt række er en neutral grå, ikke accent.\n\n**Projekt-header (twoline):** mappenavnet, og de to nærmeste overmapper i gråt under. Den fulde sti står i tooltip.\n\nFravalgt: tags som pill, quiet og ingen tags; header som kun navn, tail og smart."
+		},
+		{
+			"id": "sidebar-left",
+			"type": "file",
+			"file": "screens/window/sidebar-left.html",
+			"x": 0,
+			"y": -1160,
+			"width": 276,
+			"height": 900
+		},
+		{
+			"id": "sources",
+			"type": "text",
+			"x": -520,
+			"y": 0,
+			"width": 440,
+			"height": 440,
+			"text": "## Kilder\n\n- Vindue: `UI/MainWindowView.swift`\n- Sidebar: `UI/FileSidebar.swift`\n- Faner: `UI/TabBarView.swift`\n- Home: `UI/HomeView.swift`\n- Settings: `UI/SettingsView.swift`\n- Farver: `Web/editor.html` + `UI/Theme.swift`\n- Markdown: `Web/editor.html` (Crepe)\n- Canvas: `Web/canvas.html`, `editor/src/canvas.js`\n\nRetter du i `screens/window/app.css` eller `chrome.js`, så `touch screens/window/*.html`. Boardet genindlæser kun frames, hvis egen fil ændres."
+		},
+		{
+			"id": "doc-md",
+			"type": "file",
+			"file": "screens/window/doc-md.html",
+			"x": 0,
+			"y": 0,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "doc-html",
+			"type": "file",
+			"file": "screens/window/doc-html.html",
+			"x": 1520,
+			"y": 0,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "doc-canvas",
+			"type": "file",
+			"file": "screens/window/doc-canvas.html",
+			"x": 3040,
+			"y": 0,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "settings",
+			"type": "file",
+			"file": "screens/window/settings.html",
+			"x": 0,
+			"y": 1140,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "no-selection",
+			"type": "file",
+			"file": "screens/window/no-selection.html",
+			"x": 1520,
+			"y": 1140,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "empty",
+			"type": "file",
+			"file": "screens/window/empty.html",
+			"x": 3040,
+			"y": 1140,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "header-twoline",
+			"type": "file",
+			"file": "screens/window/header-twoline.html",
+			"x": 360,
+			"y": -1160,
+			"width": 250,
+			"height": 900
+		},
+		{
+			"id": "tabs-note",
+			"type": "text",
+			"x": -520,
+			"y": 2300,
+			"width": 440,
+			"height": 720,
+			"text": "# Tabs og redigering\n\n**Tabs som i Figma.** Sidebaren forsvinder. Titellinjen har en hjem-tab og én tab pr. åben fil. Hjem viser seneste filer på tværs af projekter med filter og søgning, og det er derfra, man åbner filer og mapper.\n\n**Redigering i frames.** Klik vælger en frame. Dobbeltklik går ind i den, og så vælger klik det nærmeste element med `data-id`. Forælderen står stiplet. `Esc` går et niveau op.\n\n- Panelet til højre redigerer elementets inline `style`. Værdier vises som tokens (◇ space-5), og frie værdier står stiplet som *off-token*.\n- Dobbeltklik på tekst redigerer den på stedet. Kun teksten mellem tags skrives tilbage.\n- Hver ændring er en målrettet rettelse af ét tag i kildefilen, fundet via `data-id`.\n- Valget skrives til `.design/selection.json`, så agenten ved, hvad \"den her\" er.\n- Uden valg viser panelet projektets tokens."
+		},
+		{
+			"id": "tabs-home",
+			"type": "file",
+			"file": "screens/window/tabs-home.html",
+			"x": 0,
+			"y": 2300,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "tabs-canvas",
+			"type": "file",
+			"file": "screens/window/tabs-canvas.html",
+			"x": 1520,
+			"y": 2300,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "edit-select",
+			"type": "file",
+			"file": "screens/window/edit-select.html",
+			"x": 3040,
+			"y": 2300,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "edit-text",
+			"type": "file",
+			"file": "screens/window/edit-text.html",
+			"x": 4560,
+			"y": 2300,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "home-cards-note",
+			"type": "text",
+			"x": -520,
+			"y": 3400,
+			"width": 440,
+			"height": 760,
+			"text": "# Hjem: projekter som kort\n\nDen valgte retning for Home (A, projekter som kort), finpudset. De fire andre retninger ligger i `screens/archive/home-*.html`.\n\n**Besluttet**\n- Klik på et kort åbner projektets board. Har projektet flere boards, åbnes det senest brugte, og \"3 boards\" giver en menu med de andre.\n- Et projekt inde i et andet får sit eget kort med \"in landing\".\n\n**Nyt**\n- Hover: kortet løftes 2 px, \"…\" og \"Open landing ↵\" toner frem. 200 ms ease-out, kun med mus. Reduce Motion: ingen bevægelse, kun fade.\n- Egne menuer i stedet for macOS-pop-ups. De vokser ud fra knappen (150 ms).\n- Next.js-projekter viser, om dev-serveren kører.\n- Stien viser mappen, projektet ligger i, kortet fra venstre.\n- Sidste felt i gridet er \"New board\", som også tager imod en mappe.\n- Tom tilstand ved første start, med skill-kommandoen.\n\nFiler: `screens/home/cards.css` og `cards.js`. Hver frame vælger tilstand på `<html>`."
+		},
+		{
+			"id": "home-cards-v2",
+			"type": "file",
+			"file": "screens/home/home-cards.html",
+			"x": 0,
+			"y": 3400,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "home-cards-hover",
+			"type": "file",
+			"file": "screens/home/home-cards-hover.html",
+			"x": 1520,
+			"y": 3400,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "home-cards-dark",
+			"type": "file",
+			"file": "screens/home/home-cards-dark.html",
+			"x": 3040,
+			"y": 3400,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "home-cards-empty",
+			"type": "file",
+			"file": "screens/home/home-cards-empty.html",
+			"x": 4560,
+			"y": 3400,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "panel-note",
+			"type": "text",
+			"x": -520,
+			"y": 4580,
+			"width": 440,
+			"height": 820,
+			"text": "# Properties: Comments, Design, Motion\n\nPanelet i højre side får tre faner, én for hver opgave.\n\n- **Comments**: annoteringerne som i dag, delt i åbne og løste. Tallet på fanen er antallet af åbne.\n- **Design**: `DESIGN.md` og `tokens.css` ved siden af boardet. Er et element valgt i en frame, viser fanen elementets styles som i dag og skifter selv dertil.\n- **Motion**: `MOTION.md` og værdierne fra `motion.js` (durations, easings, stagger, effekter). Bevægelses-tokens fra `tokens.css` (`--ease-*`, `--duration-*`) står her og ikke under Design.\n\n**Markdown** vises som en oversigt: beskrivelsen fra front matter og så `##`-overskrifterne, der kan foldes ud én ad gangen. **Edit** åbner filen i en fane. Der redigeres ikke i panelet.\n\n**motion.js** læses, ikke køres. Appen finder `duration`, `ease`, `stagger` og nøglerne i `effects`. Er en easing forskellig fra samme token i `tokens.css`, står det som en advarsel. Det er faktisk tilfældet i landing i dag (`out` 0.2, 0.8, 0.2, 1 mod `--ease-out` 0.23, 1, 0.32, 1).\n\n**Filerne findes** i boardets mappe, uanset store/små bogstaver (`DESIGN.md`, `design.md`). Mangler de, viser fanen en tom tilstand med en prompt til agenten.\n\nÅbne spørgsmål:\n- Skal panelet være 300 px (i dag 280), så tabeller i markdown kan være der?\n- Huskes den valgte fane pr. board?"
+		},
+		{
+			"id": "panel-design",
+			"type": "file",
+			"file": "screens/panel/panel-design.html",
+			"x": 0,
+			"y": 4580,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "panel-motion",
+			"type": "file",
+			"file": "screens/panel/panel-motion.html",
+			"x": 1520,
+			"y": 4580,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "panel-comments",
+			"type": "file",
+			"file": "screens/panel/panel-comments.html",
+			"x": 3040,
+			"y": 4580,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "panel-element",
+			"type": "file",
+			"file": "screens/panel/panel-element.html",
+			"x": 4560,
+			"y": 4580,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "panel-empty",
+			"type": "file",
+			"file": "screens/panel/panel-empty.html",
+			"x": 6080,
+			"y": 4580,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "update-note",
+			"type": "text",
+			"x": -520,
+			"y": 5760,
+			"width": 440,
+			"height": 760,
+			"text": "# Opdateringer\n\nDu bestemmer, hvornår en version er ude: `latest.json` på hjemmesiden. Appen tjekker den ved start og én gang i døgnet.\n\n**Fem frames**\n\n1. **Bar:** sin egen række over topbaren. Version, en linje om hvad der er nyt, *What's new*, *Later* og *Update*.\n2. **Pill:** samme besked inde i topbaren. Mere diskret, mindre plads til noten.\n3. **Updating:** appen kører `git pull` og `./build.sh` i clonen. Spinner, en tynd fremdriftslinje og *Show log*.\n4. **Failed:** fx lokale ændringer i clonen. Hvad der gik galt, og hvad man gør.\n5. **Toast:** én gang ved start, på den fane man står i (her Home).\n\nBlå kun på prikken. Teksten er 16px, knapperne som resten af Home.\n\n**Vælg:** bar eller pill?"
+		},
+		{
+			"id": "update-bar",
+			"type": "file",
+			"file": "screens/home/home-update-bar.html",
+			"x": 0,
+			"y": 5760,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "update-pill",
+			"type": "file",
+			"file": "screens/home/home-update-pill.html",
+			"x": 1520,
+			"y": 5760,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "update-updating",
+			"type": "file",
+			"file": "screens/home/home-update-updating.html",
+			"x": 3040,
+			"y": 5760,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "update-failed",
+			"type": "file",
+			"file": "screens/home/home-update-failed.html",
+			"x": 4560,
+			"y": 5760,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "update-toast",
+			"type": "file",
+			"file": "screens/home/home-update-toast.html",
+			"x": 6080,
+			"y": 5760,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "md-comments-note",
+			"type": "text",
+			"x": -520,
+			"y": 6980,
+			"width": 440,
+			"height": 820,
+			"text": "# Kommentarer i markdown\n\nKommentarer på tekst i et `.md`-dokument, så agenten kan se præcis hvor. De gemmes i samme `.design/annotations.json` som boardets, med teksten som anker (citat + lidt tekst før og efter + linjenummer som hint). Filen selv røres ikke.\n\n**Tre frames**\n\n1. **Panel:** highlight i teksten med nummer, listen til højre. Valgt kommentar står kraftigere begge steder. Nr. 4 er en kommentar, hvis tekst er ændret: den bliver i listen som *Text not found · near line 120*.\n2. **Markering:** markér tekst → *Comment*-knap under markeringen (også højreklik og ⌥⌘C). Kladden åbner øverst i panelet; ⌘↵ gemmer.\n3. **Afsnit (A):** når markøren ikke står i teksten (Esc), eller via *Comment*-knappen: musen markerer et afsnit, et klik kommenterer det hele.\n\nTeksten i kommentarer er 16px, citat og meta 12–13px. Løste kommentarer har ingen highlight.\n\n**Vælg:** passer panelets bredde (340px), og skal nummeret stå i teksten eller kun i panelet?"
+		},
+		{
+			"id": "md-comments-panel",
+			"type": "file",
+			"file": "screens/comments/md-comments-panel.html",
+			"x": 0,
+			"y": 6980,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "md-comments-select",
+			"type": "file",
+			"file": "screens/comments/md-comments-select.html",
+			"x": 1520,
+			"y": 6980,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "md-comments-block",
+			"type": "file",
+			"file": "screens/comments/md-comments-block.html",
+			"x": 3040,
+			"y": 6980,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "md-contents-note",
+			"type": "text",
+			"x": -520,
+			"y": 8200,
+			"width": 440,
+			"height": 760,
+			"text": "# Contents i markdown\n\nHøjre panel på et `.md` får to faner, **Contents** og **Annotations**, tegnet som boardets faner.\n\n1. **Contents** er valgt, hver gang en fil åbnes. Øverst ord og tokens, så H1–H3 indrykket efter niveau. Sektionen du læser, har en grå tone, og et klik scroller teksten derhen.\n2. **Annotations** er listen som i dag. Panelet skifter selv hertil, når du gemmer en annotering, klikker på en markeret passage eller trykker A.\n\nFanen findes kun, når filen har mindst to overskrifter. Ellers er panelet som i dag: kun Annotations, og kun når der er annoteringer.\n\nOrd og tokens er appens egen `OpenDocument.stats(for:)`: ord uden kodeblokke, tokens ≈ hele filen / 4.\n\n**Valgt og bygget:** grå tone på den aktuelle sektion, som en valgt række i sidebaren (blå bruges ikke til valg). Koden er `editor/src/panel.js` og `toc.js`."
+		},
+		{
+			"id": "md-contents",
+			"type": "file",
+			"file": "screens/comments/md-contents.html",
+			"x": 0,
+			"y": 8200,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "md-contents-annotations",
+			"type": "file",
+			"file": "screens/comments/md-contents-annotations.html",
+			"x": 1520,
+			"y": 8200,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "live-note",
+			"type": "text",
+			"x": -520,
+			"y": 9420,
+			"width": 440,
+			"height": 640,
+			"text": "# Live-frames uden dev-server\n\nEt board med live-frames, hvor dev-serveren ikke kører. I dag står \"No dev server … pnpm dev\" i 32px i hver eneste frame, og kommandoen er altid `pnpm dev`.\n\n- **Én banner** øverst på boardet med host, kommando og Copy. Den kommer efter 4 sekunder uden svar, som i dag, og forsvinder af sig selv, når siderne svarer.\n- **Rigtig kommando** fra lockfilen ved projektets `package.json`, også når boardet ligger i `likeit/`: `pnpm dev`, `npm run dev`, `yarn dev` eller `bun dev`.\n- **Rolige frames:** host og \"Not running\". Teksten holder sin størrelse på skærmen som labels og skrumper kun i smalle frames.\n- Flere dev-servere på ét board nævnes i samme linje. **Copy** kopierer `cd '<projektmappe>' && pnpm dev`, så det virker, uanset hvor terminalen står.\n\nBygget: `CanvasController.devServer` og `renderServerBanner` i `editor/src/canvas.js`."
+		},
+		{
+			"id": "live-no-server",
+			"type": "file",
+			"file": "screens/live/live-no-server.html",
+			"x": 0,
+			"y": 9420,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "tabnav-projects-projects",
+			"type": "file",
+			"file": "screens/window/tabs-nav-projects-projects.html",
+			"x": 0,
+			"y": 11860,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "tabnav-projects-folder",
+			"type": "file",
+			"file": "screens/window/tabs-nav-projects-folder.html",
+			"x": 1520,
+			"y": 11860,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "tabnav-projects-folder-label",
+			"type": "file",
+			"file": "screens/window/tabs-nav-projects-folder-label.html",
+			"x": 3040,
+			"y": 11860,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "tabnav-projects-folder-tint",
+			"type": "file",
+			"file": "screens/window/tabs-nav-projects-folder-tint.html",
+			"x": 1520,
+			"y": 10640,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "tabnav-group-menu",
+			"type": "file",
+			"file": "screens/window/tabs-nav-group-menu.html",
+			"x": 3040,
+			"y": 10640,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "tabnav-group-hover",
+			"type": "file",
+			"file": "screens/window/tabs-nav-group-hover.html",
+			"x": 4560,
+			"y": 10640,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "tabnav-doc",
+			"type": "file",
+			"file": "docs/tab-groups.md",
+			"x": -520,
+			"y": 10640,
+			"width": 440,
+			"height": 900
+		},
+		{
+			"id": "tabnav-projects-tint",
+			"type": "file",
+			"file": "screens/window/tabs-nav-projects-tint.html",
+			"x": 0,
+			"y": 10640,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "g-firstrun",
+			"type": "group",
+			"label": "Første opstart (#8, #10, #11): forslag",
+			"x": -560,
+			"y": 13040,
+			"width": 4560,
+			"height": 1350
+		},
+		{
+			"id": "firstrun-home",
+			"type": "file",
+			"file": "screens/home/home-first-run.html",
+			"x": -520,
+			"y": 13100,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "firstrun-home-dark",
+			"type": "file",
+			"file": "screens/home/home-first-run-dark.html",
+			"x": 1000,
+			"y": 13100,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "firstrun-settings",
+			"type": "file",
+			"file": "screens/window/settings-revised.html",
+			"x": 2520,
+			"y": 13100,
+			"width": 1440,
+			"height": 1250
+		},
+		{
+			"id": "g-home-re",
+			"type": "group",
+			"label": "Home: roligere (forslag)",
+			"x": -40,
+			"y": 14630,
+			"width": 6080,
+			"height": 980
+		},
+		{
+			"id": "home-re-note",
+			"type": "text",
+			"text": "# Home: roligere (forslag)\n\nHome er blevet uoverskuelig: hver mappe, der er åbnet en fil fra, er et kort, også mapper inde i hinanden og mapper uden board. Tre retninger. **A med sidebillede er valgt og bygget** (#76, `UI/HomeView.swift`, `UI/HomeCovers.swift`).\n\n**Fælles for alle tre**\n- Et board er et kort med minimap. En mappe uden board (noter, kode) er en række, ikke et kort.\n- Farve kun på filens type. Hvad en mappe indeholder, står som én grå linje: \"9 pages · 1 note\".\n- Toppen har søgning, Open… og én New-menu (board, note, fra Next.js).\n- Recent viser filer, Projects viser steder.\n\n**A: Boards og mapper**\nBoards som fire kort pr. række, mapper uden board som en stille liste nedenunder.\n\n**B: Én liste**\nAlt i én liste, grupperet efter hvor det ligger. En mappe inde i en anden står indrykket under den. Mapper, der kun rummer andre projekter, er overskrifter.\n\n**C: To kolonner**\nSeneste filer til venstre, boards og mapper til højre. Hver halvdel af Home.\n\nFiler: `screens/home/redesign.css` og `redesign.js`. Hver frame vælger retning med `data-variant` på `<html>`. Data er opdigtede private mapper.\n\n**A med sidebillede**\nSom A, men kortet viser en af boardets sider som et ark på grå bund: den side, der er sat som forside, ellers den første. En side på ét skærmbillede ligger hel i midten; en længere starter foroven og løber ud over bunden. Appen laver allerede billederne. Boards med localhost-frames har ingen billeder og beholder minimappet. Uden Recent: boards og mapper er alligevel sorteret efter senest åbnet.",
+			"x": -520,
+			"y": 14670,
+			"width": 440,
+			"height": 820
+		},
+		{
+			"id": "home-re-a",
+			"type": "file",
+			"file": "screens/home/home-re-a.html",
+			"x": 0,
+			"y": 14670,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "home-re-b",
+			"type": "file",
+			"file": "screens/home/home-re-b.html",
+			"x": 1520,
+			"y": 14670,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "home-re-c",
+			"type": "file",
+			"file": "screens/home/home-re-c.html",
+			"x": 3040,
+			"y": 14670,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "home-re-a-cover",
+			"type": "file",
+			"file": "screens/home/home-re-a-cover.html",
+			"x": 4560,
+			"y": 14670,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "g-usage",
+			"type": "group",
+			"label": "Brugsdata: vi spørger først (#78)",
+			"x": -40,
+			"y": 15850,
+			"width": 4560,
+			"height": 980
+		},
+		{
+			"id": "usage-note",
+			"type": "text",
+			"x": -520,
+			"y": 15890,
+			"width": 440,
+			"height": 900,
+			"text": "# Brugsdata: vi spørger først (#78)\n\nT3 Code fik en del høvl i november, fordi deres måling bare var slået til, uden at nogen fik det at vide. Så her er den slået fra, indtil man selv siger ja.\n\n**Tre frames**\n\n1. **Onboarding:** første gang man åbner appen, oven på den tomme Home.\n2. **Eksisterende brugere:** én gang efter opdateringen. Den siger, at det er nyt, og at vi ikke har talt noget før.\n3. **Settings:** en ny sektion, *Usage data*, lige over About. En kontakt og en knap til hele listen på likeit.website (begge dialoger peger herhen).\n\nDe samme to lister begge steder: hvad vi tæller, og hvad vi aldrig sender. *No thanks* er en ghost-knap uden kant, og ja-knappen har kant men ingen blå.\n\n**Åbent**\n\n- Intet om folks AI: prompts, forbrug, skills og MCP står på listen over det, vi aldrig sender. Så tæller vi heller ikke watch mode eller valget af agent i Settings (medmindre vi finder en snævrere formulering).\n- Filtyper tæller vi som faste kategorier (markdown, HTML, board, billede, kode, andet). Aldrig den rå filendelse eller navnet.\n- De fem ting vi tæller er et bud. Listen skal passe præcis med koden og med `TELEMETRY.md`.\n- \"Your IP address\" holder kun, hvis PostHog er sat til at smide IP'er væk."
+		},
+		{
+			"id": "usage-onboarding",
+			"type": "file",
+			"file": "screens/home/home-usage-onboarding.html",
+			"x": 0,
+			"y": 15890,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "usage-existing",
+			"type": "file",
+			"file": "screens/home/home-usage-existing.html",
+			"x": 1520,
+			"y": 15890,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "usage-settings",
+			"type": "file",
+			"file": "screens/window/settings-usage.html",
+			"x": 3040,
+			"y": 15890,
+			"width": 1440,
+			"height": 900
+		}
+	],
+	"edges": [
+		{
+			"id": "e-settings",
+			"fromNode": "doc-md",
+			"fromSide": "bottom",
+			"toNode": "settings",
+			"toSide": "top",
+			"label": "⌘, eller tandhjulet"
+		},
+		{
+			"id": "e-update-1",
+			"fromNode": "update-bar",
+			"toNode": "update-updating",
+			"fromElement": "update-go",
+			"label": "Update"
+		},
+		{
+			"id": "e-update-2",
+			"fromNode": "update-updating",
+			"toNode": "update-failed",
+			"label": "Pull or build fails"
+		},
+		{
+			"id": "e-md-comment",
+			"fromNode": "md-comments-select",
+			"toNode": "md-comments-panel",
+			"fromElement": "comment-button",
+			"label": "Comment"
+		},
+		{
+			"id": "e-tabnav-projects-in",
+			"fromNode": "tabnav-projects-projects",
+			"fromSide": "right",
+			"toNode": "tabnav-projects-folder",
+			"toSide": "left",
+			"label": "Klik projekt"
+		},
+		{
+			"id": "e-tabnav-group-menu",
+			"fromNode": "tabnav-projects-folder-tint",
+			"toNode": "tabnav-group-menu",
+			"label": "Højreklik på gruppenavn"
+		},
+		{
+			"id": "e-tabnav-group-hover",
+			"fromNode": "tabnav-projects-folder-tint",
+			"toNode": "tabnav-group-hover",
+			"label": "Hover på foldet gruppe"
+		},
+		{
+			"id": "e-tabnav-tint-in",
+			"fromNode": "tabnav-projects-tint",
+			"fromSide": "right",
+			"toNode": "tabnav-projects-folder-tint",
+			"toSide": "left",
+			"label": "Klik på projekt"
+		},
+		{
+			"id": "e-tabnav-tint-up",
+			"fromNode": "tabnav-projects-folder-tint",
+			"fromSide": "top",
+			"toNode": "tabnav-projects-tint",
+			"toSide": "top",
+			"label": "Pil tilbage"
+		},
+		{
+			"id": "e-usage-1",
+			"fromNode": "usage-onboarding",
+			"toNode": "usage-settings",
+			"fromElement": "usage-hint",
+			"label": "Settings"
+		},
+		{
+			"id": "e-usage-2",
+			"fromNode": "usage-existing",
+			"toNode": "usage-settings",
+			"fromElement": "usage-hint",
+			"label": "Settings"
+		}
+	]
+}

@@ -1,0 +1,170 @@
+/* The annotations list (notes-panel.js), the same on the board, in markdown documents
+   and on pages in their own tab. Colors from the runtime tokens. */
+
+.notes-list { display: grid; gap: 8px; padding: 12px 14px 14px; font-size: 13px; color: var(--color-foreground); }
+.notes-list h4 { margin: 0; font-size: 12px; font-weight: 600; color: var(--color-foreground); display: flex; justify-content: space-between; align-items: center; }
+.notes-list h4 small { font-weight: 400; color: var(--color-muted-foreground); font-size: 12px; }
+.notes-list .note { margin: 0; color: var(--color-muted-foreground); }
+.notes-list .add { justify-self: start; padding: 0; border: 0; background: none; color: var(--color-secondary-foreground); font: 12px var(--font-body); cursor: pointer; }
+.notes-list .copy-row { display: flex; align-items: center; gap: 12px; }
+.notes-list .copy-hint { font-size: 12px; color: var(--color-muted-foreground); }
+.notes-list .copy {
+  justify-self: start;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: 500 13px var(--font-body);
+  cursor: pointer;
+}
+.notes-list .comment { display: grid; gap: 4px; padding: 8px; margin: 0 -8px; border-radius: 8px; cursor: pointer; }
+.notes-list .comment:hover, .notes-list .comment.active { background: var(--color-muted); }
+.notes-list .comment.picked { background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
+.notes-list .comment-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.notes-list .comment-n { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50% 50% 50% 0; background: var(--color-primary); color: var(--color-on-primary); font: 600 12px var(--font-body); }
+.notes-list .comment.resolved .comment-n { background: var(--color-muted-foreground); }
+.notes-list .comment-where { flex: 1; min-width: 0; font: 12px var(--font-mono); color: var(--color-secondary-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notes-list .comment-actions { display: flex; gap: 12px; }
+.notes-list .comment-actions button { padding: 0; border: 0; background: none; color: var(--color-muted-foreground); font: 12px var(--font-body); cursor: pointer; }
+.notes-list .comment-actions button:hover { color: var(--color-foreground); }
+.notes-list .comment-actions button.copied { color: var(--color-primary); }
+.notes-list .comment-note { margin: 0; font-size: 14px; line-height: 1.4; color: var(--color-foreground); overflow-wrap: anywhere; white-space: pre-wrap; }
+.notes-list .copy-all { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--color-muted-foreground); }
+.notes-list .comment-edit {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  padding: 6px 8px;
+  border: 1px solid var(--color-primary);
+  border-radius: 6px;
+  outline: 0;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font: 14px/1.4 var(--font-body);
+}
+.notes-list .comment.resolved .comment-note { color: var(--color-muted-foreground); }
+.notes-list .comment-done { margin: 0; font-size: 12px; color: var(--color-muted-foreground); }
+
+/* A note the agent is working on (watch mode): a slow ring in the accent around its pin,
+   its number in the panel and its number in markdown. A ring, not a scale: a board pin's
+   transform keeps it at screen size. The phase comes from pulsePhase(). */
+.pin.working, .notes-list .comment.working .comment-n, .md-comment-n.working { animation: likeit-working 2s ease-out infinite; }
+@keyframes likeit-working {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 55%, transparent), 0 2px 6px rgb(0 0 0 / 0.25); }
+  to { box-shadow: 0 0 0 8px transparent, 0 2px 6px rgb(0 0 0 / 0.25); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pin.working, .notes-list .comment.working .comment-n, .md-comment-n.working {
+    animation: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 40%, transparent), 0 2px 6px rgb(0 0 0 / 0.25);
+  }
+}
+.notes-list .comment-reply { margin: 0; padding-left: 8px; border-left: 2px solid var(--color-border); font-size: 13px; color: var(--color-secondary-foreground); overflow-wrap: anywhere; }
+.notes-list .comment-reply a { color: var(--color-foreground); text-decoration: underline; text-decoration-color: var(--color-muted-foreground); text-underline-offset: 2px; cursor: pointer; }
+.notes-list .comment-reply code { padding: 0 3px; border-radius: 3px; background: var(--color-muted); font: 12px var(--font-mono); }
+
+/* The panel around it on a document or page, as the board's #props: 300 px on the
+   right, its head with the hide toggle, and the toggle floating in the corner when hidden. */
+.likeit-notes {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 300px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font: 13px var(--font-body);
+}
+.likeit-notes .panel-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 4px 0 14px; border-bottom: 1px solid var(--color-border); font-size: 13px; font-weight: 600; }
+.likeit-notes .panel-title { display: flex; align-items: center; gap: 6px; }
+/* Tabs in the panel head: the board's Annotations, Agents, Design, Motion and a document's
+   Contents, Annotations. After .likeit-notes .panel-head, which has the same weight. */
+.panel-head:has(.panel-tabs) { padding-left: 8px; padding-right: 4px; }
+.panel-tabs { display: flex; align-self: stretch; gap: 0; min-width: 0; }
+.panel-tab { position: relative; display: flex; align-items: center; gap: 5px; padding: 0 5px; border: 0; background: none; font: 500 13px var(--font-body); color: var(--color-muted-foreground); cursor: pointer; }
+.panel-tab:hover { color: var(--color-foreground); }
+.panel-tab.on { color: var(--color-foreground); }
+.panel-tab.on::after { content: ""; position: absolute; left: 5px; right: 5px; bottom: -1px; height: 2px; border-radius: 1px; background: var(--color-foreground); }
+.likeit-notes .notes-body { flex: 1; overflow: auto; scrollbar-gutter: stable; }
+.panel-count { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; display: grid; place-items: center; border-radius: 9px; background: var(--color-primary); color: var(--color-on-primary); font: 600 12px var(--font-body); }
+.likeit-notes .panel-toggle, .notes-show { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--color-secondary-foreground); cursor: pointer; }
+.likeit-notes .panel-toggle:hover { background: var(--color-muted); color: var(--color-foreground); }
+.notes-show { position: fixed; top: 8px; right: 8px; z-index: 10; display: flex; gap: 4px; width: auto; min-width: 28px; padding: 0 6px; border: 1px solid var(--color-border); background: var(--color-background); }
+.notes-show:hover { color: var(--color-foreground); }
+
+/* Contents of a markdown document (toc.js): its words and tokens, then its H1–H3 headings,
+   indented by level. The section being read is a neutral tint, like a selected sidebar row. */
+.toc-stats { margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--color-border); font-size: 13px; color: var(--color-secondary-foreground); font-variant-numeric: tabular-nums; }
+.toc-stats:empty { display: none; }
+.toc { display: grid; gap: 1px; padding: 8px; }
+.toc-item { display: block; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; font: 13px/18px var(--font-body); color: var(--color-secondary-foreground); text-align: left; text-wrap: pretty; overflow-wrap: anywhere; cursor: pointer; }
+.toc-item:hover { background: var(--color-muted); color: var(--color-foreground); }
+.toc-item.on { background: color-mix(in srgb, var(--color-foreground) 9%, transparent); color: var(--color-foreground); font-weight: 500; }
+@media (prefers-color-scheme: dark) { .toc-item.on { background: color-mix(in srgb, var(--color-foreground) 11%, transparent); } }
+.toc-item.d0 { color: var(--color-foreground); font-weight: 600; }
+.toc-item.d1 { padding-left: 22px; }
+.toc-item.d2 { padding-left: 36px; }
+
+/* Annotate (A): bottom right, as on the board */
+.notes-annotate {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-background);
+  color: var(--color-secondary-foreground);
+  font: 13px var(--font-body);
+  cursor: pointer;
+}
+.notes-annotate kbd { font: 12px var(--font-mono); color: var(--color-muted-foreground); }
+.notes-annotate.on { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
+.notes-annotate.on kbd { color: inherit; opacity: 0.7; }
+.with-notes .notes-annotate { right: 316px; }
+
+/* The note being written, by its pin or passage (draftCard) */
+.note-draft {
+  position: fixed;
+  z-index: 20;
+  width: 280px;
+  box-sizing: border-box;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-background);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.16);
+}
+.note-draft textarea {
+  resize: none;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-foreground);
+  font: 16px/1.4 var(--font-body);
+}
+.note-draft textarea::placeholder { color: var(--color-muted-foreground); }
+.note-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.note-actions span { font: 12px var(--font-mono); color: var(--color-muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-actions button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: 500 13px var(--font-body);
+  cursor: pointer;
+}

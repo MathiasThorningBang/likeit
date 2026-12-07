@@ -1,0 +1,55 @@
+/* Contents in a markdown document: the right panel in two tabs, Contents and Annotations.
+   Drawn as the app draws it: notes-panel.css (300 px, 40 px head) with the board's tabs
+   from canvas.html. Builds on ../window/app.css. Colors from the runtime tokens. */
+
+.content.with-panel { display: flex; overflow: hidden; }
+.content.with-panel .page { flex: 1; min-width: 0; overflow: auto; position: relative; }
+/* editor.html: a 680 px reading column, centered */
+.content.with-panel .doc { max-width: 680px; padding: 24px 0 160px; }
+
+/* The panel */
+.panel { flex: none; width: 300px; display: flex; flex-direction: column; border-left: 1px solid var(--color-border); background: var(--color-background); color: var(--color-foreground); font: 13px var(--font-body); }
+.panel-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 4px 0 8px; border-bottom: 1px solid var(--color-border); }
+.panel-tabs { display: flex; align-self: stretch; }
+.panel-tab { position: relative; display: flex; align-items: center; gap: 5px; padding: 0 5px; font: 500 13px var(--font-body); color: var(--color-muted-foreground); }
+.panel-tab.on { color: var(--color-foreground); }
+.panel-tab.on::after { content: ""; position: absolute; left: 5px; right: 5px; bottom: -1px; height: 2px; border-radius: 1px; background: var(--color-foreground); }
+.panel-count { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; display: grid; place-items: center; border-radius: 9px; background: var(--color-primary); color: var(--color-on-primary); font: 600 12px var(--font-body); }
+.panel-toggle { display: grid; place-items: center; width: 28px; height: 28px; color: var(--color-secondary-foreground); }
+.panel-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+.panel-body { flex: 1; min-height: 0; overflow: auto; }
+
+/* Contents: words and tokens, then the H1–H3 headings, indented by level from the
+   highest one in the file. The section being read is a neutral tint, like a selected
+   row in the sidebar; a click scrolls the text to its heading. */
+.toc-stats { margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--color-border); font-size: 13px; color: var(--color-secondary-foreground); font-variant-numeric: tabular-nums; }
+.toc { display: grid; gap: 1px; padding: 8px; }
+.toc-item { display: block; padding: 5px 8px; border-radius: 6px; font-size: 13px; line-height: 18px; color: var(--color-secondary-foreground); text-wrap: pretty; cursor: pointer; }
+.toc-item:hover { background: var(--color-muted); color: var(--color-foreground); }
+.toc-item.d0 { color: var(--color-foreground); font-weight: 600; }
+.toc-item.d1 { padding-left: 22px; }
+.toc-item.d2 { padding-left: 36px; }
+.toc-item.on { background: color-mix(in srgb, var(--color-foreground) 9%, transparent); color: var(--color-foreground); font-weight: 500; }
+@media (prefers-color-scheme: dark) { .toc-item.on { background: color-mix(in srgb, var(--color-foreground) 11%, transparent); } }
+
+/* Annotations: the list as notes-panel.css draws it */
+.notes-list { display: grid; gap: 8px; padding: 12px 14px 14px; font-size: 13px; color: var(--color-foreground); }
+.notes-list h4 { margin: 0; font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+.notes-list h4 small { font-weight: 400; color: var(--color-muted-foreground); font-size: 12px; }
+.notes-list .add { font-size: 12px; font-weight: 400; color: var(--color-secondary-foreground); }
+.notes-list .copy { justify-self: start; padding: 5px 12px; border-radius: 6px; background: var(--color-primary); color: var(--color-on-primary); font: 500 13px var(--font-body); }
+.notes-list .comment { display: grid; gap: 4px; padding: 8px; margin: 0 -8px; border-radius: 8px; }
+.notes-list .comment.active { background: var(--color-muted); }
+.notes-list .comment-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.notes-list .comment-n { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50% 50% 50% 0; background: var(--color-primary); color: var(--color-on-primary); font: 600 12px var(--font-body); }
+.notes-list .comment-where { flex: 1; min-width: 0; font: 12px var(--font-mono); color: var(--color-secondary-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notes-list .comment-note { margin: 0; font-size: 14px; line-height: 1.4; }
+.notes-list .comment-actions { display: flex; gap: 12px; font-size: 12px; color: var(--color-muted-foreground); }
+
+/* An annotated passage in the text (editor.html) */
+.md-comment { background: color-mix(in srgb, var(--color-primary) 24%, transparent); border-bottom: 2px solid var(--color-primary); border-radius: 2px; }
+.md-comment-n { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 2px; padding: 0 4px; border-radius: 8px; background: var(--color-primary); color: var(--color-on-primary); font: 600 12px/1 var(--font-body); vertical-align: 6px; }
+
+/* Annotate (A), bottom right of the text, clear of the panel */
+.notes-annotate { position: absolute; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-background); color: var(--color-secondary-foreground); font: 13px var(--font-body); }
+.notes-annotate kbd { font: 12px var(--font-mono); color: var(--color-muted-foreground); }

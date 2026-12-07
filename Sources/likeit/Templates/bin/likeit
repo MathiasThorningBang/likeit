@@ -1,0 +1,207 @@
+#!/bin/sh
+# likeit: sets up a likeit design folder in a project, from the template in the app, and
+# opens boards and designs in the app.
+# The app links this file to ~/.local/bin/likeit.
+set -eu
+
+here=$(dirname "$(realpath "$0")")
+template="$here/../project"
+
+usage() {
+	cat <<EOF
+Usage:
+  likeit init [dir]   Make dir/likeit/ with a board, AGENTS.md, DESIGN.md, MOTION.md,
+                      tokens.css, motion.js, assets/, docs/, guide/ and screens/archive/
+                      (dir: .)
+  likeit open [dir]   Open the board in dir/likeit/ (the last changed, if there are more),
+                      or else the board in dir, in likeit
+  likeit show <file> [--node id]
+                      Open the board <file> is on, with its frame selected and in view
+                      (--node: which frame, when the file has more than one). A .canvas
+                      opens at --node. A file on no board opens in its own tab.
+
+Watch mode, for agents (the likeit-watch skill):
+  likeit watch [dir]  Print each open annotation of the board in dir as it's saved, one
+                      JSON line each, after a line with the models chosen in Settings
+  likeit working <id> [dir]
+                      Take an open annotation: the board shows the agent on it
+  likeit resolve <id> [--reply text] [dir]
+                      Mark it resolved by the agent, with a short reply for the user
+EOF
+}
+
+# The board in $1: dir/likeit/ first, then dir. Whatever it's called (an older init named
+# it likeit.canvas); the last changed of several.
+board_in() {
+	board=$(ls -t "$1"/likeit/*.canvas 2>/dev/null | head -n 1)
+	[ -n "$board" ] || board=$(ls -t "$1"/*.canvas 2>/dev/null | head -n 1)
+	if [ -z "$board" ]; then
+		echo "likeit: no board in $1. Run likeit init first." >&2
+		exit 1
+	fi
+	echo "$board"
+}
+
+# .design/annotations.json in JavaScript for Automation, which every Mac has:
+# run(watch|working|resolve, file, id, reply). Changes are a fresh read, one entry
+# changed by id and an atomic write, as the app does (AnnotationsFile.swift).
+annotations_js() {
+	cat <<'JS'
+ObjC.import('Foundation')
+ObjC.import('stdlib')
+
+const say = (handle, text) => handle.writeData($(text + '\n').dataUsingEncoding($.NSUTF8StringEncoding))
+const fail = (text) => { say($.NSFileHandle.fileHandleWithStandardError, 'likeit: ' + text); $.exit(1) }
+
+// null when the file is missing or doesn't parse (an app halfway through writing it).
+function load(path) {
+	const text = $.NSString.stringWithContentsOfFileEncodingError(path, $.NSUTF8StringEncoding, null)
+	if (text.isNil()) return null
+	try { return JSON.parse(ObjC.unwrap(text)) } catch { return null }
+}
+
+const sorted = (_, v) => (v && typeof v === 'object' && !Array.isArray(v)
+	? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v)
+
+// The models chosen in Settings, as Copy for agent adds them. Keep in step with
+// AgentModels in AppModel.swift: its agents, tiers, defaults and appendModelLine.
+function modelLine() {
+	const prefs = $.NSUserDefaults.alloc.initWithSuiteName('com.mathiasbang.likeit')
+	const agent = ObjC.deepUnwrap(prefs.objectForKey('agent')) || 'None'
+	const tiers = ['Large and complex tasks', 'Standard work', 'Light style changes']
+	const defaults = { Claude: ['Opus 5.5', 'Sonnet 5.5', 'Haiku 5.5'], Codex: ['Astra 6', 'Sol 6.1', 'Luna 6'] }
+	if (!(agent in defaults)) return null
+	const stored = (ObjC.deepUnwrap(prefs.objectForKey('agentModels')) || {})[agent]
+	const models = stored?.length === tiers.length ? stored : defaults[agent]
+	const named = tiers.map((tier, i) => [tier, models[i].trim()]).filter(([, model]) => model)
+	if (named.length === 0) return null
+	if (named.length === 1) return `Use ${named[0][1]} for this task, via a subagent if you can't switch.`
+	return "Use the right model for the task, via a subagent if you can't switch. " +
+		named.map(([tier, model]) => `${tier}: ${model}.`).join(' ')
+}
+
+// Open and not taken: what Copy hands out too (AnnotationsFile.isOpen).
+const isOpen = (a) => a.status !== 'resolved' && a.status !== 'working'
+
+// What the agent needs to find the note; the rest is in the file by id.
+const line = (a) => JSON.stringify({
+	id: a.id, n: a.n, note: a.note, file: a.file, frame: a.frame, route: a.route,
+	element: a.element && { dataId: a.element.dataId ?? undefined, components: a.element.components, text: a.element.text },
+	anchor: a.anchor && { quote: a.anchor.quote, line: a.anchor.line },
+})
+
+function watch(path) {
+	const out = $.NSFileHandle.fileHandleWithStandardOutput
+	say(out, `Watching ${path}. ` + (modelLine() ?? 'No models chosen in likeit Settings.'))
+	// Sent, by id and when it was last edited: a note edited or reopened goes again.
+	let sent = new Set()
+	let stamp = null
+	for (;;) {
+		const date = $.NSFileManager.defaultManager.attributesOfItemAtPathError(path, null)
+		const now = date.isNil() ? null : ObjC.unwrap(date.fileModificationDate).getTime()
+		const doc = now !== stamp ? load(path) : null
+		if (doc) {
+			stamp = now
+			const open = (doc.annotations || []).filter(isOpen)
+			const keys = new Set(open.map((a) => a.id + '|' + (a.edited ?? '')))
+			for (const a of open.toSorted((x, y) => x.n - y.n)) {
+				if (!sent.has(a.id + '|' + (a.edited ?? ''))) say(out, line(a))
+			}
+			sent = keys
+		}
+		$.NSThread.sleepForTimeInterval(1)
+	}
+}
+
+function change(path, id, status, reply) {
+	const doc = load(path) ?? fail(`can't read ${path}`)
+	const a = (doc.annotations || []).find((x) => x.id === id) ?? fail(`no annotation ${id} in ${path}`)
+	if (status === 'working') {
+		if (!isOpen(a)) fail(`annotation ${id} is ${a.status}`)
+		a.status = 'working'
+	} else {
+		a.status = 'resolved'
+		a.resolvedBy = 'agent'
+		if (reply) a.reply = reply
+	}
+	const text = $(JSON.stringify(doc, sorted, 2))
+	if (!text.writeToFileAtomicallyEncodingError(path, true, $.NSUTF8StringEncoding, null)) fail(`can't write ${path}`)
+}
+
+function run(argv) {
+	const [command, path, id, reply] = argv
+	if (command === 'watch') watch(path)
+	else change(path, id, command === 'working' ? 'working' : 'resolved', reply)
+}
+JS
+}
+
+# Runs annotations_js on the board in dir: $1 the command, $2 dir, then the id and reply.
+annotations() {
+	command=$1
+	dir=$(realpath "$2")
+	board=$(board_in "$dir")
+	shift 2
+	annotations_js | osascript -l JavaScript - "$command" "$(dirname "$board")/.design/annotations.json" "$@"
+}
+
+# Percent-encodes every byte, for a likeit:// link
+encode() {
+	printf '%s' "$1" | od -An -tx1 -v | tr -d ' \n' | sed 's/../%&/g'
+}
+
+case "${1:-}" in
+init)
+	root=$(realpath "${2:-.}")
+	target="$root/likeit"
+	if [ -e "$target" ]; then
+		echo "likeit: $target already exists, nothing changed" >&2
+		exit 1
+	fi
+	cp -R "$template" "$target"
+	# The board is named after the project, as New Board names it (AppModel.newBoard).
+	name=$(basename "$root")
+	[ "$name" = likeit ] || mv "$target/likeit.canvas" "$target/$name.canvas"
+	echo "Created $target"
+	if [ -n "${2:-}" ]; then echo "Open it with: likeit open '$2'"; else echo "Open it with: likeit open"; fi
+	;;
+open)
+	board=$(board_in "$(realpath "${2:-.}")")
+	open -a likeit "$board"
+	;;
+show)
+	[ -n "${2:-}" ] || { usage >&2; exit 1; }
+	file=$(realpath "$2")
+	query="file=$(encode "$file")"
+	if [ "${3:-}" = "--node" ] && [ -n "${4:-}" ]; then query="$query&node=$(encode "$4")"; fi
+	open "likeit://show?$query"
+	;;
+watch)
+	annotations watch "${2:-.}"
+	;;
+working)
+	[ -n "${2:-}" ] || { usage >&2; exit 1; }
+	annotations working "${3:-.}" "$2"
+	;;
+resolve)
+	[ -n "${2:-}" ] || { usage >&2; exit 1; }
+	id=$2
+	reply=""
+	dir=.
+	shift 2
+	while [ $# -gt 0 ]; do
+		case "$1" in
+		--reply) reply=${2:-}; shift 2 ;;
+		*) dir=$1; shift ;;
+		esac
+	done
+	annotations resolve "$dir" "$id" "$reply"
+	;;
+-h | --help | help)
+	usage
+	;;
+*)
+	usage >&2
+	exit 1
+	;;
+esac

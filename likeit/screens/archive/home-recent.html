@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home: recent and folders</title>
+<link rel="stylesheet" href="../home/home.css">
+<script src="../home/boards.js"></script>
+<script src="../home/home.js"></script>
+<style>
+/* D. Recent and folders. Big previews of the last four files to jump back in, then
+   the projects as their real folders: one opened as a tree with guide lines, so you
+   see which board, pages and tokens belong together and where a project sits in
+   another. Controls: the command field, here open with "tid" typed. */
+.page { max-width: 1160px; margin: 0 auto; padding: 32px 40px 40px; display: grid; grid-auto-rows: max-content; gap: 26px; height: 100%; overflow: hidden; }
+.cmdwrap { position: relative; max-width: 720px; width: 100%; margin: 0 auto; }
+.recent { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.rc { display: grid; gap: 8px; }
+.rc .pv { height: 150px; border-radius: 10px; border: 1px solid var(--line); overflow: hidden; }
+.rc .pv.thumb { height: 150px; }
+.rc .pv.doc { display: grid; gap: 7px; align-content: start; padding: 18px 20px; background: var(--card); }
+.rc .pv.doc b { display: block; height: 6px; border-radius: 3px; background: var(--line); }
+.rc .pv.doc b:first-child { width: 50%; height: 9px; background: var(--fg-3); margin-bottom: 4px; }
+.rc .nm { display: flex; align-items: center; gap: 7px; font-weight: 500; }
+.rc .opendot { width: 6px; height: 6px; border-radius: 50%; background: var(--fg-3); }
+.rc .path { font-size: 12px; }
+.head { display: flex; align-items: center; gap: 10px; }
+.head .grow { flex: 1; }
+.folders { display: grid; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.fr { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-top: 1px solid var(--line); }
+.fr:first-child { border-top: 0; }
+.fr .nm { font-weight: 600; }
+.fr .path { flex: 1; min-width: 0; }
+.fr .tags { display: flex; gap: 4px; }
+.fr .chev { display: grid; color: var(--fg-3); }
+.fr .chev.open { transform: rotate(90deg); }
+.tree { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; padding: 4px 16px 14px 44px; background: color-mix(in srgb, var(--muted) 40%, var(--bg)); border-top: 1px solid var(--line); }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree ul ul { margin-left: 10px; padding-left: 14px; border-left: 1px solid var(--line); }
+.tree li > span { display: flex; align-items: center; gap: 8px; height: 30px; font-size: 14px; color: var(--fg-2); white-space: nowrap; }
+.tree li > span .note { margin-left: auto; font-size: 12px; color: var(--fg-3); }
+.tree .strong { color: var(--fg); font-weight: 500; }
+.tree svg { color: var(--fg-3); }
+.tree .link { color: var(--canvas); }
+</style>
+</head>
+<body>
+<div id="home">
+  <div class="page">
+    <div class="cmdwrap" data-id="command"></div>
+    <div class="head"><span class="h2">Jump back in</span></div>
+    <div class="recent" data-id="recent"></div>
+    <div class="head"><span class="h2">Folders</span><span class="grow"></span><span class="chip">Add folder…</span></div>
+    <div class="folders" data-id="folders"></div>
+  </div>
+</div>
+<script>
+const hl = (s, q) => s.replace(new RegExp(q, 'i'), (m) => `<mark>${m}</mark>`)
+document.querySelector('[data-id=command]').innerHTML = `
+  <div class="command open">${icon('search')}<span class="ph"><span class="typed">tid</span><span class="caret"></span></span><kbd>esc</kbd></div>
+  <div class="palette">
+    <h5>Files</h5>
+    <div class="item sel">${tag('x.canvas')}<span>${hl('tidsrum', 'tid')}</span><span class="where">landing/mockup/tidsrum</span><kbd>↵</kbd></div>
+    <div class="item">${tag('x.html')}dashboard<span class="where">${hl('tidsrum', 'tid')}/screens</span></div>
+    <div class="item">${tag('x.html')}landing<span class="where">${hl('tidsrum', 'tid')}/screens</span></div>
+    <h5>Commands</h5>
+    <div class="item">${icon('plus')}<span>New board in ${hl('tidsrum', 'tid')}</span><span class="where"></span><kbd>⇧⌘N</kbd></div>
+    <div class="item">${icon('finder')}<span>Show ${hl('tidsrum', 'tid')} in Finder</span><span class="where"></span></div>
+  </div>`
+
+document.querySelector('[data-id=recent]').innerHTML = RECENT.slice(0, 4).map((r) => `
+  <div class="rc">
+    ${r.map ? minimap(r.map, 'pv') : r.thumb ? thumb(r.thumb).replace('class="thumb"', 'class="thumb pv"')
+      : `<div class="pv doc">${kindOf(r.file) === 'code' ? '<b style="width:30%"></b><b style="width:70%"></b><b style="width:62%"></b><b style="width:66%"></b><b style="width:58%"></b>' : '<b></b><b></b><b style="width:90%"></b><b style="width:94%"></b><b style="width:60%"></b>'}</div>`}
+    <div class="nm">${tag(r.file)}${base(r.file)}${r.open ? '<span class="opendot" title="Open in a tab"></span>' : ''}</div>
+    <div class="path">${r.project} · ${r.when}</div>
+  </div>`).join('')
+
+const row = (p, open) => `
+  <div class="fr">
+    <span class="chev${open ? ' open' : ''}">${icon('chevron', ' style="width:14px;height:14px"')}</span>
+    ${icon(p.next ? 'next' : 'folder', ' style="color:var(--fg-3)"')}
+    <span class="nm">${p.name}</span>
+    <span class="path">${p.path}</span>
+    <span class="tags">${countTags(p)}</span>
+    <span class="when" style="width:84px;text-align:right">${p.when}</span>
+  </div>`
+
+const f = (name, inner = '', note = '') => `<li><span>${icon('folder', ' style="width:15px;height:15px"')}${name}${note ? `<span class="note">${note}</span>` : ''}</span>${inner}</li>`
+const file = (name, note = '', strong = false) => `<li><span class="${strong ? 'strong' : ''}">${tag(name)}${base(name)}${note ? `<span class="note">${note}</span>` : ''}</span></li>`
+
+const landingTree = `
+  <div class="tree" data-id="tree-landing">
+    <ul>
+      ${file('landing.canvas', '9 frames, 1 note', true)}
+      ${file('HANDOFF.md', 'on the board')}
+      ${file('tokens.css', 'used by every page')}
+      ${file('motion.js')}
+      ${f('screens', `<ul>
+        ${['landing', 'download', 'changelog', 'next-live', 'next-comments'].map((n) => file(n + '.html', 'Landing pages')).join('')}
+        <li><span>${tag('x.html')}+ 4 more<span class="note">Like it</span></span></li>
+      </ul>`)}
+    </ul>
+    <ul>
+      ${f('mockup', `<ul>
+        ${f('tidsrum', `<ul>
+          ${file('tidsrum.canvas', 'its own board', true)}
+          ${file('tokens.css')}
+          ${f('screens', '', '2 pages')}
+        </ul>`, 'project')}
+        ${f('next', '', '1 page')}
+      </ul>`)}
+      ${f('assets', '', '23 files')}
+    </ul>
+  </div>`
+
+document.querySelector('[data-id=folders]').innerHTML = PROJECTS.filter((p) => !p.parent)
+  .map((p) => row(p, p.id === 'landing') + (p.id === 'landing' ? landingTree : '')).join('')
+</script>
+</body>
+</html>

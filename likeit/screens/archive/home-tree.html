@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home: board tree</title>
+<link rel="stylesheet" href="../home/home.css">
+<script src="../home/boards.js"></script>
+<script src="../home/home.js"></script>
+<style>
+/* B. Board tree. One list where the board is the heading and what's on it hangs
+   below: its groups of pages as small thumbnails, its notes, then what lies in the
+   folder without being on the board. A project inside another nests under it.
+   Controls: one command field holds search and the actions. */
+.page { max-width: 920px; margin: 0 auto; padding: 36px 40px 40px; display: grid; grid-auto-rows: max-content; gap: 22px; align-content: start; height: 100%; overflow: hidden; }
+.quick { justify-content: center; margin-top: -8px; }
+.quick kbd { border: 0; background: none; padding: 0 0 0 2px; }
+.list { display: grid; gap: 4px; }
+.proj { display: grid; gap: 2px; padding: 6px 0 10px; border-bottom: 1px solid var(--line); }
+.proj:last-child { border-bottom: 0; }
+.ph-row { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px; border-radius: 8px; }
+.ph-row:hover { background: var(--muted); }
+.ph-row .chev { display: grid; color: var(--fg-3); }
+.ph-row .chev.open { transform: rotate(90deg); }
+.ph-row .h2 { white-space: nowrap; }
+.ph-row .path { flex: 1; min-width: 0; }
+.kids { position: relative; display: grid; gap: 2px; margin-left: 20px; padding-left: 18px; }
+.kids::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 8px; width: 1px; background: var(--line); }
+.board { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 8px; border-radius: 8px; }
+.board:hover { background: var(--muted); }
+.board .minimap { width: 72px; height: 44px; border-radius: 6px; border: 1px solid var(--line); }
+.board .name { font-size: 15px; font-weight: 600; }
+.board .meta { flex: 1; font-size: 13px; color: var(--fg-3); }
+.on-board { display: grid; gap: 8px; margin: 2px 0 6px 8px; }
+.grp { display: flex; align-items: center; gap: 10px; }
+.grp .glabel { width: 110px; flex: none; font-size: 13px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pages { display: flex; gap: 8px; }
+.pg { display: grid; gap: 4px; width: 92px; }
+.pg .thumb { width: 92px; height: 58px; }
+.pg span { font-size: 12px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.routes { display: flex; gap: 6px; flex-wrap: wrap; }
+.route { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; font: 500 13px var(--mono); color: var(--fg-2); }
+.route .dot { --t: var(--code); width: 6px; height: 6px; }
+.file { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; font-size: 14px; color: var(--fg-2); }
+.file:hover { background: var(--muted); color: var(--fg); }
+.file .where { margin-left: auto; font-size: 12px; color: var(--fg-3); }
+.sub { margin: 6px 0 0 8px; font-size: 12px; font-weight: 500; color: var(--fg-3); }
+.files { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nested { margin-top: 4px; }
+.nested .ph-row { height: 36px; }
+.nested .h2 { font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="home">
+  <div class="page">
+    <div class="command" data-id="command"></div>
+    <div class="quick" data-id="quick"></div>
+    <div class="list" data-id="list"></div>
+  </div>
+</div>
+<script>
+document.querySelector('[data-id=command]').innerHTML = `${icon('search')}<span class="ph">Search files, or type a command</span><kbd>⌘K</kbd>`
+document.querySelector('[data-id=quick]').innerHTML = [
+  ['plus', 'New board', '⇧⌘N'], ['note', 'New note', '⌘N'], ['open', 'Open folder', '⌘O'], ['next', 'From Next.js project', ''],
+].map(([i, t, k]) => `<span>${icon(i, ' style="width:14px;height:14px"')}${t}${k ? `<kbd>${k}</kbd>` : ''}</span>`).join('')
+
+const head = (p, open, nested) => `
+  <div class="ph-row">
+    <span class="chev${open ? ' open' : ''}">${icon('chevron', ' style="width:14px;height:14px"')}</span>
+    ${icon('folder', ' style="color:var(--fg-3)"')}
+    <span class="h2">${p.name}</span>
+    <span class="path">${nested ? 'mockup/' + p.name : p.path}</span>
+    ${p.next ? `<span class="tag t-code">NEXT.JS</span>` : ''}
+    <span class="when">${p.when}</span>
+  </div>`
+
+function board(b, p) {
+  const frames = (b.groups || []).reduce((n, g) => n + g.pages.length, 0) + (b.routes || []).length
+  const on = []
+  for (const g of b.groups || []) on.push(`
+    <div class="grp">
+      <span class="glabel">${g.name || 'Pages'}</span>
+      <div class="pages">${g.pages.slice(0, 6).map((pg, i) => `
+        <div class="pg">${thumb(THUMBS.includes(pg) ? pg : '')}<span>${(g.names || g.pages)[i]}</span></div>`).join('')}
+        ${g.pages.length > 6 ? `<div class="pg"><span class="thumb ph" style="width:92px;height:58px;place-items:center;display:grid;font-size:13px;color:var(--fg-2)">+${g.pages.length - 6}</span></div>` : ''}
+      </div>
+    </div>`)
+  if (b.routes) on.push(`
+    <div class="grp"><span class="glabel">Routes ${icon('live', ' style="width:13px;height:13px;vertical-align:-2px;color:var(--code)"')}</span>
+      <div class="routes">${b.routes.map((r) => `<span class="route"><span class="dot"></span>${r}</span>`).join('')}</div>
+    </div>`)
+  return `
+    <div class="board">
+      ${minimap(b.map || '')}
+      ${tag(b.file)}<span class="name">${base(b.file)}</span>
+      <span class="meta">${b.empty ? 'Empty' : frames + ' frames' + (b.routes ? ' on localhost:3000' : '')}</span>
+    </div>
+    ${on.length ? `<div class="on-board">${on.join('')}</div>` : ''}
+    ${(b.notes || []).map((n) => `<div class="file">${tag(n)}${base(n)}<span class="where">on the board</span></div>`).join('')}`
+}
+
+function loose(p) {
+  const items = (p.loose || []).map((f) => `<div class="file">${tag(f)}${base(f)}</div>`)
+    .concat((p.folders || []).map((f) => `<div class="file">${icon('folder', ' style="width:15px;height:15px;color:var(--fg-3)"')}${f.name}<span class="where">${f.count} files</span></div>`))
+  return items.length ? `<div class="sub">Also in the folder</div><div class="files">${items.join('')}</div>` : ''
+}
+
+const expanded = ['landing', 'next-demo']
+document.querySelector('[data-id=list]').innerHTML = PROJECTS.filter((p) => !p.parent).map((p) => {
+  const open = expanded.includes(p.id)
+  return `
+  <div class="proj" data-id="proj-${p.id}">
+    ${head(p, open)}
+    ${open ? `<div class="kids">
+      ${p.boards.map((b) => board(b, p)).join('')}
+      ${loose(p)}
+      ${(p.nested || []).map((id) => `<div class="nested">${head(project(id), false, true)}</div>`).join('')}
+    </div>` : ''}
+  </div>`
+}).join('')
+</script>
+</body>
+</html>

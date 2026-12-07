@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Tabs nav: projects, folder, name in label</title>
+<link rel="stylesheet" href="app.css">
+<style>
+/* Nothing selected: the panel shows the project's tokens.css, so the palette and
+   scales are always one glance away. Clicking a swatch edits the token itself. */
+.tok-list { display: grid; gap: 2px; }
+.tok-row { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 4px; border-radius: 6px; }
+.tok-row:hover { background: var(--color-muted); }
+.tok-row .sw { width: 16px; height: 16px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-foreground) 15%, transparent); }
+.tok-row .n { flex: 1; font: 12px var(--font-mono); }
+.tok-row .px { font: 12px var(--font-mono); color: var(--color-muted-foreground); }
+.scale { display: flex; align-items: flex-end; gap: 4px; height: 40px; }
+.scale i { flex: 1; background: color-mix(in srgb, var(--color-blue) 30%, transparent); border-radius: 2px; }
+.empty-hint { font-size: 13px; color: var(--color-secondary-foreground); line-height: 1.5; }
+</style>
+</head>
+<body data-chrome="tabs" data-tabgroups="chip" data-level="folder" data-names="label" data-up="tabs-nav-projects-projects.html" data-in="tabs-nav-projects-folder.html" data-collapsed="mcp-server" data-tabs="likeit/likeit.canvas,design-test/design-test.canvas,likeit/HANDOFF.md,mcp-server/CLAUDE.md,design-test/dashboard.html,likeit/ROADMAP.md,mcp-server/handoff.md" data-active="design-test.canvas" data-panel>
+<div class="content">
+  <div class="workspace">
+    <div class="stage">
+      <div class="board" data-zoom="0.3" data-ox="190" data-oy="90">
+        <div class="node note" data-x="-520" data-y="0" data-w="440" data-h="320">
+          <div class="body" style="font-size: 12px"><h3 style="font-size: 13px">Tidsrum</h3>Landing page og dashboard bag login.</div>
+        </div>
+        <div class="node" data-x="0" data-y="0" data-w="1440" data-h="2400">
+          <div class="label">landing<span class="size">1440</span></div>
+          <div class="body"><iframe data-src="../../examples/design-test/screens/landing.html"></iframe></div>
+        </div>
+        <div class="node" data-x="1600" data-y="0" data-w="1440" data-h="900">
+          <div class="label">dashboard<span class="size">1440</span></div>
+          <div class="body"><iframe data-src="../../examples/design-test/screens/dashboard.html"></iframe></div>
+        </div>
+        <div class="hint-bar">Double-click a frame to edit inside it</div>
+        <div class="controls"><span title="Shortcuts (?)">?</span><span title="Fit to screen (⌘0)">30%</span></div>
+      </div>
+    </div>
+
+    <aside class="props">
+      <section>
+        <h4>Nothing selected</h4>
+        <p class="empty-hint" style="margin:0">Select a frame to move it. Double-click it to select elements inside.</p>
+      </section>
+      <section>
+        <h4>Colors <small>tokens.css</small></h4>
+        <div class="tok-list">
+          <div class="tok-row"><span class="sw" style="background:#ffffff"></span><span class="n">color-bg</span></div>
+          <div class="tok-row"><span class="sw" style="background:#f6f6f7"></span><span class="n">color-surface</span></div>
+          <div class="tok-row"><span class="sw" style="background:#18181b"></span><span class="n">color-text</span></div>
+          <div class="tok-row"><span class="sw" style="background:#52525b"></span><span class="n">color-text-muted</span></div>
+          <div class="tok-row"><span class="sw" style="background:#e4e4e7"></span><span class="n">color-line</span></div>
+          <div class="tok-row"><span class="sw" style="background:#0d7a6e"></span><span class="n">color-accent</span></div>
+          <div class="tok-row"><span class="sw" style="background:#2f9e6b"></span><span class="n">color-success</span></div>
+          <div class="tok-row"><span class="sw" style="background:#d9822b"></span><span class="n">color-warning</span></div>
+          <div class="tok-row"><span class="sw" style="background:#d6455d"></span><span class="n">color-danger</span></div>
+        </div>
+      </section>
+      <section>
+        <h4>Space <small>4 px steps</small></h4>
+        <div class="scale"><i style="height:4px"></i><i style="height:8px"></i><i style="height:12px"></i><i style="height:16px"></i><i style="height:20px"></i><i style="height:24px"></i><i style="height:32px"></i><i style="height:40px"></i></div>
+      </section>
+      <section>
+        <h4>Type</h4>
+        <div class="tok-list">
+          <div class="tok-row"><span class="n">text-6xl</span><span class="px">60</span></div>
+          <div class="tok-row"><span class="n">text-3xl</span><span class="px">30</span></div>
+          <div class="tok-row"><span class="n">text-xl</span><span class="px">20</span></div>
+          <div class="tok-row"><span class="n">text-base</span><span class="px">16</span></div>
+          <div class="tok-row"><span class="n">text-sm</span><span class="px">14</span></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+<script src="chrome.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Markdown: comments in the panel</title>
+<link rel="stylesheet" href="../window/app.css">
+<link rel="stylesheet" href="comments.css">
+</head>
+<body data-chrome="tabs" data-tabs="likeit.canvas,web-components.md,HANDOFF.md" data-active="web-components.md" data-panel>
+<div class="content with-comments">
+<!-- Highlights in the text, comments in the panel. Comment 1 is selected: its text is stronger and the list row is grey. -->
+  <div class="page">
+    <article class="doc">
+      <h1>Web components i likeit-skærme?</h1>
+      <p><em>Dato: 2026-10-16. Grundlag: koden i <code>../Sources/likeit</code>, skill'en <code>likeit-canvas</code> og erfaringen med <code>chrome.js</code>.</em></p>
+      <p data-id="short-answer"><strong>Kort svar:</strong> Lad være med at lave hele skill'en om. Det, der gør ren HTML hurtig i dag, er at alt, hvad du ser, står i filen, og det er præcis det, du kan redigere i properties-panelet. En komponent, der tegner sit indhold med JavaScript, tager det fra dig.</p>
+      <h2>Ulemper (og hvor de rammer likeit)</h2>
+      <ul>
+        <li><strong>Panelet holder op med at virke på indholdet.</strong> Det, en komponent tegner, findes ikke i kildeteksten, så <code>HTMLSourcePatch</code> har intet at patche.</li>
+        <li><strong>Ingen live reload, når komponenten ændres.</strong> Frames genindlæses ikke, når en delt <code>.js</code>-fil ændres.</li>
+        <li><strong>ES-moduler virker sandsynligvis ikke.</strong> Frames er sandboxet uden <code>allow-same-origin</code>, og <code>mdfile://</code>-handleren sender ingen CORS-headers. <span class="hl on"><code>&lt;script type="module"&gt;</code> og <code>import</code> fejler derfor formentlig<sup>1</sup></span>. <strong>Ikke testet.</strong></li>
+      </ul>
+      <h2>Anbefaling</h2>
+      <ol>
+        <li><strong>Behold A som standard i <code>likeit-canvas</code>.</strong> Skærmindhold er ren HTML med <code>data-id</code>.</li>
+        <li><span class="hl"><strong>Tillad C kun for chrome</strong><sup>2</sup></span>: gentagne rammer, som ingen designer i panelet (vindues-chrome, site-header og -footer).</li>
+        <li><strong>Brug B til opførsel</strong>, når en skærm skal kunne klikkes (tabs, menuer, toggles).</li>
+      </ol>
+    </article>
+  </div>
+  <aside class="notes" data-id="notes">
+    <div class="notes-head"><strong>Comments</strong><span class="count">3</span><span class="add" data-id="add-comment">Comment <kbd>A</kbd></span></div>
+    <div class="notes-body">
+      <h4>Open <small>3</small></h4>
+      <div class="note on" data-id="note-1"><span class="pin">1</span><span class="quote">&lt;script type="module"&gt; og import fejler derfor formentlig</span><span class="txt">Kan vi teste det i stedet for at gætte?</span><span class="meta"><span>Line 118</span><span>10:42</span><a>Resolve</a></span></div>
+      <div class="note" data-id="note-2"><span class="pin">2</span><span class="quote">Tillad C kun for chrome</span><span class="txt">Hvad med blog-kortene? Er de chrome eller indhold?</span><span class="meta"><span>Line 141</span><span>10:44</span><a>Resolve</a></span></div>
+      <div class="note lost" data-id="note-4"><span class="pin">4</span><span class="quote">Klassiske &lt;script src&gt; med customElements.define virker</span><span class="txt">Hvor mange KB er chrome.js?</span><span class="meta"><span class="lost-tag">Text not found · near line 120</span><a>Delete</a></span></div>
+      <span class="copy-agent" data-id="copy-agent">Copy for agent <kbd>⇧⌘C</kbd></span>
+      <h4>Resolved <small>1</small></h4>
+      <div class="note done" data-id="note-3"><span class="pin">3</span><span class="quote">Jeremy Keith og Jim Nielsen beskrev det som "HTML web components"</span><span class="txt">Link til kilderne?</span><span class="reply"><b>Agent:</b> Tilføjede links til begge indlæg under tabellen.</span><span class="meta"><span>Line 61</span><a>Reopen</a></span></div>
+    </div>
+  </aside>
+</div>
+<script src="../window/chrome.js"></script>
+</body>
+</html>

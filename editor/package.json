@@ -1,0 +1,24 @@
+{
+  "name": "likeit-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@codemirror/language": "^6.12.4",
+    "@codemirror/view": "^6.43.6",
+    "@fontsource/geist": "^5.3.0",
+    "@fontsource/geist-mono": "^5.2.8",
+    "@lezer/highlight": "^1.2.3",
+    "@milkdown/crepe": "^7",
+    "@milkdown/utils": "^7",
+    "chart.js": "^4.5.1",
+    "dompurify": "^3.4.11",
+    "marked": "^16.4.2",
+    "mermaid": "^11.17.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25"
+  }
+}

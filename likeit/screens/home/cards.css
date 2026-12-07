@@ -1,0 +1,123 @@
+/* The home tab as project cards (chosen direction A). Used by home-cards*.html.
+   Motion follows the animate skill: ease-out cubic-bezier(0.23, 1, 0.32, 1),
+   transform and opacity only, hover gated to real pointers, gentler for Reduce Motion. */
+
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+
+#home { height: 100%; }
+.page { max-width: 1160px; margin: 0 auto; padding: 36px 40px 40px; display: grid; grid-auto-rows: max-content; gap: 28px; height: 100%; overflow: hidden; }
+.top { display: flex; align-items: center; gap: 8px; }
+.top .search { width: 380px; }
+.top .grow { flex: 1; }
+.sec { display: flex; align-items: center; gap: 12px; }
+.sec .grow { flex: 1; }
+
+/* Recent: a strip of the last six files */
+.recent { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.r { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); transition: border-color 150ms ease; }
+.r .name { display: flex; align-items: center; gap: 6px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.r .name .n { overflow: hidden; text-overflow: ellipsis; }
+.r .path { font-size: 12px; }
+
+/* Project cards */
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.card { position: relative; display: grid; border: 1px solid var(--line); border-radius: 12px; background: var(--card); transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out), border-color 200ms var(--ease-out); }
+.card .cover { position: relative; height: 176px; border-bottom: 1px solid var(--line); border-radius: 11px 11px 0 0; overflow: hidden; }
+.card .cover .minimap { position: absolute; inset: 0; }
+.card .more { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--fg-2); opacity: 0; transform: scale(0.96); transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out); }
+.card .open-hint { position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border-radius: 7px; background: var(--fg); color: var(--bg); font-size: 13px; font-weight: 500; opacity: 0; transform: translateY(4px); transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out); }
+.card .open-hint kbd { border: 0; background: none; padding: 0; color: color-mix(in srgb, var(--bg) 70%, transparent); }
+.card .body { display: grid; gap: 4px; padding: 14px 16px 14px; }
+.card .row { display: flex; align-items: center; gap: 8px; }
+.card .row .h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .where { font-size: 13px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+.card .foot { display: flex; align-items: center; gap: 4px; margin-top: 8px; min-height: 22px; }
+.card .foot .grow { flex: 1; }
+.opendot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--fg-3); }
+.badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px; border-radius: 6px; background: var(--muted); font-size: 12px; color: var(--fg-2); white-space: nowrap; }
+.badge.btn-like { border: 1px solid var(--line); background: var(--bg); }
+.live { --t: var(--code); }
+.live .dot { width: 6px; height: 6px; }
+.live.off { --t: var(--fg-3); color: var(--fg-3); }
+
+/* Hover and press, only where hover is real. .hover forces it for the review frame. */
+@media (hover: hover) and (pointer: fine) {
+  .card:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--fg) 14%, var(--line)); }
+  .card:hover .more, .card:hover .open-hint { opacity: 1; transform: none; }
+  .card:active { transform: translateY(-1px) scale(0.99); transition-duration: 100ms; }
+  .r:hover { border-color: color-mix(in srgb, var(--fg) 18%, var(--line)); }
+}
+.card.hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--fg) 14%, var(--line)); }
+.card.hover .more, .card.hover .open-hint { opacity: 1; transform: none; }
+.card:has(.menu) .open-hint { opacity: 0; }
+
+/* New board: the last tile in the grid */
+.card.new { place-items: center; align-content: center; gap: 8px; min-height: 276px; border-style: dashed; background: transparent; color: var(--fg-2); text-align: center; }
+.card.new .plus { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--muted); color: var(--fg); }
+.card.new small { font-size: 13px; color: var(--fg-3); }
+
+/* Menus: our own, not NSMenu-looking pop-ups. They grow from their trigger. */
+.menu { position: absolute; z-index: 10; min-width: 240px; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); box-shadow: 0 12px 32px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.06); transform-origin: var(--origin, top right); animation: menu-in 150ms var(--ease-out) backwards; }
+.menu .mi { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; border-radius: 6px; font-size: 14px; white-space: nowrap; }
+.menu .mi.sel { background: var(--muted); }
+.menu .mi .minimap { width: 44px; height: 28px; border-radius: 4px; border: 1px solid var(--line); flex: none; }
+.menu .mi .when { margin-left: auto; padding-left: 16px; }
+.menu .mi svg { color: var(--fg-2); }
+.menu hr { margin: 5px 4px; border: 0; border-top: 1px solid var(--line); }
+.menu h6 { margin: 0; padding: 6px 8px 4px; font-size: 12px; font-weight: 500; color: var(--fg-3); }
+@keyframes menu-in { from { opacity: 0; transform: scale(0.97); } }
+
+/* Empty: no projects yet */
+.empty { height: 100%; display: grid; place-items: center; }
+.empty .box { width: 520px; display: grid; justify-items: center; gap: 14px; text-align: center; }
+.empty .art { position: relative; width: 360px; height: 190px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 14px; }
+.empty .art i { position: absolute; border: 1.5px dashed color-mix(in srgb, var(--fg) 22%, transparent); border-radius: 6px; }
+.empty .art i.n-page { border-color: color-mix(in srgb, var(--page) 55%, transparent); }
+.empty .art i.n-note { border-color: color-mix(in srgb, var(--note) 55%, transparent); }
+.empty p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--fg-2); }
+.empty .actions { display: flex; gap: 8px; margin-top: 6px; }
+.empty .skill { display: flex; align-items: center; gap: 10px; margin-top: 18px; padding: 8px 8px 8px 14px; border: 1px solid var(--line); border-radius: 10px; font: 500 13px var(--mono); color: var(--fg-2); }
+.empty .skill .btn { height: 28px; font-family: var(--font); font-size: 13px; }
+.empty .hint { font-size: 13px; color: var(--fg-3); }
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .card .more, .card .open-hint { transition-property: opacity, box-shadow, border-color; }
+  .card:hover, .card.hover, .card:active { transform: none; }
+  .card .more, .card .open-hint { transform: none; }
+  @keyframes menu-in { from { opacity: 0; } }
+}
+
+/* Update announcement (data-update): a quiet row, the accent only on the dot */
+.upd { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
+.upd-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.upd-text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; margin-left: 4px; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upd-text b { font-weight: 500; color: var(--fg); }
+.upd-text span { color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; }
+.upd-text .mono { font-family: var(--mono); font-size: 13px; }
+.upd.failed .upd-dot { background: var(--page); }
+.upd-spin { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--fg); animation: upd-spin 800ms linear infinite; }
+.upd-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: upd-slide 1.4s var(--ease-out) infinite; }
+@keyframes upd-spin { to { transform: rotate(360deg); } }
+@keyframes upd-slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@media (prefers-reduced-motion: reduce) { .upd-spin, .upd-progress { animation: none; } }
+.upd-pill { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 14px; font-weight: 500; color: var(--fg); margin-right: 4px; }
+.upd-pill b { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 13px; font-weight: 500; }
+:root[data-update=pill] .top .search { width: 300px; }
+/* The toast at launch: the accent, bottom right, apart from the app's other toasts */
+.upd-toast { position: fixed; right: 20px; bottom: 20px; padding: 8px 14px; border-radius: 999px; background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.upd-toast b { display: inline-block; margin-left: 12px; padding: 3px 10px; border-radius: 999px; background: var(--on-accent); color: var(--accent); font-weight: 500; }
+
+/* First run (#8): what likeit does, the ways in, an example and the agent's prompt */
+.first .box { width: 640px; }
+.first .can { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 8px 0 4px; padding: 0; width: 100%; text-align: left; }
+.first .can li { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.first .can svg { width: 18px; height: 18px; color: var(--accent); margin-bottom: 4px; }
+.first .can b { font-size: 14px; font-weight: 600; color: var(--fg); }
+.first .can span { font-size: 13px; line-height: 1.4; color: var(--fg-2); }
+.btn.primary.accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.first .example { margin-top: -4px; }
+.first .example svg { width: 15px; height: 15px; }
+.first .ask { display: grid; justify-items: center; gap: 8px; margin-top: 18px; padding-top: 22px; border-top: 1px solid var(--line); width: 100%; }
+.first .ask .label { font-size: 13px; font-weight: 500; color: var(--fg-2); }
+.first .ask .skill { margin-top: 0; font-family: var(--font); font-size: 14px; color: var(--fg); }
+.first .ask code { font: 500 12px var(--mono); color: var(--fg-2); }

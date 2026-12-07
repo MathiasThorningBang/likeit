@@ -1,0 +1,22 @@
+/* Live frames (a Next.js dev server on the board) while the server isn't running.
+   Builds on ../window/app.css (the window chrome and the .board stand-in). Colors from
+   the runtime tokens. The real board is Web/canvas.html and editor/src/canvas.js. */
+
+/* Groups, one per route, as canvas.html's .node-group */
+.board .node.group .body { border: 1px dashed color-mix(in srgb, var(--color-muted-foreground) 70%, transparent); background: color-mix(in srgb, var(--color-muted-foreground) 6%, transparent); border-radius: 16px; box-shadow: none; }
+.board .node.group .label { font-size: 15px; font-weight: 600; color: var(--color-foreground); }
+
+/* A frame waiting for its server: quiet. Its text keeps its size on screen at any zoom,
+   as the labels do (in canvas.html: calc(15px / var(--z))), and only shrinks to fit a
+   narrow frame. */
+.board .node .body.waiting { container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: var(--color-card); }
+.waiting .w-host { display: flex; align-items: center; gap: 6px; font: min(15px, 8cqw) var(--font-mono); color: var(--color-secondary-foreground); }
+.waiting .w-host::before { content: ""; flex: none; width: 0.4em; height: 0.4em; border-radius: 50%; background: var(--color-muted-foreground); }
+.waiting .w-text { font: min(13px, 6cqw) var(--font-body); color: var(--color-muted-foreground); }
+
+/* The board's one message: top center, above the frames, until the server answers */
+.server-banner { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-background); box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); font: 13px var(--font-body); color: var(--color-secondary-foreground); white-space: nowrap; }
+.server-banner .sb-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--color-muted-foreground); }
+.server-banner strong { font-weight: 600; color: var(--color-foreground); }
+.server-banner .sb-cmd { padding: 3px 8px; border-radius: 6px; background: var(--color-muted); font: 13px var(--font-mono); color: var(--color-foreground); }
+.server-banner .sb-copy { padding: 4px 10px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-background); font: 500 13px var(--font-body); color: var(--color-foreground); }

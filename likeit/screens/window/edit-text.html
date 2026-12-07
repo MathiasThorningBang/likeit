@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Editing text</title>
+<link rel="stylesheet" href="app.css">
+<style>
+/* Double-click on text: the element turns contenteditable in place. Esc or a click
+   outside ends it, and only the text between the tags is written back to
+   screens/landing.html. Typography stays in the panel while typing. */
+.caret { position: absolute; background: var(--color-primary); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.inherited .v { color: var(--color-muted-foreground); }
+.inherited .v::after { content: " inherited"; font-size: 12px; }
+</style>
+</head>
+<body data-chrome="tabs" data-tabs="design-test.canvas,app.canvas,HANDOFF.md" data-active="design-test.canvas" data-panel>
+<div class="content">
+  <div class="workspace">
+    <div class="stage">
+      <div class="board" data-zoom="0.55" data-ox="184" data-oy="64">
+        <div class="node entered" data-x="0" data-y="0" data-w="1440" data-h="2400">
+          <div class="label">landing<span class="size">1440</span></div>
+          <div class="body"><iframe data-src="../../examples/design-test/screens/landing.html"></iframe></div>
+          <div class="sel editing" data-rect="240,220,960,138"><span class="sel-label">hero-title · editing</span></div>
+          <div class="sel caret" data-rect="1010,296,3,56"></div>
+        </div>
+        <div class="hint-bar"><kbd>Esc</kbd> done &nbsp;·&nbsp; <kbd>⌘B</kbd> <kbd>⌘I</kbd> bold, italic &nbsp;·&nbsp; <kbd>⌘Z</kbd> undo</div>
+        <div class="controls"><span title="Shortcuts (?)">?</span><span title="Fit to screen (⌘0)">55%</span></div>
+      </div>
+    </div>
+
+    <aside class="props">
+      <section class="el-head">
+        <span class="el-id">hero-title</span>
+        <span class="el-meta">h1 · screens/landing.html</span>
+        <div class="crumbs"><span>hero</span><span>hero-inner</span><span>hero-title</span></div>
+      </section>
+
+      <section>
+        <h4>Typography</h4>
+        <div class="field"><span class="k">Font</span><span class="v tok">font-sans</span></div>
+        <div class="field"><span class="k">Size</span><span class="v tok">text-6xl</span></div>
+        <div class="field"><span class="k">Weight</span><span class="v tok">weight-bold</span></div>
+        <div class="field"><span class="k">Line</span><span class="v tok">leading-tight</span></div>
+        <div class="field off"><span class="k">Track</span><span class="v">-0.02em</span></div>
+        <div class="row-label"><span>Align</span><div class="seg"><span>Left</span><span class="on">Center</span><span>Right</span></div></div>
+        <div class="field inherited"><span class="sw" style="background: var(--color-foreground)"></span><span class="v tok">color-text</span></div>
+      </section>
+
+      <section>
+        <h4>Size</h4>
+        <div class="row-label"><span>Width</span><div class="seg"><span>Hug</span><span class="on">Fill</span><span>Fixed</span></div></div>
+        <div class="row-label"><span>Height</span><div class="seg"><span class="on">Hug</span><span>Fill</span><span>Fixed</span></div></div>
+      </section>
+
+      <section>
+        <h4>Spacing</h4>
+        <div class="field"><span class="k">Padding</span><span class="v tok">space-0</span></div>
+        <div class="field"><span class="k">Margin</span><span class="v tok">space-0</span></div>
+      </section>
+    </aside>
+  </div>
+</div>
+<script src="chrome.js"></script>
+</body>
+</html>

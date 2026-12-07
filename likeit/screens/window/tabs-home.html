@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Home tab</title>
+<link rel="stylesheet" href="app.css">
+<style>
+/* Home tab: replaces the sidebar. New/open on top, search, then recent files across
+   all projects. Each row opens the file in its own tab (or switches to it). */
+.home-page { max-width: 920px; margin: 0 auto; padding: 72px 32px 48px; display: flex; flex-direction: column; gap: 24px; }
+.actions { display: flex; justify-content: center; gap: 10px; }
+.action { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-background); font-size: 14px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
+.action .tab-type { width: 14px; height: 14px; border-radius: 4px; }
+.search { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px; border-radius: 8px; background: var(--color-muted); color: var(--color-muted-foreground); font-size: 14px; }
+.search svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.head { display: flex; align-items: center; justify-content: space-between; }
+.head .seg { width: 300px; }
+.head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.files { display: flex; flex-direction: column; }
+.file { display: grid; grid-template-columns: 112px 1fr 200px 110px; align-items: center; gap: 18px; padding: 6px 8px; border-radius: 8px; }
+.file:hover { background: var(--color-muted); }
+.thumb { position: relative; width: 112px; height: 64px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-card); overflow: hidden; }
+.thumb iframe { border: 0; width: 1440px; height: 820px; transform: scale(0.0778); transform-origin: 0 0; pointer-events: none; }
+.thumb .badge { position: absolute; left: 4px; top: 4px; width: 14px; height: 14px; border-radius: 4px; }
+.thumb.md { padding: 10px 14px; display: grid; gap: 5px; align-content: start; background: var(--color-background); }
+.thumb.md i { display: block; height: 4px; border-radius: 2px; background: var(--color-border); }
+.thumb.md i:first-of-type { width: 60%; height: 6px; background: var(--color-muted-foreground); }
+.thumb.dots { background-color: var(--color-muted); background-image: radial-gradient(circle, color-mix(in srgb, var(--color-muted-foreground) 45%, transparent) 1px, transparent 1.2px); background-size: 8px 8px; }
+.thumb.dots b { position: absolute; border-radius: 2px; background: var(--color-background); border: 1px solid var(--color-border); }
+.fname { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fname small { display: block; font-size: 12px; font-weight: 400; color: var(--color-muted-foreground); }
+.where { font-size: 13px; color: var(--color-secondary-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.when { font-size: 13px; color: var(--color-muted-foreground); text-align: right; }
+.open-mark { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--color-muted-foreground); margin-right: 6px; vertical-align: middle; }
+</style>
+</head>
+<body data-chrome="tabs" data-tabs="design-test.canvas,app.canvas,HANDOFF.md" data-active="">
+<div class="content">
+  <div class="home-page">
+    <div class="actions">
+      <a class="action"><span class="tab-type" style="background: var(--type-canvas)"></span>New board</a>
+      <a class="action"><span class="tab-type" style="background: var(--type-html)"></span>New screen</a>
+      <a class="action">Open folder…</a>
+    </div>
+    <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Search files and projects</div>
+    <div class="head">
+      <h2>Recent</h2>
+      <div class="seg"><span class="on">All</span><span>Boards</span><span>Screens</span><span>Notes</span></div>
+    </div>
+    <div class="files">
+      <a class="file" href="tabs-canvas.html">
+        <div class="thumb dots"><span class="badge" style="background: var(--type-canvas)"></span><b style="left:44px;top:16px;width:28px;height:44px"></b><b style="left:76px;top:16px;width:28px;height:18px"></b></div>
+        <div class="fname"><span class="open-mark" title="Open in a tab"></span>design-test<small>Board · 2 screens</small></div>
+        <div class="where">&lrm;~/Projects/likeit/examples/design-test</div>
+        <div class="when">Just now</div>
+      </a>
+      <a class="file">
+        <div class="thumb"><span class="badge" style="background: var(--type-html)"></span><iframe data-thumb="../../examples/design-test/screens/dashboard.html"></iframe></div>
+        <div class="fname">dashboard<small>Screen · 1440 × 900</small></div>
+        <div class="where">&lrm;~/Projects/likeit/examples/design-test/screens</div>
+        <div class="when">4 min ago</div>
+      </a>
+      <a class="file">
+        <div class="thumb"><span class="badge" style="background: var(--type-html)"></span><iframe data-thumb="../../examples/design-test/screens/landing.html"></iframe></div>
+        <div class="fname">landing<small>Screen · 1440 × 2400</small></div>
+        <div class="where">&lrm;~/Projects/likeit/examples/design-test/screens</div>
+        <div class="when">4 min ago</div>
+      </a>
+      <a class="file">
+        <div class="thumb dots"><span class="badge" style="background: var(--type-canvas)"></span><b style="left:20px;top:20px;width:20px;height:14px"></b><b style="left:44px;top:20px;width:20px;height:14px"></b><b style="left:68px;top:20px;width:20px;height:14px"></b><b style="left:20px;top:40px;width:20px;height:14px"></b></div>
+        <div class="fname"><span class="open-mark" title="Open in a tab"></span>app<small>Board · 25 nodes</small></div>
+        <div class="where">&lrm;~/Projects/likeit/design</div>
+        <div class="when">1 hour ago</div>
+      </a>
+      <a class="file">
+        <div class="thumb md"><span class="badge" style="background: var(--type-md)"></span><i></i><i></i><i></i><i style="width:70%"></i></div>
+        <div class="fname"><span class="open-mark" title="Open in a tab"></span>HANDOFF<small>Note</small></div>
+        <div class="where">&lrm;~/Projects/likeit</div>
+        <div class="when">Today 09.12</div>
+      </a>
+      <a class="file">
+        <div class="thumb md"><span class="badge" style="background: var(--type-md)"></span><i></i><i></i><i style="width:80%"></i><i></i></div>
+        <div class="fname">noter<small>Note</small></div>
+        <div class="where">&lrm;~/Projects/likeit/examples/canvas</div>
+        <div class="when">Yesterday</div>
+      </a>
+    </div>
+  </div>
+</div>
+<script src="chrome.js"></script>
+<script>
+document.querySelectorAll('iframe[data-thumb]').forEach((f) => { f.src = f.dataset.thumb })
+</script>
+</body>
+</html>

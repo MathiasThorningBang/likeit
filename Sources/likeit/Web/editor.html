@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="editor.bundle.css">
+  <style>
+    /* likeit design tokens */
+    :root {
+      --color-primary: #2f6bff;
+      --color-on-primary: #ffffff;
+      --color-background: #ffffff;
+      --color-foreground: #171717;
+      --color-card: #f7f7f7;
+      --color-muted: #f5f5f5;
+      --color-muted-foreground: #a3a3a3;
+      --color-secondary-foreground: #525252;
+      --color-border: #e5e5e5;
+      --color-blue: #2e7ab5;
+
+      /* Defaults; Swift overrides all three from Settings → fonts */
+      --font-heading: 'Geist', system-ui, sans-serif;
+      --font-body: 'Geist', system-ui, sans-serif;
+      --font-mono: 'Geist Mono', monospace;
+
+      color-scheme: light dark;
+    }
+
+    /* Dark tokens, modeled on the Codex app's dark theme: soft #181818
+       background, raised #212121 surfaces. --color-blue is lifted for contrast.
+       --color-primary is the brand accent, set from Swift (Brand in Theme.swift);
+       text on it is --color-on-primary, white in both themes. */
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-background: #181818;
+        --color-foreground: #ffffff;
+        --color-card: #212121;
+        --color-muted: #2a2a2a;
+        --color-muted-foreground: #8a8a8a;
+        --color-secondary-foreground: #b4b4b4;
+        --color-border: #2e2e2e;
+        --color-blue: #5b9bd5;
+      }
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--color-background);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #editor {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 24px 120px;
+      font-size: 16px;
+    }
+
+    /* Front matter (name, description …) as quiet properties above the document,
+       on the text's reading column */
+    #front-matter {
+      box-sizing: border-box;
+      max-width: 840px;
+      position: relative;
+      z-index: 1;
+      margin: 92px auto -108px;
+      padding: 0 80px 16px;
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 6px 20px;
+      font: 14px/22px var(--font-body);
+      color: var(--color-secondary-foreground);
+    }
+    #front-matter::after {
+      content: "";
+      grid-column: 1 / -1;
+      margin-top: 10px;
+      border-top: 1px solid var(--color-border);
+    }
+    #front-matter dt { font: 13px/22px var(--font-mono); color: var(--color-muted-foreground); }
+    #front-matter dd { margin: 0; }
+
+    /* Map Crepe theme variables to likeit tokens */
+    .milkdown {
+      --crepe-font-title: var(--font-heading);
+      --crepe-font-default: var(--font-body);
+      --crepe-font-code: var(--font-mono);
+
+      --crepe-color-background: var(--color-background);
+      --crepe-color-on-background: var(--color-foreground);
+      --crepe-color-surface: var(--color-card);
+      --crepe-color-surface-low: var(--color-muted);
+      --crepe-color-on-surface: var(--color-foreground);
+      --crepe-color-on-surface-variant: var(--color-secondary-foreground);
+      --crepe-color-outline: var(--color-muted-foreground);
+      --crepe-color-primary: var(--color-primary);
+      --crepe-color-secondary: var(--color-border);
+      --crepe-color-on-secondary: var(--color-foreground);
+      --crepe-color-inverse: var(--color-muted);
+      --crepe-color-on-inverse: var(--color-foreground);
+      --crepe-color-inline-code: var(--color-foreground);
+      --crepe-color-inline-area: var(--color-muted);
+      --crepe-color-error: var(--color-primary);
+      --crepe-color-hover: var(--color-muted);
+      --crepe-color-selected: color-mix(in srgb, var(--color-primary) 22%, transparent);
+
+      font-size: 16px;
+      caret-color: var(--color-primary);
+    }
+
+    /* Text rhythm: 16px body on a 26px line */
+    .milkdown .ProseMirror p {
+      line-height: 26px;
+    }
+
+    /* Calm document scale. Crepe's reset uses `.milkdown .ProseMirror h1 { font-weight: 400 }`
+       and a 42→18px scale — match its specificity. Space above separates sections,
+       the following paragraph's padding is the only space below. */
+    .milkdown .ProseMirror h1, .milkdown .ProseMirror h2, .milkdown .ProseMirror h3,
+    .milkdown .ProseMirror h4, .milkdown .ProseMirror h5, .milkdown .ProseMirror h6 {
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin-bottom: 0;
+    }
+    .milkdown .ProseMirror h1 { font-size: 32px; line-height: 40px; margin-top: 40px; letter-spacing: -0.02em; }
+    .milkdown .ProseMirror h2 { font-size: 24px; line-height: 32px; margin-top: 36px; }
+    .milkdown .ProseMirror h3 { font-size: 20px; line-height: 28px; margin-top: 28px; }
+    .milkdown .ProseMirror h4 { font-size: 18px; line-height: 26px; margin-top: 24px; }
+    .milkdown .ProseMirror h5 { font-size: 16px; line-height: 24px; margin-top: 20px; }
+    .milkdown .ProseMirror h6 {
+      font-size: 16px; line-height: 24px; margin-top: 20px;
+      font-weight: 600; color: var(--color-secondary-foreground);
+    }
+    .milkdown .ProseMirror > :first-child { margin-top: 0; }
+
+    /* Links in --color-blue — Crepe colors `.milkdown .ProseMirror a` with primary, so match that */
+    .milkdown .ProseMirror a {
+      color: var(--color-blue);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    /* Inline code: quiet gray chip, not a second accent color */
+    .milkdown .ProseMirror code {
+      padding: 0 5px;
+      border-radius: 4px;
+      background: var(--color-muted);
+    }
+
+    /* Blocks get room to breathe instead of sitting flush against each other */
+    .milkdown .milkdown-code-block {
+      margin: 16px 0;
+      padding: 4px 16px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--color-border);
+    }
+    .milkdown .milkdown-code-block .cm-editor {
+      font-size: 14px;
+    }
+    .milkdown .milkdown-code-block .cm-scroller {
+      font-family: var(--font-mono);
+    }
+    /* Copy on a code block, just after it worked (flashCopyButton in main.js) */
+    .milkdown .milkdown-code-block .copy-button.copied {
+      font-size: 0;
+      color: var(--color-primary);
+    }
+    .milkdown .milkdown-code-block .copy-button.copied::after {
+      content: 'Copied ✓';
+      font-size: 12px;
+    }
+    .milkdown .milkdown-table-block {
+      margin: 16px 0;
+    }
+    .milkdown .milkdown-table-block th,
+    .milkdown .milkdown-table-block td {
+      border-color: var(--color-border);
+      padding: 8px 12px;
+    }
+    .milkdown .milkdown-table-block th p,
+    .milkdown .milkdown-table-block td p {
+      padding: 0;
+    }
+    .milkdown .milkdown-list-item-block p {
+      padding: 2px 0;
+    }
+    .milkdown .milkdown-table-block th {
+      background: var(--color-card);
+      font-weight: 600;
+    }
+    .milkdown .ProseMirror hr {
+      margin: 24px 0;
+      height: 1px;
+      padding: 0;
+      background-color: var(--color-border);
+    }
+
+    /* Rendered ```html and ```mermaid blocks (editor/src/preview.js) */
+    .milkdown .md-preview-html iframe {
+      display: block;
+      width: 100%;
+      border: 0;
+    }
+    .milkdown .md-preview-mermaid svg {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+    }
+    /* Mermaid draws timeline axes in the text color; soften them.
+       !important: Mermaid's own rules are scoped to the diagram's id. */
+    .milkdown .md-preview-mermaid .lineWrapper line {
+      stroke: var(--color-muted-foreground) !important;
+    }
+    .milkdown .md-preview-error {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      white-space: pre-wrap;
+      text-align: left;
+      color: var(--color-secondary-foreground);
+    }
+
+    /* Checked task boxes carry the accent */
+    .milkdown .milkdown-list-item-block .label.checked svg {
+      fill: var(--color-primary);
+    }
+
+    /* Blockquote: thin rule, modest indent, secondary text */
+    .milkdown .ProseMirror blockquote {
+      padding-left: 20px;
+      margin: 12px 0;
+      color: var(--color-secondary-foreground);
+    }
+    .milkdown .ProseMirror blockquote:before {
+      width: 3px;
+      background: var(--color-border);
+    }
+
+    /* While Cmd is held, links and path-like inline code show they can be opened (Cmd+click) */
+    body.cmd-held .milkdown a {
+      cursor: pointer;
+    }
+    body.cmd-held .milkdown code.path-code {
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    /* Images span the full text container width.
+       Crepe's image component sets an inline height (naturalHeight × resize-ratio)
+       after load — override it, or object-fit letterboxes the image at natural size. */
+    .milkdown .milkdown-image-block > .image-wrapper {
+      width: 100%;
+    }
+    .milkdown .milkdown-image-block > .image-wrapper img {
+      width: 100%;
+      height: auto !important;
+      min-height: 0 !important;
+      object-fit: contain;
+    }
+    /* The drag-to-resize handle is pointless when images are always full width */
+    .milkdown .milkdown-image-block .image-resize-handle {
+      display: none;
+    }
+
+    /* Breakout layout: text keeps a reading width, while tables and rendered
+       ```html/```mermaid blocks use the full column. #editor beats Crepe's and
+       our own block margins; narrow windows collapse both to the same width. */
+    .milkdown .ProseMirror {
+      padding-left: 80px;
+      padding-right: 80px;
+    }
+    #editor .ProseMirror > * {
+      box-sizing: border-box;
+      max-width: 680px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    #editor .ProseMirror > .milkdown-table-block,
+    #editor .ProseMirror > .milkdown-code-block:has(.md-preview-slot) {
+      max-width: none;
+    }
+    /* Annotations on passages (editor/src/comments.js): open ones highlighted with their
+       number. The panel is notes-panel.css, as on the board. */
+    .md-comment {
+      background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+      border-bottom: 2px solid color-mix(in srgb, var(--color-primary) 55%, transparent);
+      border-radius: 2px;
+      cursor: pointer;
+    }
+    .md-comment.on {
+      background: color-mix(in srgb, var(--color-primary) 24%, transparent);
+      border-bottom-color: var(--color-primary);
+    }
+    .md-comment-draft { background: color-mix(in srgb, var(--color-primary) 28%, transparent); }
+    .md-comment-n {
+      display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 2px; padding: 0 4px;
+      border-radius: 8px; background: var(--color-primary); color: var(--color-on-primary);
+      font: 600 12px/1 var(--font-body); vertical-align: 6px; cursor: pointer; user-select: none;
+    }
+    .md-comment-button {
+      position: absolute; z-index: 20; display: inline-flex; align-items: center; gap: 8px;
+      height: 32px; padding: 0 12px; border: 0; border-radius: 8px;
+      background: var(--color-foreground); color: var(--color-background);
+      font: 500 13px/1 var(--font-body); box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); cursor: pointer;
+      animation: md-comment-in 150ms cubic-bezier(0.23, 1, 0.32, 1);
+    }
+    .md-comment-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+    .md-comment-button kbd { font: 500 12px/1 var(--font-mono); opacity: 0.6; }
+    @keyframes md-comment-in { from { opacity: 0; transform: translateY(-4px); } }
+    @media (prefers-reduced-motion: reduce) { .md-comment-button { animation: none; } }
+
+    body.md-comment-mode .ProseMirror { cursor: crosshair; }
+    .md-comment-block { outline: 2px solid var(--color-primary); outline-offset: 4px; border-radius: 4px; }
+
+    body.with-notes { padding-right: 300px; }
+    /* A heading picked in Contents (toc.js) stops a little below the top */
+    #editor .ProseMirror :is(h1, h2, h3) { scroll-margin-top: 24px; }
+    .md-comment.picked { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 45%, transparent); }
+  </style>
+</head>
+<body>
+  <div id="editor"></div>
+  <script src="editor.bundle.js"></script>
+</body>
+</html>

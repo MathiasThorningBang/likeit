@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>likeit manifesto</title>
+<link rel="stylesheet" href="../tokens.css">
+<style>
+  [data-id="nav-cta"], [data-id="dl-cta"], [data-id="sign-cta"] { transition: transform 160ms var(--ease-out), opacity 160ms ease; }
+  [data-id="nav-cta"]:active, [data-id="dl-cta"]:active, [data-id="sign-cta"]:active { transform: scale(0.97); }
+  [data-id="nav-github"], [data-id="skill-install-copy"] { transition: transform 160ms var(--ease-out); }
+  [data-id="nav-github"]:active, [data-id="skill-install-copy"]:active { transform: scale(0.97); }
+  [data-id="nav-theme-knob"] { transition: transform 240ms var(--ease-out); }
+  [data-id="nav-theme-moon"] { display: none; }
+  :root[data-theme="dark"] [data-id="nav-theme-knob"] { transform: translateX(22px); }
+  :root[data-theme="dark"] [data-id="nav-theme-sun"] { display: none; }
+  :root[data-theme="dark"] [data-id="nav-theme-moon"] { display: block; }
+  @media (hover: hover) and (pointer: fine) {
+    [data-id="nav-cta"]:hover, [data-id="dl-cta"]:hover, [data-id="sign-cta"]:hover { opacity: 0.86; }
+    [data-id^="nav-link"]:hover, [data-id="nav-theme"]:hover { color: var(--color-text) !important; }
+    [data-id="nav-github"]:hover, [data-id="skill-install-copy"]:hover { background: var(--color-surface) !important; }
+  }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  @media (max-width: 720px) {
+    [data-id="nav-links"], [data-id="nav-github-text"] { display: none !important; }
+    [data-id="nav-inner"] { display: flex !important; justify-content: space-between; }
+    [data-id="intro-title"] { font-size: var(--text-5xl) !important; }
+    h2[data-id$="-title"] { font-size: var(--text-4xl) !important; }
+    [data-id="canvas-quote"] { font-size: var(--text-3xl) !important; }
+    [data-id="intro"] { padding-top: var(--space-16) !important; }
+    [data-id="iter"] { padding: var(--space-6) !important; }
+    [data-id="iter-row"] > div { flex-basis: 64px !important; }
+    [data-id="iter-prod"], [data-id="iter-head"] { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<div data-id="page" style="display: flex; flex-direction: column; align-items: center; min-height: 100vh; background-image: radial-gradient(circle, var(--color-grid) 1px, transparent 1.2px); background-size: 24px 24px">
+
+  <header data-id="nav" style="position: sticky; top: 0; z-index: 10; display: flex; justify-content: center; width: 100%; background: color-mix(in srgb, var(--color-bg) 72%, transparent); backdrop-filter: blur(16px) saturate(180%); -webkit-backdrop-filter: blur(16px) saturate(180%); border-bottom: 1px solid var(--color-line)">
+    <div data-id="nav-inner" style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-6); width: 100%; max-width: 1120px; height: 64px; padding: 0 var(--space-6)">
+      <a data-id="nav-logo" href="landing.html" style="justify-self: start; display: flex; align-items: center; gap: var(--space-2); text-decoration: none; color: var(--color-text)">
+        <svg data-id="nav-mark" width="24" height="24" style="flex-shrink: 0" viewBox="0 0 22 22" fill="none" stroke-linecap="round"><path d="M2.5 19.5 V10 A7.5 7.5 0 0 1 10 2.5 H12 A7.5 7.5 0 0 1 19.5 10 V12 A7.5 7.5 0 0 1 12 19.5 Z" fill="var(--color-accent)"/><path d="M7.5 9 H14.5" stroke="var(--color-on-accent)" stroke-width="2"/><path d="M7.5 13 H11.5" stroke="var(--color-on-accent)" stroke-width="2" opacity="0.75"/></svg>
+        <span data-id="nav-name" style="font-size: var(--text-xl); line-height: 1; font-family: var(--font-geist); font-weight: var(--weight-semibold); letter-spacing: -0.05em">likeit</span>
+      </a>
+      <nav data-id="nav-links" style="display: flex; gap: var(--space-8)">
+        <a data-id="nav-link-features" href="landing.html#features" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Features</a>
+        <a data-id="nav-link-manifesto" href="manifesto.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Manifesto</a>
+        <a data-id="nav-link-changelog" href="changelog.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Changelog</a>
+      </nav>
+      <div data-id="nav-actions" style="justify-self: end; display: flex; align-items: center; gap: var(--space-3)">
+        <a data-id="nav-github" href="https://github.com/MathiasThorningBang/likeit" style="display: flex; align-items: center; gap: var(--space-2); height: 36px; padding: 0 var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-full); background: var(--color-surface-raised); color: var(--color-text); font-size: var(--text-sm); font-weight: var(--weight-medium); text-decoration: none"><svg data-id="nav-github-mark" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span data-id="nav-github-text">GitHub</span></a>
+        <button data-id="nav-theme" type="button" aria-label="Switch between light and dark" style="position: relative; display: flex; align-items: center; width: 52px; height: 28px; padding: 0 3px; border: 1px solid var(--color-line); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-text-muted); cursor: pointer">
+          <span data-id="nav-theme-knob" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-full); background: var(--color-surface-raised); box-shadow: var(--shadow-sm)"><svg data-id="nav-theme-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg data-id="nav-theme-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span>
+        </button>
+        <a data-id="nav-cta" href="download.html" style="display: flex; align-items: center; height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-full); background: var(--color-ink); color: var(--color-on-ink); font-size: var(--text-sm); font-weight: var(--weight-medium); text-decoration: none">Download</a>
+      </div>
+    </div>
+  </header>
+
+
+  <main data-id="main" style="display: flex; flex-direction: column; align-items: center; flex: 1; width: 100%">
+    <section data-id="intro" style="display: flex; flex-direction: column; gap: var(--space-6); width: 100%; max-width: 760px; padding: var(--space-24) var(--space-6) var(--space-16)">
+      <span data-id="intro-eyebrow" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">MANIFESTO</span>
+      <h1 data-id="intro-title" style="font-family: var(--font-display); font-size: var(--text-7xl); font-weight: var(--weight-regular); line-height: var(--leading-display); letter-spacing: var(--tracking-display)">Make the mess on the board. Ship the <em>decision</em>.</h1>
+      <p data-id="intro-lede" style="font-size: var(--text-xl); line-height: var(--leading-snug); color: var(--color-text-muted)">likeit started as a markdown editor, built so I could read along while my agent wrote. It turned into something else: a place to design and collaborate with my agent before any of it reaches the codebase. This is why.</p>
+    </section>
+
+    <section data-id="files" style="display: flex; flex-direction: column; gap: var(--space-5); width: 100%; max-width: 760px; padding: var(--space-12) var(--space-6); border-top: 1px solid var(--color-line)">
+      <span data-id="files-num" style="font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-text-subtle)">01</span>
+      <h2 data-id="files-title" style="font-family: var(--font-display); font-size: var(--text-5xl); font-weight: var(--weight-regular); line-height: var(--leading-tight); letter-spacing: var(--tracking-display)">Agents work in files. So should you.</h2>
+      <p data-id="files-p1" style="font-size: var(--text-lg); color: var(--color-text-muted)">Claude Code and Codex don't open Figma. They read and write files on your disk: markdown, HTML, JSON. That's where they're quick and where they're cheap. When I tested a batch of real work files, a model reading the PDFs, decks and spreadsheets spent about six times the tokens it needed for the same content in markdown. For slide decks full of images it was 15 to 30 times. You pay that every time the file is read.</p>
+      <p data-id="files-p2" style="font-size: var(--text-lg); color: var(--color-text-muted)">The catch is that those files are written for the agent. Raw markdown is tiring to read, and a folder of HTML files is not a design review. So you either squint at the agent's format, or you move the work into a tool the agent can't touch.</p>
+      <p data-id="files-p3" style="font-size: var(--text-lg); color: var(--color-text)">likeit is the third option. The same files on the same disk, shown so a person can read them, edit them and point at them. Keep them in your project's git repo next to the code, or in a folder of their own.</p>
+    </section>
+
+    <section data-id="bloat" style="display: flex; flex-direction: column; gap: var(--space-5); width: 100%; max-width: 760px; padding: var(--space-12) var(--space-6); border-top: 1px solid var(--color-line)">
+      <span data-id="bloat-num" style="font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-text-subtle)">02</span>
+      <h2 data-id="bloat-title" style="font-family: var(--font-display); font-size: var(--text-5xl); font-weight: var(--weight-regular); line-height: var(--leading-tight); letter-spacing: var(--tracking-display)">Generating a design is cheap. Iterating on it in production isn't.</h2>
+      <p data-id="bloat-p1" style="font-size: var(--text-lg); color: var(--color-text-muted)">An agent can build a whole landing page in the time it takes you to write the prompt. That speed is real, and it's also the problem. Explore inside the production codebase and every round leaves something behind: a component nobody imports, a prop for an idea you dropped, three buttons that differ by four pixels.</p>
+      <p data-id="bloat-p2" style="font-size: var(--text-lg); color: var(--color-text-muted)">Twenty iterations later the design has moved on, and the code still carries all twenty.</p>
+    </section>
+
+    <figure data-id="split" style="display: flex; width: 100%; max-width: 1008px; padding: var(--space-4) var(--space-6) var(--space-12)">
+      <div data-id="iter" style="display: flex; flex-direction: column; gap: var(--space-6); width: 100%; max-width: 1008px; padding: var(--space-8); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised); box-shadow: var(--shadow-sm)">
+        <div data-id="iter-head" style="display: flex; justify-content: space-between; gap: var(--space-4)">
+          <span data-id="iter-board-label" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">ON THE BOARD · 9 ROUNDS · 3 COMMENTS</span>
+          <span data-id="iter-board-file" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">screens/hero-*.html</span>
+        </div>
+        <div data-id="iter-row" style="display: flex; flex-wrap: wrap; gap: var(--space-4)">
+          <div data-id="iter-v1" style="flex: 1 1 72px; display: flex; flex-direction: column; gap: var(--space-2); opacity: 0.55">
+            <div data-id="iter-v1-frame" style="position: relative; display: flex; flex-direction: column; gap: 5px; height: 84px; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface)">
+              <div data-id="iter-v1-h" style="width: 72%; height: 6px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v1-t" style="width: 48%; height: 4px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v1-b" style="width: 24%; height: 7px; margin-top: 2px; border-radius: var(--radius-full); background: var(--color-text-subtle)"></div>
+            </div>
+            <span data-id="iter-v1-label" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">v1</span>
+          </div>
+          <div data-id="iter-v2" style="flex: 1 1 72px; display: flex; flex-direction: column; gap: var(--space-2); opacity: 0.55">
+            <div data-id="iter-v2-frame" style="position: relative; display: flex; flex-direction: column; gap: 5px; height: 84px; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface)">
+              <div data-id="iter-v2-h" style="width: 72%; height: 6px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v2-t" style="width: 48%; height: 4px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v2-b" style="width: 24%; height: 7px; margin-top: 2px; border-radius: var(--radius-full); background: var(--color-text-subtle)"></div>
+              <span data-id="iter-v2-pin" style="position: absolute; top: -8px; right: -8px; width: 18px; height: 18px; border-radius: var(--radius-full) var(--radius-full) var(--radius-full) 0; background: var(--color-accent)"></span>
+            </div>
+            <span data-id="iter-v2-label" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">v2</span>
+          </div>
+          <div data-id="iter-v3" style="flex: 1 1 72px; display: flex; flex-direction: column; gap: var(--space-2); opacity: 0.55">
+            <div data-id="iter-v3-frame" style="position: relative; display: flex; flex-direction: column; gap: 5px; height: 84px; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface)">
+              <div data-id="iter-v3-h" style="width: 72%; height: 6px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v3-t" style="width: 48%; height: 4px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v3-b" style="width: 24%; height: 7px; margin-top: 2px; border-radius: var(--radius-full); background: var(--color-text-subtle)"></div>
+            </div>
+            <span data-id="iter-v3-label" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">v3</span>
+          </div>
+          <div data-id="iter-v4" style="flex: 1 1 72px; display: flex; flex-direction: column; gap: var(--space-2); opacity: 0.55">
+            <div data-id="iter-v4-frame" style="position: relative; display: flex; flex-direction: column; gap: 5px; height: 84px; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface)">
+              <div data-id="iter-v4-h" style="width: 72%; height: 6px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v4-t" style="width: 48%; height: 4px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v4-b" style="width: 24%; height: 7px; margin-top: 2px; border-radius: var(--radius-full); background: var(--color-text-subtle)"></div>
+            </div>
+            <span data-id="iter-v4-label" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">v4</span>
+          </div>
+          <div data-id="iter-v5" style="flex: 1 1 72px; display: flex; flex-direction: column; gap: var(--space-2)">
+            <div data-id="iter-v5-frame" style="position: relative; display: flex; flex-direction: column; gap: 5px; height: 84px; padding: var(--space-3); border: 2px solid var(--color-accent); border-radius: var(--radius-sm); background: var(--color-surface)">
+              <div data-id="iter-v5-h" style="width: 72%; height: 6px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v5-t" style="width: 48%; height: 4px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v5-b" style="width: 24%; height: 7px; margin-top: 2px; border-radius: var(--radius-full); background: var(--color-text-subtle)"></div>
+              <span data-id="iter-v5-pin" style="position: absolute; top: -8px; right: -8px; width: 18px; height: 18px; border-radius: var(--radius-full) var(--radius-full) var(--radius-full) 0; background: var(--color-accent)"></span>
+            </div>
+            <span data-id="iter-v5-label" style="white-space: nowrap; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle); color: var(--color-accent)">v5 · chosen</span>
+          </div>
+          <div data-id="iter-v6" style="flex: 1 1 72px; display: flex; flex-direction: column; gap: var(--space-2); opacity: 0.55">
+            <div data-id="iter-v6-frame" style="position: relative; display: flex; flex-direction: column; gap: 5px; height: 84px; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface)">
+              <div data-id="iter-v6-h" style="width: 72%; height: 6px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v6-t" style="width: 48%; height: 4px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v6-b" style="width: 24%; height: 7px; margin-top: 2px; border-radius: var(--radius-full); background: var(--color-text-subtle)"></div>
+            </div>
+            <span data-id="iter-v6-label" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">v6</span>
+          </div>
+          <div data-id="iter-v7" style="flex: 1 1 72px; display: flex; flex-direction: column; gap: var(--space-2); opacity: 0.55">
+            <div data-id="iter-v7-frame" style="position: relative; display: flex; flex-direction: column; gap: 5px; height: 84px; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface)">
+              <div data-id="iter-v7-h" style="width: 72%; height: 6px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v7-t" style="width: 48%; height: 4px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v7-b" style="width: 24%; height: 7px; margin-top: 2px; border-radius: var(--radius-full); background: var(--color-text-subtle)"></div>
+              <span data-id="iter-v7-pin" style="position: absolute; top: -8px; right: -8px; width: 18px; height: 18px; border-radius: var(--radius-full) var(--radius-full) var(--radius-full) 0; background: var(--color-accent)"></span>
+            </div>
+            <span data-id="iter-v7-label" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">v7</span>
+          </div>
+          <div data-id="iter-v8" style="flex: 1 1 72px; display: flex; flex-direction: column; gap: var(--space-2); opacity: 0.55">
+            <div data-id="iter-v8-frame" style="position: relative; display: flex; flex-direction: column; gap: 5px; height: 84px; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface)">
+              <div data-id="iter-v8-h" style="width: 72%; height: 6px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v8-t" style="width: 48%; height: 4px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v8-b" style="width: 24%; height: 7px; margin-top: 2px; border-radius: var(--radius-full); background: var(--color-text-subtle)"></div>
+            </div>
+            <span data-id="iter-v8-label" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">v8</span>
+          </div>
+          <div data-id="iter-v9" style="flex: 1 1 72px; display: flex; flex-direction: column; gap: var(--space-2); opacity: 0.55">
+            <div data-id="iter-v9-frame" style="position: relative; display: flex; flex-direction: column; gap: 5px; height: 84px; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface)">
+              <div data-id="iter-v9-h" style="width: 72%; height: 6px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v9-t" style="width: 48%; height: 4px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v9-b" style="width: 24%; height: 7px; margin-top: 2px; border-radius: var(--radius-full); background: var(--color-text-subtle)"></div>
+            </div>
+            <span data-id="iter-v9-label" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">v9</span>
+          </div>
+        </div>
+        <div data-id="iter-prod" style="display: flex; align-items: center; gap: var(--space-4); padding-top: var(--space-6); border-top: 1px dashed var(--color-line)">
+          <span data-id="iter-prod-arrow" aria-hidden="true" style="font-family: var(--font-mono); font-size: var(--text-xl); color: var(--color-text-subtle)">↳</span>
+          <span data-id="iter-prod-label" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">IN PRODUCTION</span>
+          <span data-id="iter-prod-file" style="padding: var(--space-1) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-full); background: var(--color-surface); font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-text)">components/Hero.tsx</span>
+          <span data-id="iter-prod-text" style="font-size: var(--text-base); color: var(--color-text-muted)">Only v5 is built. The other eight never touch the codebase.</span>
+        </div>
+      </div>
+    </figure>
+
+    <section data-id="ux" style="display: flex; flex-direction: column; gap: var(--space-5); width: 100%; max-width: 760px; padding: var(--space-12) var(--space-6); border-top: 1px solid var(--color-line)">
+      <span data-id="ux-num" style="font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-text-subtle)">03</span>
+      <h2 data-id="ux-title" style="font-family: var(--font-display); font-size: var(--text-5xl); font-weight: var(--weight-regular); line-height: var(--leading-tight); letter-spacing: var(--tracking-display)">Looking good is the easy part now.</h2>
+      <p data-id="ux-p1" style="font-size: var(--text-lg); color: var(--color-text-muted)">On development projects in 2026 I keep seeing design choices and UX get skipped to keep up the pace. I understand why. The models are very good out of the box, and with a short prompt and some decent context they'll hand you something that looks great on the first try.</p>
+      <p data-id="ux-p2" style="font-size: var(--text-lg); color: var(--color-text-muted)">But there's a long way from looking good to working well for the person who has to use the product, the website or the app. A sign-up form can look finished and still ask for things nobody has at hand. A checkout can be beautiful and still lose people on a phone. You only catch that if someone stops and looks before it ships.</p>
+      <p data-id="ux-p3" style="font-size: var(--text-lg); color: var(--color-text)">None of this is an argument for less AI. I use agents to build, design, think things through, plan and decide. This app and this landing page are 99.9 % agent work: the code, the text, the assets. That's why I built likeit. I wanted a place to do that work together with the agent, where I can see it, point at it and say no before it reaches production.</p>
+    </section>
+
+    <section data-id="canvas" style="display: flex; flex-direction: column; gap: var(--space-5); width: 100%; max-width: 760px; padding: var(--space-12) var(--space-6); border-top: 1px solid var(--color-line)">
+      <span data-id="canvas-num" style="font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-text-subtle)">04</span>
+      <h2 data-id="canvas-title" style="font-family: var(--font-display); font-size: var(--text-5xl); font-weight: var(--weight-regular); line-height: var(--leading-tight); letter-spacing: var(--tracking-display)">A canvas next to the codebase, not inside it.</h2>
+      <p data-id="canvas-p1" style="font-size: var(--text-lg); color: var(--color-text-muted)">On a likeit board every screen is an HTML file. Your agent writes it, and you see it live beside the others. Select a button and say "make this smaller". Pin a comment on the price. Put three headlines side by side and compare them instead of remembering them. The notes and the decisions sit on the same board as the screens they're about.</p>
+      <p data-id="canvas-p2" style="font-size: var(--text-lg); color: var(--color-text-muted)">When something is settled, that and only that goes into the real app. And once the app is running, its pages go on the same canvas, so the last round of comments lands on the real code.</p>
+      <blockquote data-id="canvas-quote" style="margin-top: var(--space-6); padding-left: var(--space-6); border-left: 2px solid var(--color-line); font-family: var(--font-display); font-size: var(--text-4xl); font-style: italic; line-height: var(--leading-tight); letter-spacing: var(--tracking-tight); color: var(--color-text)">Production code should hold the decision you made, not the twenty rounds of searching it took to get there.</blockquote>
+    </section>
+
+    <section data-id="beliefs" style="display: flex; flex-direction: column; gap: var(--space-8); width: 100%; max-width: 1008px; padding: var(--space-12) var(--space-6) var(--space-16)">
+      <div data-id="beliefs-head" style="display: flex; flex-direction: column; gap: var(--space-5); width: 100%; max-width: 712px; align-self: center; padding-top: var(--space-12); border-top: 1px solid var(--color-line)">
+        <span data-id="beliefs-num" style="font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-text-subtle)">05</span>
+        <h2 data-id="beliefs-title" style="font-family: var(--font-display); font-size: var(--text-5xl); font-weight: var(--weight-regular); line-height: var(--leading-tight); letter-spacing: var(--tracking-display)">What we hold on to</h2>
+      </div>
+      <div data-id="beliefs-grid" style="display: flex; flex-wrap: wrap; gap: var(--space-4)">
+        <div data-id="belief-local" style="flex: 1 1 400px; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised)">
+          <h3 data-id="belief-local-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold)">Your Mac, your files</h3>
+          <p data-id="belief-local-body" style="color: var(--color-text-muted)">Nothing is uploaded. Frames on a board can't reach the internet; only your own localhost gets through.</p>
+        </div>
+        <div data-id="belief-formats" style="flex: 1 1 400px; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised)">
+          <h3 data-id="belief-formats-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold)">Formats that outlive the app</h3>
+          <p data-id="belief-formats-body" style="color: var(--color-text-muted)">A board is JSON Canvas, a screen is HTML, a note is markdown. If likeit disappeared tomorrow, every file would still open.</p>
+        </div>
+        <div data-id="belief-agent" style="flex: 1 1 400px; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised)">
+          <h3 data-id="belief-agent-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold)">Bring the agent you already use</h3>
+          <p data-id="belief-agent-body" style="color: var(--color-text-muted)">There's no chat box in likeit and no model of our own. Claude Code or Codex stays in your terminal; the app follows what changes on disk.</p>
+        </div>
+        <div data-id="belief-decide" style="flex: 1 1 400px; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised)">
+          <h3 data-id="belief-decide-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold)">Decide before you build</h3>
+          <p data-id="belief-decide-body" style="color: var(--color-text-muted)">Plans, flows and variants are worth looking at before they cost you a pull request. The board is where you say yes or no.</p>
+        </div>
+      </div>
+    </section>
+
+    <section data-id="sign" style="display: flex; flex-direction: column; align-items: center; gap: var(--space-6); width: 100%; max-width: 760px; padding: var(--space-12) var(--space-6) var(--space-24); text-align: center">
+      <p data-id="sign-name" style="font-family: var(--font-display); font-size: var(--text-2xl); font-style: italic; color: var(--color-text-muted)">Mathias Bang, October 2026</p>
+      <a data-id="sign-cta" href="download.html" style="display: flex; align-items: center; height: 44px; padding: 0 var(--space-6); border-radius: var(--radius-full); background: var(--color-ink); color: var(--color-on-ink); font-size: var(--text-base); font-weight: var(--weight-medium); text-decoration: none">Download for Mac</a>
+    </section>
+  </main>
+
+  <footer data-id="footer" style="display: flex; justify-content: center; width: 100%; border-top: 1px solid var(--color-line); background: var(--color-bg)">
+    <div data-id="footer-inner" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-4); width: 100%; max-width: 1120px; padding: var(--space-8) var(--space-6)">
+      <span data-id="footer-logo" style="display: flex; align-items: center; gap: var(--space-2); color: var(--color-text)"><svg data-id="footer-mark" width="18" height="18" viewBox="0 0 22 22" fill="none" stroke-linecap="round"><path d="M2.5 19.5 V10 A7.5 7.5 0 0 1 10 2.5 H12 A7.5 7.5 0 0 1 19.5 10 V12 A7.5 7.5 0 0 1 12 19.5 Z" fill="var(--color-accent)"/><path d="M7.5 9 H14.5" stroke="var(--color-on-accent)" stroke-width="2"/><path d="M7.5 13 H11.5" stroke="var(--color-on-accent)" stroke-width="2" opacity="0.75"/></svg><span data-id="footer-name" style="font-size: var(--text-base); line-height: 1; font-family: var(--font-geist); font-weight: var(--weight-semibold); letter-spacing: -0.05em">likeit</span></span>
+      <nav data-id="footer-links" style="display: flex; gap: var(--space-6)">
+        <a data-id="footer-github" href="https://github.com/MathiasThorningBang/likeit" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">GitHub</a>
+        <a data-id="footer-linkedin" href="https://www.linkedin.com/in/mathias-thorning-bang/" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">LinkedIn</a>
+        <a data-id="footer-manifesto" href="manifesto.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Manifesto</a>
+        <a data-id="footer-changelog" href="changelog.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Changelog</a>
+        <a data-id="footer-privacy" href="privacy.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Privacy</a>
+        <a data-id="footer-contact" href="contact.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Contact</a>
+      </nav>
+    </div>
+  </footer>
+</div>
+<script>
+  // The toggle sets data-theme on <html>, which tokens.css prefers over the system's choice.
+  const root = document.documentElement
+  const dark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+  const sync = () => {
+    root.dataset.theme = dark() ? 'dark' : 'light'
+    document.querySelector('[data-id="nav-theme"]').setAttribute('aria-pressed', String(dark()))
+  }
+  try { if (localStorage.theme) root.dataset.theme = localStorage.theme } catch {}
+  sync()
+  document.querySelector('[data-id="nav-theme"]').addEventListener('click', () => {
+    root.dataset.theme = dark() ? 'light' : 'dark'
+    try { localStorage.theme = root.dataset.theme } catch {}
+    sync()
+  })
+</script>
+</body>
+</html>

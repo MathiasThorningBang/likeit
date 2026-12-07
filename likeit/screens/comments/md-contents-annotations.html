@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Markdown: annotations after A</title>
+<link rel="stylesheet" href="../window/app.css">
+<link rel="stylesheet" href="contents.css">
+</head>
+<body data-chrome="tabs" data-tabs="likeit.canvas,web-components.md,HANDOFF.md" data-active="web-components.md">
+<div class="content with-panel">
+<!-- Right after A and a click on a paragraph: the note is saved and the panel has switched to Annotations by itself. -->
+  <div class="page" data-id="page">
+    <article class="doc" data-id="doc">
+      <h2 data-id="doc-h-cons">Ulemper (og hvor de rammer likeit)</h2>
+      <ul data-id="doc-cons">
+        <li data-id="doc-con-1"><strong>Panelet holder op med at virke på indholdet.</strong> Det er den store. Det, en komponent tegner, findes ikke i kildeteksten, så <code>HTMLSourcePatch</code> har intet at patche.</li>
+        <li data-id="doc-con-2"><strong>Shadow DOM skjuler elementer for appen.</strong> Klik inde i en shadow root retargetes til værten, og <code>document.querySelector</code> kan ikke nå ind.</li>
+        <li data-id="doc-con-3"><span class="md-comment" data-id="doc-con-3-note"><strong>Ingen live reload, når komponenten ændres.</strong> Frames genindlæses ikke, når en delt <code>.js</code>-fil ændres. Du ser først ændringen, når skærmens egen fil ændres.</span><span class="md-comment-n" data-id="doc-con-3-n">2</span></li>
+        <li data-id="doc-con-4"><strong>ES-moduler virker sandsynligvis ikke.</strong> Frames er sandboxet uden <code>allow-same-origin</code>, og <code>mdfile://</code>-handleren sender ingen CORS-headers.</li>
+        <li data-id="doc-con-5"><strong>Snapshots.</strong> <code>FrameSnapshotter</code> venter på billeder i dokumentet, men går ikke ind i shadow roots.</li>
+      </ul>
+    </article>
+    <span class="notes-annotate" data-id="annotate">Annotate <kbd>A</kbd></span>
+  </div>
+  <aside class="panel" data-id="panel">
+    <div class="panel-head" data-id="panel-head">
+      <div class="panel-tabs" data-id="panel-tabs">
+        <span class="panel-tab" data-id="tab-contents">Contents</span>
+        <span class="panel-tab on" data-id="tab-annotations">Annotations <span class="panel-count" data-id="tab-annotations-count">1</span></span>
+      </div>
+      <span class="panel-toggle" data-id="panel-toggle" title="Hide panel"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10 2.5v11"/></svg></span>
+    </div>
+    <div class="panel-body" data-id="panel-body">
+      <section class="notes-list" data-id="notes-list">
+        <h4 data-id="notes-open"><span>Open <small>1</small></span><span class="add" data-id="notes-show-resolved">Show 1 resolved</span></h4>
+        <span class="copy" data-id="notes-copy">Copy for agent</span>
+        <div class="comment active" data-id="note-2">
+          <div class="comment-head"><span class="comment-n" data-id="note-2-n">2</span><span class="comment-where" data-id="note-2-where">L104 · “Ingen live reload, når komponenten ændres. Frames …”</span></div>
+          <p class="comment-note" data-id="note-2-text">Kan vi bare holde øje med de .js-filer, en frame loader?</p>
+          <div class="comment-actions" data-id="note-2-actions"><span>Copy</span><span>Resolve</span><span>Delete</span></div>
+        </div>
+      </section>
+    </div>
+  </aside>
+</div>
+<script src="../window/chrome.js"></script>
+</body>
+</html>

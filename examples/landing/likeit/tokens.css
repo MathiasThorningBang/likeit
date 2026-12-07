@@ -1,0 +1,186 @@
+/* Design tokens for one likeit project. Every frame links this file.
+   Change values freely; keep the names, the editor and the agent rely on them.
+   likeit landing page. Light values in :root, dark overrides below. */
+
+@font-face { font-family: "Instrument Serif"; font-style: normal; font-weight: 400; font-display: block; src: url("assets/fonts/instrument-serif-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-style: italic; font-weight: 400; font-display: block; src: url("assets/fonts/instrument-serif-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Sans"; font-style: normal; font-weight: 400; font-display: block; src: url("assets/fonts/instrument-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Sans"; font-style: normal; font-weight: 500; font-display: block; src: url("assets/fonts/instrument-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Sans"; font-style: normal; font-weight: 600; font-display: block; src: url("assets/fonts/instrument-sans-latin-600-normal.woff2") format("woff2"); }
+
+@font-face { font-family: "Geist"; font-weight: 600; font-display: block; src: url("assets/fonts/geist-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-weight: 500; font-display: block; src: url("assets/fonts/geist-mono-latin-500-normal.woff2") format("woff2"); }
+
+:root {
+  color-scheme: light dark;
+
+  /* Color */
+  --color-bg: #FAFAF9;
+  --color-surface: #F3F3F1;
+  --color-surface-raised: #FFFFFF;
+  --color-text: #0A0A0A;
+  --color-text-muted: #55554F;
+  --color-text-subtle: #8B8B85;
+  --color-line: #E6E6E2;
+  --color-accent: #2F6BFF;
+  --color-accent-hover: #1F57E6;
+  --color-on-accent: #FFFFFF;
+  --color-success: #2f9e6b;
+  --color-warning: #d9822b;
+  --color-danger: #d6455d;
+  --color-grid: #D9D9D4;
+
+  /* Brand color candidates for "Like it" (screens/likeit-color.html) */
+  --brand-blue: #2F6BFF;
+  --brand-lime: #B6F03A;
+  --brand-ink: #0A0A0A;
+  --brand-paper: #FFFFFF;
+  --color-ink: #0A0A0A;
+  --color-on-ink: #FAFAF9;
+  --color-terminal: #0F0F0F;
+  --color-terminal-text: #E8E8E5;
+  --color-terminal-muted: #8A8A85;
+
+  /* Space: 4px steps */
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  /* Radius */
+  --radius-none: 0;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+
+  /* Type */
+  --font-sans: "Instrument Sans", -apple-system, "Helvetica Neue", sans-serif;
+  --font-display: "Instrument Serif", "New York", Georgia, serif;
+  --font-geist: "Geist", -apple-system, sans-serif;
+  --font-geist-mono: "Geist Mono", ui-monospace, monospace;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 36px;
+  --text-5xl: 48px;
+  --text-6xl: 60px;
+  --text-7xl: 76px;
+  --text-8xl: 96px;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --tracking-display: -0.025em;
+  --tracking-tight: -0.01em;
+
+  --leading-display: 1.02;
+  --leading-tight: 1.15;
+  --leading-snug: 1.35;
+  --leading-normal: 1.55;
+
+  /* Motion (MOTION.md; motion.js has the same values): a strong ease-out for presses
+     and entrances, ease-in-out for things moving across the screen */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration-fast: 160ms;
+  --duration-base: 240ms;
+  --duration-slow: 480ms;
+  --stagger: 60ms;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.08);
+  --shadow-lg: 0 1px 2px rgb(0 0 0 / 0.04), 0 24px 64px -12px rgb(0 0 0 / 0.18);
+}
+
+/* Dark: the system's choice unless the page sets data-theme (the toggle in the nav) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #0B0B0B;
+    --color-surface: #141414;
+    --color-surface-raised: #191919;
+    --color-text: #F2F2F0;
+    --color-text-muted: #A3A39E;
+    --color-text-subtle: #6F6F6B;
+    --color-line: #262626;
+    --color-accent: #5B8CFF;
+    --color-accent-hover: #7AA2FF;
+    --color-on-accent: #05122E;
+    --color-success: #46c08a;
+    --color-warning: #f0a04b;
+    --color-danger: #f0677d;
+    --color-grid: #232323;
+    --color-ink: #F2F2F0;
+    --color-on-ink: #0B0B0B;
+    --color-terminal: #050505;
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
+    --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-bg: #0B0B0B;
+  --color-surface: #141414;
+  --color-surface-raised: #191919;
+  --color-text: #F2F2F0;
+  --color-text-muted: #A3A39E;
+  --color-text-subtle: #6F6F6B;
+  --color-line: #262626;
+  --color-accent: #5B8CFF;
+  --color-accent-hover: #7AA2FF;
+  --color-on-accent: #05122E;
+  --color-success: #46c08a;
+  --color-warning: #f0a04b;
+  --color-danger: #f0677d;
+  --color-grid: #232323;
+  --color-ink: #F2F2F0;
+  --color-on-ink: #0B0B0B;
+  --color-terminal: #050505;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
+}
+
+/* Base: just enough that frames need no reset of their own */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6, p, ul, ol, figure, blockquote { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+img, svg { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }

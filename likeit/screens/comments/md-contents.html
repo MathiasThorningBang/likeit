@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Markdown: contents in the panel</title>
+<link rel="stylesheet" href="../window/app.css">
+<link rel="stylesheet" href="contents.css">
+</head>
+<body data-chrome="tabs" data-tabs="likeit.canvas,web-components.md,HANDOFF.md" data-active="web-components.md">
+<div class="content with-panel">
+<!-- Contents, as every .md opens. The text is scrolled to "Fordele ved komponenter", so that section is the one being read. -->
+  <div class="page" data-id="page">
+    <article class="doc" data-id="doc">
+      <p data-id="doc-p-pattern">B er et etableret mønster, ikke noget, jeg finder på. Jeremy Keith og Jim Nielsen beskrev det som "HTML web components" i 2023. Navnet er deres, og sammenligningen her er min.</p>
+      <h2 data-id="doc-h-pros">Fordele ved komponenter (især C)</h2>
+      <ul data-id="doc-pros">
+        <li data-id="doc-pro-1"><strong>Én ændring, alle sider.</strong> Websitets <code>AGENTS.md</code> siger i dag, at header og footer er kopieret ind i alle seks sider i <code>screens/pages/</code> og skal ændres i hver. Det er præcis den slags, komponenter fjerner.</li>
+        <li data-id="doc-pro-2"><strong>Færre tokens per ændring for agenten.</strong> En ny nav-knap er én diff, ikke seks. Det betyder mere, jo flere sider et projekt får.</li>
+        <li data-id="doc-pro-3"><strong>Varianter som attributter.</strong> <code>&lt;ui-card state="hover"&gt;</code> er hurtigere at sætte op i et board end at kopiere en hel skærm for at vise én tilstand.</li>
+        <li data-id="doc-pro-4"><strong>Konsistens.</strong> Når en komponent kun findes ét sted, kan den ikke glide fra hinanden mellem sider.</li>
+        <li data-id="doc-pro-5"><strong>Tættere på koden, der bygges.</strong> Både websitet (Next.js) og appens web-dele er komponentbaserede. Overdragelse bliver mere én-til-én.</li>
+        <li data-id="doc-pro-6"><strong>Vi gør det allerede og det virker.</strong> <code>screens/window/chrome.js</code> tegner sidebar og toolbar til alle skærme i dette board ud fra attributter på <code>&lt;body&gt;</code>.</li>
+      </ul>
+      <h2 data-id="doc-h-cons">Ulemper (og hvor de rammer likeit)</h2>
+      <ul data-id="doc-cons">
+        <li data-id="doc-con-1"><strong>Panelet holder op med at virke på indholdet.</strong> Det er den store. Det, en komponent tegner, findes ikke i kildeteksten, så <code>HTMLSourcePatch</code> har intet at patche.</li>
+      </ul>
+    </article>
+    <span class="notes-annotate" data-id="annotate">Annotate <kbd>A</kbd></span>
+  </div>
+  <aside class="panel" data-id="panel">
+    <div class="panel-head" data-id="panel-head">
+      <div class="panel-tabs" data-id="panel-tabs">
+        <span class="panel-tab on" data-id="tab-contents">Contents</span>
+        <span class="panel-tab" data-id="tab-annotations">Annotations</span>
+      </div>
+      <span class="panel-toggle" data-id="panel-toggle" title="Hide panel"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10 2.5v11"/></svg></span>
+    </div>
+    <div class="panel-body" data-id="panel-body">
+      <p class="toc-stats" data-id="toc-stats">1,277 words · ≈ 2.7k tokens</p>
+      <nav class="toc" data-id="toc">
+        <span class="toc-item d0" data-id="toc-title">Web components i likeit-skærme?</span>
+        <span class="toc-item d1" data-id="toc-why">Hvorfor ren HTML er hurtig i dag</span>
+        <span class="toc-item d1" data-id="toc-three">Tre måder at gøre det på</span>
+        <span class="toc-item d1 on" data-id="toc-pros">Fordele ved komponenter (især C)</span>
+        <span class="toc-item d1" data-id="toc-cons">Ulemper (og hvor de rammer likeit)</span>
+        <span class="toc-item d1" data-id="toc-advice">Anbefaling</span>
+        <span class="toc-item d1" data-id="toc-explained">Anbefalingerne forklaret</span>
+      </nav>
+    </div>
+  </aside>
+</div>
+<script src="../window/chrome.js"></script>
+</body>
+</html>

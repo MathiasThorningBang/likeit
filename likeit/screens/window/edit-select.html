@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Element selected</title>
+<link rel="stylesheet" href="app.css">
+<style>
+/* Inside a frame (double-clicked): click selects the nearest element with a data-id.
+   The parent shows dashed, so it's clear where ⇧-Enter / Esc go. The panel edits
+   the element's inline style; every change is a targeted edit of that one tag
+   in screens/dashboard.html, found by its data-id. */
+.agent { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--color-secondary-foreground); }
+.agent i { width: 6px; height: 6px; border-radius: 50%; background: var(--color-blue); flex: none; }
+.agent code { font: 12px var(--font-mono); }
+</style>
+</head>
+<body data-chrome="tabs" data-tabs="design-test.canvas,app.canvas,HANDOFF.md" data-active="design-test.canvas" data-panel>
+<div class="content">
+  <div class="workspace">
+    <div class="stage">
+      <div class="board" data-zoom="0.7" data-ox="76" data-oy="110">
+        <div class="node entered" data-x="0" data-y="0" data-w="1440" data-h="900">
+          <div class="label">dashboard<span class="size">1440</span></div>
+          <div class="body"><iframe data-src="../../examples/design-test/screens/dashboard.html"></iframe></div>
+          <div class="sel parent" data-rect="272,106,1136,148"></div>
+          <div class="sel" data-rect="560,106,272,148"><span class="sel-label">kpi-budget</span></div>
+        </div>
+        <div class="hint-bar"><kbd>Esc</kbd> parent &nbsp;·&nbsp; <kbd>↵</kbd> first child &nbsp;·&nbsp; double-click text to edit</div>
+        <div class="controls"><span title="Shortcuts (?)">?</span><span title="Fit to screen (⌘0)">70%</span></div>
+      </div>
+    </div>
+
+    <aside class="props" style="position: relative">
+      <section class="el-head">
+        <span class="el-id">kpi-budget</span>
+        <span class="el-meta">div · screens/dashboard.html</span>
+        <div class="crumbs"><span>app</span><span>main</span><span>content</span><span>kpi-row</span><span>kpi-budget</span></div>
+      </section>
+
+      <section>
+        <h4>Layout <small>flex</small></h4>
+        <div class="seg"><span>Row</span><span class="on">Column</span><span>Wrap</span></div>
+        <div class="grid2">
+          <div class="field"><span class="k">Gap</span><span class="v tok">space-2</span></div>
+          <div class="field"><span class="k">Align</span><span class="v">Start</span></div>
+        </div>
+        <div class="field focus"><span class="k">Padding</span><span class="v tok">space-5</span></div>
+      </section>
+
+      <section>
+        <h4>Size</h4>
+        <div class="row-label"><span>Width</span><div class="seg"><span>Hug</span><span class="on">Fill</span><span>Fixed</span></div></div>
+        <div class="row-label"><span>Height</span><div class="seg"><span class="on">Hug</span><span>Fill</span><span>Fixed</span></div></div>
+        <div class="field off"><span class="k">Min W</span><span class="v">200px</span></div>
+      </section>
+
+      <section>
+        <h4>Fill</h4>
+        <div class="field"><span class="sw" style="background: var(--color-background)"></span><span class="v tok">color-surface-raised</span></div>
+      </section>
+
+      <section>
+        <h4>Border</h4>
+        <div class="field"><span class="sw" style="background: var(--color-border)"></span><span class="v tok">color-line</span></div>
+        <div class="grid2">
+          <div class="field off"><span class="k">W</span><span class="v">1px</span></div>
+          <div class="field"><span class="k">Radius</span><span class="v tok">radius-lg</span></div>
+        </div>
+      </section>
+
+      <section>
+        <h4>Effects</h4>
+        <div class="field"><span class="k">Shadow</span><span class="v tok">shadow-sm</span></div>
+      </section>
+
+      <section style="border-bottom: 0">
+        <div class="agent"><i></i><span>Shared with your agent in <code>.design/selection.json</code></span></div>
+      </section>
+
+      <div class="picker" style="left: 26px; top: 266px">
+        <div class="opt"><span class="tok">space-3</span><span class="px">12</span></div>
+        <div class="opt"><span class="tok">space-4</span><span class="px">16</span></div>
+        <div class="opt on"><span class="tok">space-5</span><span class="px">20</span></div>
+        <div class="opt"><span class="tok">space-6</span><span class="px">24</span></div>
+        <div class="opt"><span class="tok">space-8</span><span class="px">32</span></div>
+        <hr>
+        <div class="opt custom">Per side…</div>
+        <div class="opt custom">Custom value…</div>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="chrome.js"></script>
+</body>
+</html>

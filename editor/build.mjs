@@ -1,0 +1,123 @@
+import * as esbuild from 'esbuild'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+
+// Chart.js and the theme runtime are inlined into ```html preview iframes, and
+// shipped as files for Swift to inject into opened .html documents.
+// Chart.js comes wrapped in a function: the runtime runs it the first time a page uses
+// window.Chart, so the many pages and frames that never do don't pay for it. It ends in `;`:
+// PreviewRuntime joins it to the runtime, which starts with `(`, and would call it otherwise.
+const web = '../Sources/likeit/Web'
+mkdirSync(`${web}/vendor`, { recursive: true })
+const chartSrc = `window.__mdChart = function () {\n${readFileSync('node_modules/chart.js/dist/chart.umd.min.js', 'utf8')}\n};\n`
+writeFileSync(`${web}/vendor/chart.lazy.js`, chartSrc)
+const runtimeSrc = readFileSync(`${web}/preview-runtime.js`, 'utf8')
+
+// Geist as data: URL @font-face rules from the app's Fonts folder: preview iframes
+// allow only data: fonts. PreviewRuntime builds the same rules for Swift.
+const fontsDir = '../Sources/likeit/Fonts'
+const fontFacesSrc = readdirSync(fontsDir).filter((f) => f.endsWith('.woff2')).sort().map((file) => {
+  const [, weight] = file.match(/-latin-(\d+)-/)
+  const family = file.startsWith('geist-mono') ? 'Geist Mono' : 'Geist'
+  const data = readFileSync(`${fontsDir}/${file}`).toString('base64')
+  return `@font-face{font-family:'${family}';font-weight:${weight};font-display:block;` +
+    `src:url(data:font/woff2;base64,${data}) format('woff2')}`
+}).join('')
+
+// Every build keeps a metafile: its inputs are the packages THIRD_PARTY_NOTICES.md lists.
+const inputs = []
+async function build(options) {
+  const { metafile } = await esbuild.build({ ...options, metafile: true })
+  inputs.push(...Object.keys(metafile.inputs))
+}
+
+await build({
+  entryPoints: ['src/main.js'],
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  outfile: '../Sources/likeit/Web/editor.bundle.js',
+  define: {
+    CHART_SRC: JSON.stringify(chartSrc),
+    RUNTIME_SRC: JSON.stringify(runtimeSrc),
+    FONT_FACES_SRC: JSON.stringify(fontFacesSrc),
+  },
+  loader: {
+    '.woff': 'dataurl',
+    '.woff2': 'dataurl',
+    '.ttf': 'dataurl',
+    '.otf': 'dataurl',
+    '.svg': 'dataurl',
+    '.png': 'dataurl',
+  },
+})
+
+// The .canvas page (CanvasController). Its tokens and Chart.js come from the
+// injected runtime, so only its own code and fonts are bundled.
+await build({
+  entryPoints: ['src/canvas.js'],
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  outfile: '../Sources/likeit/Web/canvas.bundle.js',
+  loader: { '.woff': 'dataurl', '.woff2': 'dataurl' },
+})
+
+// Mermaid for the board's cards, apart: canvas.js loads it the first time a card has a diagram.
+await build({
+  entryPoints: ['src/mermaid-cards.js'],
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  outfile: '../Sources/likeit/Web/canvas-mermaid.js',
+})
+
+// Code files in their own tab (CodeEditorController): CodeMirror and Geist Mono.
+await build({
+  entryPoints: ['src/code.js'],
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  outfile: '../Sources/likeit/Web/code.bundle.js',
+  loader: { '.woff': 'dataurl', '.woff2': 'dataurl' },
+})
+
+// Annotations on a page in its own tab (HTMLViewerController): injected into its own
+// content world, with the panel's CSS as text for its shadow root.
+await build({
+  entryPoints: ['src/page-notes.js'],
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  outfile: '../Sources/likeit/Web/preview-comments.js',
+  loader: { '.css': 'text' },
+})
+
+// THIRD_PARTY_NOTICES.md (repo root, copied into the app by build.sh): each package in the
+// bundles, plus Chart.js and the @kurkle/color it carries in chart.lazy.js, with its license text.
+const dirs = new Set(['node_modules/chart.js', 'node_modules/@kurkle/color'])
+for (const input of inputs) {
+  const dir = input.match(/^(?:\w+:)?(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//)?.[1]
+  if (dir) dirs.add(dir)
+}
+const notices = new Map() // one per name@version, though some sit in several node_modules
+const missing = []
+for (const dir of dirs) {
+  const { name, version, license = 'not stated in its package.json' } =
+    JSON.parse(readFileSync(`${dir}/package.json`, 'utf8'))
+  if (notices.has(`${name}@${version}`)) continue
+  const file = readdirSync(dir).sort().find((f) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(f))
+  if (!file) missing.push(name)
+  const text = file ? '```text\n' + readFileSync(`${dir}/${file}`, 'utf8').trim() + '\n```'
+    : `The package doesn't ship its license text; its package.json says ${license}.`
+  // DOMPurify is MPL-2.0 OR Apache-2.0; its LICENSE file is the Apache one.
+  const used = name === 'dompurify' ? `${license}, used under Apache-2.0` : license
+  notices.set(`${name}@${version}`, `## ${name} ${version}\n\nLicense: ${used}\n\n${text}\n`)
+}
+const sorted = [...notices].sort(([a], [b]) => a.localeCompare(b)).map(([, text]) => text)
+writeFileSync('../THIRD_PARTY_NOTICES.md', '# Third-party notices\n\n' +
+  'likeit includes the open source packages below. Generated by `editor/build.mjs`; ' +
+  'don\'t edit by hand.\n\n' + sorted.join('\n'))
+
+console.log('Built editor, canvas, canvas-mermaid, code and page-notes bundles')
+console.log(`Wrote THIRD_PARTY_NOTICES.md: ${notices.size} packages` +
+  (missing.length ? `, no license text in ${missing.join(', ')}` : ''))

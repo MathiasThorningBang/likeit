@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="code.bundle.css">
+  <style>
+    /* Same tokens as editor.html; Swift sets --color-primary and the fonts from Settings. */
+    :root {
+      --color-primary: #2f6bff;
+      --color-background: #ffffff;
+      --color-foreground: #171717;
+      --color-muted-foreground: #a3a3a3;
+      --color-secondary-foreground: #525252;
+      --font-mono: 'Geist Mono', monospace;
+      /* Syntax: the file type colors of the tabs, plus a green for strings */
+      --syn-keyword: #6F52CC;
+      --syn-property: #2E7AB5;
+      --syn-string: #2F8F5B;
+      --syn-value: #C4621C;
+      --syn-type: #6F52CC;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-background: #181818;
+        --color-foreground: #ffffff;
+        --color-muted-foreground: #8a8a8a;
+        --color-secondary-foreground: #b4b4b4;
+        --syn-keyword: #A08AE8;
+        --syn-property: #5B9BD5;
+        --syn-string: #6FCF97;
+        --syn-value: #E8914F;
+        --syn-type: #A08AE8;
+      }
+    }
+    html, body { margin: 0; height: 100%; background: var(--color-background); }
+    #code { height: 100%; }
+  </style>
+</head>
+<body>
+  <div id="code"></div>
+  <script src="code.bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Builds the app and runs the tests on every pull request. Only PRs (and by hand) while
+# the repo is private: macOS runners count ten times the minutes. Add push to main
+# when it's public (#6).
+name: Build
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: swift build
+      - run: swift test

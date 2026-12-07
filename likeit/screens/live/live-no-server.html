@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Live frames: no dev server</title>
+<link rel="stylesheet" href="../window/app.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body data-chrome="tabs" data-tabs="likeit.canvas,page.tsx,AGENTS.md" data-active="likeit.canvas">
+<div class="content">
+<!-- examples/next-demo's board (likeit/likeit.canvas) with pnpm dev not running: one banner says it once, the frames wait quietly. It goes away by itself when the pages answer. -->
+  <div class="workspace">
+    <div class="stage">
+      <div class="board" data-zoom="0.24" data-ox="380" data-oy="150" data-id="board">
+        <div class="node group" data-x="0" data-y="0" data-w="2838" data-h="1104" data-id="group-home"><div class="label">/</div><div class="body"></div></div>
+        <div class="node" data-x="40" data-y="40" data-w="1440" data-h="900" data-id="page-home">
+          <div class="body waiting"><span class="w-host" data-id="page-home-host">localhost:3000</span><span class="w-text" data-id="page-home-text">Not running</span></div>
+        </div>
+        <div class="node" data-x="1560" data-y="40" data-w="768" data-h="1024" data-id="page-home-tablet">
+          <div class="body waiting"><span class="w-host">localhost:3000</span><span class="w-text">Not running</span></div>
+        </div>
+        <div class="node" data-x="2408" data-y="40" data-w="390" data-h="844" data-id="page-home-mobile">
+          <div class="body waiting"><span class="w-host">localhost:3000</span><span class="w-text">Not running</span></div>
+        </div>
+        <div class="node group" data-x="0" data-y="1344" data-w="2838" data-h="1104" data-id="group-pricing"><div class="label">/pricing</div><div class="body"></div></div>
+        <div class="node" data-x="40" data-y="1384" data-w="1440" data-h="900" data-id="page-pricing">
+          <div class="body waiting"><span class="w-host">localhost:3000</span><span class="w-text">Not running</span></div>
+        </div>
+        <div class="node" data-x="1560" data-y="1384" data-w="768" data-h="1024" data-id="page-pricing-tablet">
+          <div class="body waiting"><span class="w-host">localhost:3000</span><span class="w-text">Not running</span></div>
+        </div>
+        <div class="node" data-x="2408" data-y="1384" data-w="390" data-h="844" data-id="page-pricing-mobile">
+          <div class="body waiting"><span class="w-host">localhost:3000</span><span class="w-text">Not running</span></div>
+        </div>
+        <div class="server-banner" data-id="server-banner">
+          <span class="sb-dot" data-id="server-banner-dot"></span>
+          <span data-id="server-banner-text"><strong>No dev server at localhost:3000.</strong> Start it in next-demo:</span>
+          <code class="sb-cmd" data-id="server-banner-command">pnpm dev</code>
+          <span class="sb-copy" data-id="server-banner-copy">Copy</span>
+        </div>
+        <div class="controls"><span title="Shortcuts (?)">?</span><span title="Fit to screen (⌘0)">24%</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../window/chrome.js"></script>
+</body>
+</html>

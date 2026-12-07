@@ -1,0 +1,127 @@
+import Testing
+@testable import likeit
+
+/// HTMLSourcePatch writes into the user's own HTML files: everything outside the edit
+/// must stay byte for byte, and an ambiguous target must change nothing.
+struct HTMLSourcePatchTests {
+    // MARK: setStyle
+
+    @Test func setStyleChangesOneDeclaration() {
+        let source = #"<div data-id="card" style="color: red; padding: 8px">Hi</div>"#
+        #expect(HTMLSourcePatch.setStyle(in: source, id: "card", prop: "color", value: "blue")
+            == #"<div data-id="card" style="color: blue; padding: 8px">Hi</div>"#)
+    }
+
+    @Test func setStyleAddsAStyleAttribute() {
+        let source = #"<div data-id="card" class="x">Hi</div>"#
+        #expect(HTMLSourcePatch.setStyle(in: source, id: "card", prop: "gap", value: "4px")
+            == #"<div data-id="card" class="x" style="gap: 4px">Hi</div>"#)
+    }
+
+    @Test func setStyleRemovesTheLastDeclarationAndTheAttribute() {
+        let source = #"<div data-id="card" style="gap: 4px">Hi</div>"#
+        #expect(HTMLSourcePatch.setStyle(in: source, id: "card", prop: "gap", value: nil)
+            == #"<div data-id="card">Hi</div>"#)
+    }
+
+    @Test func setStyleEscapesQuotesInTheValue() {
+        let source = #"<p data-id="t">Hi</p>"#
+        let result = HTMLSourcePatch.setStyle(in: source, id: "t", prop: "font-family", value: #""Geist", sans-serif"#)
+        #expect(result == #"<p data-id="t" style="font-family: &quot;Geist&quot;, sans-serif">Hi</p>"#)
+    }
+
+    // MARK: setText
+
+    @Test func setTextReplacesALeafAndEscapes() {
+        let source = "<ul>\n  <li data-id=\"item\">Old</li>\n</ul>"
+        #expect(HTMLSourcePatch.setText(in: source, id: "item", text: "Æble <& pære>")
+            == "<ul>\n  <li data-id=\"item\">Æble &lt;&amp; pære&gt;</li>\n</ul>")
+    }
+
+    @Test func setTextRefusesAnElementWithChildren() {
+        #expect(HTMLSourcePatch.setText(in: #"<p data-id="t">a <b>b</b></p>"#, id: "t", text: "x") == nil)
+    }
+
+    @Test func setTextRefusesAVoidElement() {
+        #expect(HTMLSourcePatch.setText(in: #"<img data-id="pic" src="a.png">"#, id: "pic", text: "x") == nil)
+    }
+
+    // MARK: Ambiguous targets
+
+    @Test(arguments: ["missing", "twice"])
+    func everyEditRefusesAMissingOrRepeatedId(id: String) {
+        let source = #"<div data-id="twice">a</div><div data-id="twice">b</div>"#
+        #expect(HTMLSourcePatch.setStyle(in: source, id: id, prop: "color", value: "red") == nil)
+        #expect(HTMLSourcePatch.setText(in: source, id: id, text: "x") == nil)
+        #expect(HTMLSourcePatch.remove(in: source, id: id) == nil)
+        #expect(HTMLSourcePatch.duplicate(in: source, id: id) == nil)
+        #expect(HTMLSourcePatch.insert(in: source, id: id, html: #"<p data-id="{id}">x</p>"#, base: "text") == nil)
+    }
+
+    @Test func singleQuotedIdsAreFound() {
+        #expect(HTMLSourcePatch.setText(in: "<p data-id='t'>a</p>", id: "t", text: "b") == "<p data-id='t'>b</p>")
+    }
+
+    // MARK: remove
+
+    @Test func removeTakesItsLinesWithIt() {
+        let source = "<main>\n  <p data-id=\"a\">A</p>\n  <p data-id=\"b\">B</p>\n</main>\n"
+        #expect(HTMLSourcePatch.remove(in: source, id: "a") == "<main>\n  <p data-id=\"b\">B</p>\n</main>\n")
+    }
+
+    @Test func removeInlineLeavesTheRestOfTheLine() {
+        let source = #"<p>One <span data-id="s">two</span> three</p>"#
+        #expect(HTMLSourcePatch.remove(in: source, id: "s") == "<p>One  three</p>")
+    }
+
+    @Test func removeTakesNestedElements() {
+        let source = "<div data-id=\"box\">\n\t<div><p>x</p></div>\n</div>\n<p data-id=\"after\">y</p>\n"
+        #expect(HTMLSourcePatch.remove(in: source, id: "box") == "<p data-id=\"after\">y</p>\n")
+    }
+
+    // MARK: duplicate
+
+    @Test func duplicateGivesEveryIdInTheCopyANewOne() throws {
+        let source = "<ul>\n  <li data-id=\"item\"><b data-id=\"label\">A</b></li>\n</ul>\n"
+        let result = try #require(HTMLSourcePatch.duplicate(in: source, id: "item"))
+        #expect(result.id == "item-2")
+        #expect(result.source == "<ul>\n  <li data-id=\"item\"><b data-id=\"label\">A</b></li>\n"
+            + "  <li data-id=\"item-2\"><b data-id=\"label-2\">A</b></li>\n</ul>\n")
+    }
+
+    @Test func duplicateCountsOnFromANumber() throws {
+        let source = #"<p data-id="card-2">a</p><p data-id="card-3">b</p>"#
+        let result = try #require(HTMLSourcePatch.duplicate(in: source, id: "card-2"))
+        #expect(result.id == "card-4")
+        #expect(result.source == #"<p data-id="card-2">a</p><p data-id="card-4">a</p><p data-id="card-3">b</p>"#)
+    }
+
+    // MARK: insert
+
+    @Test func insertGoesInsideAContainerOneStepIn() throws {
+        let source = "<section data-id=\"s\">\n  <p>a</p>\n</section>\n"
+        let result = try #require(HTMLSourcePatch.insert(in: source, id: "s", html: #"<p data-id="{id}">New</p>"#, base: "text"))
+        #expect(result.id == "text")
+        #expect(result.source == "<section data-id=\"s\">\n  <p>a</p>\n  <p data-id=\"text\">New</p>\n</section>\n")
+    }
+
+    @Test func insertFollowsTabIndentation() throws {
+        let source = "<body>\n\t<div data-id=\"d\">\n\t\t<p>a</p>\n\t</div>\n</body>\n"
+        let result = try #require(HTMLSourcePatch.insert(in: source, id: "d", html: #"<p data-id="{id}"></p>"#, base: "text"))
+        #expect(result.source == "<body>\n\t<div data-id=\"d\">\n\t\t<p>a</p>\n\t\t<p data-id=\"text\"></p>\n\t</div>\n</body>\n")
+    }
+
+    @Test func insertAfterANonContainerWithAFreshId() throws {
+        let source = "<div>\n  <p data-id=\"text\">a</p>\n</div>\n"
+        let result = try #require(HTMLSourcePatch.insert(in: source, id: "text", html: #"<p data-id="{id}">b</p>"#, base: "text"))
+        #expect(result.id == "text-2")
+        #expect(result.source == "<div>\n  <p data-id=\"text\">a</p>\n  <p data-id=\"text-2\">b</p>\n</div>\n")
+    }
+
+    @Test func nonASCIITextAroundTheEditStaysIntact() throws {
+        let source = "<h1>Æøå 🎨</h1>\n<p data-id=\"p\" style=\"color: red\">Blåbær</p>\n<footer>Ü</footer>\n"
+        let styled = try #require(HTMLSourcePatch.setStyle(in: source, id: "p", prop: "color", value: "blue"))
+        #expect(styled == "<h1>Æøå 🎨</h1>\n<p data-id=\"p\" style=\"color: blue\">Blåbær</p>\n<footer>Ü</footer>\n")
+        #expect(HTMLSourcePatch.remove(in: source, id: "p") == "<h1>Æøå 🎨</h1>\n<footer>Ü</footer>\n")
+    }
+}

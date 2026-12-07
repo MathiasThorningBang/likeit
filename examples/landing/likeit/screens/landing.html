@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>likeit</title>
+<link rel="stylesheet" href="../tokens.css">
+<script>
+  // In a frame (a likeit board, the Next.js tab frames) the page shows its end state:
+  // a hidden frame's entrances can stall at opacity 0.
+  if (window.top !== window) document.documentElement.setAttribute('data-framed', '')
+</script>
+<style>
+  [data-framed] * { animation: none !important; }
+  [data-id="nav-cta"], [data-id="hero-cta"], [data-id="final-cta"] { transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+  [data-id="nav-cta"]:active, [data-id="hero-cta"]:active, [data-id="final-cta"]:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) {
+    [data-id="nav-cta"]:hover, [data-id="hero-cta"]:hover, [data-id="final-cta"]:hover { opacity: 0.86; }
+    [data-id^="nav-link"]:hover { color: var(--color-text) !important; }
+  }
+  [data-id="nav-cta"]:focus-visible, [data-id="hero-cta"]:focus-visible, [data-id="final-cta"]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  [data-id="hero-github"], [data-id="nav-github"] { transition: transform 160ms var(--ease-out); }
+  [data-id="hero-github"]:active, [data-id="nav-github"]:active { transform: scale(0.97); }
+  [data-id="nav-theme-knob"] { transition: transform 240ms var(--ease-out); }
+  [data-id="nav-theme-moon"] { display: none; }
+  :root[data-theme="dark"] [data-id="nav-theme-knob"] { transform: translateX(22px); }
+  :root[data-theme="dark"] [data-id="nav-theme-sun"] { display: none; }
+  :root[data-theme="dark"] [data-id="nav-theme-moon"] { display: block; }
+  @media (hover: hover) and (pointer: fine) {
+    [data-id="hero-github"]:hover, [data-id="nav-github"]:hover { background: var(--color-surface) !important; }
+    [data-id="nav-theme"]:hover { color: var(--color-text) !important; }
+  }
+  [data-id="hero-github"]:focus-visible, [data-id="nav-github"]:focus-visible, [data-id="nav-theme"]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  [data-id^="next-tab-"] { transition: background-color 160ms ease, color 160ms ease, transform 160ms var(--ease-out); }
+  [data-id^="next-tab-"]:active { transform: scale(0.97); }
+  [data-id^="next-tab-"][aria-selected="true"] { background: var(--color-surface-raised) !important; color: var(--color-text) !important; box-shadow: var(--shadow-sm); }
+  @media (hover: hover) and (pointer: fine) { [data-id^="next-tab-"]:hover { color: var(--color-text) !important; } }
+  [data-id^="next-tab-"]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  [data-id="hero-icon"] { animation: icon-in 700ms var(--ease-out) 100ms backwards; transition: transform 240ms var(--ease-out); }
+  @keyframes icon-in { from { opacity: 0; transform: translateY(16px) scale(0.85) rotate(-8deg); } }
+  @media (hover: hover) and (pointer: fine) { [data-id="hero-icon"]:hover { transform: translateY(-2px) scale(1.04) rotate(-4deg); } }
+  @media (prefers-reduced-motion: reduce) { [data-id="hero-icon"] { animation: none; transition: none; } }
+  /* Hero, on load, once (MOTION.md): after the icon, headline, body, buttons and note rise 8px
+     with a 60ms stagger, then the app mockup comes in from scale(0.98). Settled within 1s. */
+  [data-id="hero-title"], [data-id="hero-body"], [data-id="hero-actions"], [data-id="hero-note"] { animation: hero-in var(--duration-slow) var(--ease-out) backwards; }
+  [data-id="hero-title"] { animation-delay: 250ms; }
+  [data-id="hero-body"] { animation-delay: 310ms; }
+  [data-id="hero-actions"] { animation-delay: 370ms; }
+  [data-id="hero-note"] { animation-delay: 430ms; }
+  [data-id="mock-window"] { animation: mock-in var(--duration-slow) var(--ease-out) 490ms backwards; }
+  @keyframes hero-in { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes mock-in { from { opacity: 0; transform: scale(0.98); } }
+  @media (prefers-reduced-motion: reduce) { [data-id^="hero-"], [data-id="mock-window"] { animation: none; } }
+  /* Hero mode toggle (For humans / For agents). After the first switch the load entrance is off,
+     so panels only get the 240ms tab fade (MOTION.md: State). */
+  [data-id^="hero-mode-"] { transition: background-color 160ms ease, color 160ms ease, transform 160ms var(--ease-out); }
+  [data-id^="hero-mode-"]:active, [data-id="hero-prompt-copy"]:active { transform: scale(0.97); }
+  [data-id^="hero-mode-"][aria-selected="true"] { background: var(--color-surface-raised) !important; color: var(--color-text) !important; box-shadow: var(--shadow-sm); }
+  [data-id^="hero-mode-"]:focus-visible, [data-id="hero-prompt-copy"]:focus-visible, [data-id="hero-prompt-text"]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  [data-id="hero-prompt-copy"] { transition: transform 160ms var(--ease-out), opacity 160ms ease; }
+  @media (hover: hover) and (pointer: fine) { [data-id^="hero-mode-"]:hover { color: var(--color-text) !important; } [data-id="hero-prompt-copy"]:hover { opacity: 0.86; } }
+  [data-id^="hero-panel-"][hidden], [data-id="hero-prompt"][hidden], [data-id="mock-window"][hidden], [data-id="mock-terminal"][hidden] { display: none !important; }
+  [data-hero-switched] [data-id^="hero-"] { animation: none; }
+  [data-hero-switched] [data-id^="hero-panel-"]:not([hidden]), [data-hero-switched] [data-id="hero-prompt"]:not([hidden]), [data-hero-switched] [data-id="mock-window"]:not([hidden]) { animation: next-in var(--duration-base) var(--ease-out); }
+  @media (prefers-reduced-motion: reduce) { [data-hero-switched] [data-id^="hero-panel-"]:not([hidden]), [data-hero-switched] [data-id="hero-prompt"]:not([hidden]), [data-hero-switched] [data-id="mock-window"]:not([hidden]) { animation: none; } }
+  [data-id^="next-panel-"][hidden] { display: none !important; }
+  [data-id^="next-panel-"]:not([hidden]) { animation: next-in 240ms var(--ease-out); }
+  @keyframes next-in { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { [data-id^="next-panel-"]:not([hidden]) { animation: none; } }
+  @media (max-width: 720px) {
+    [data-id="hero-title"], [data-id="hero-agent-title"] { font-size: var(--text-5xl) !important; }
+    [data-id="hero-prompt-text"] { max-height: 320px !important; padding: var(--space-4) !important; }
+    [data-id="features-title"], [data-id="types-title"], [data-id="final-title"] { font-size: var(--text-4xl) !important; }
+    [data-id="types-cards"] { grid-template-columns: minmax(0, 1fr) !important; }
+    [data-id="nav-links"], [data-id="nav-github-text"] { display: none !important; }
+    [data-id="next-title"] { font-size: var(--text-4xl) !important; }
+    [data-id="next-tabs"] { flex-wrap: nowrap !important; justify-content: flex-start !important; max-width: 100%; overflow-x: auto; }
+    [data-id^="next-tab-"] { flex-shrink: 0; padding: 0 var(--space-3) !important; white-space: nowrap; }
+    [data-id^="next-stage-"] { padding: var(--space-6) var(--space-4) 0 !important; }
+    [data-id="mock-terminal"] { position: static !important; width: auto !important; margin-top: var(--space-4); }
+    [data-id="mock-stage"] { padding: var(--space-4) !important; }
+    [data-id="nav-inner"] { display: flex !important; justify-content: space-between; }
+  }
+</style>
+</head>
+<body>
+<div data-id="page" style="display: flex; flex-direction: column; align-items: center; background-image: radial-gradient(circle, var(--color-grid) 1px, transparent 1.2px); background-size: 24px 24px">
+
+  <header data-id="nav" style="position: sticky; top: 0; z-index: 10; display: flex; justify-content: center; width: 100%; background: color-mix(in srgb, var(--color-bg) 72%, transparent); backdrop-filter: blur(16px) saturate(180%); -webkit-backdrop-filter: blur(16px) saturate(180%); border-bottom: 1px solid var(--color-line)">
+    <div data-id="nav-inner" style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-6); width: 100%; max-width: 1120px; height: 64px; padding: 0 var(--space-6)">
+      <a data-id="nav-logo" href="#" style="justify-self: start; display: flex; align-items: center; gap: var(--space-2); text-decoration: none; color: var(--color-text)">
+        <svg data-id="nav-mark" width="24" height="24" style="flex-shrink: 0" viewBox="0 0 22 22" fill="none" stroke-linecap="round"><path d="M2.5 19.5 V10 A7.5 7.5 0 0 1 10 2.5 H12 A7.5 7.5 0 0 1 19.5 10 V12 A7.5 7.5 0 0 1 12 19.5 Z" fill="var(--color-accent)"/><path d="M7.5 9 H14.5" stroke="var(--color-on-accent)" stroke-width="2"/><path d="M7.5 13 H11.5" stroke="var(--color-on-accent)" stroke-width="2" opacity="0.75"/></svg>
+        <span data-id="nav-name" style="font-size: var(--text-xl); line-height: 1; font-family: var(--font-geist); font-weight: var(--weight-semibold); letter-spacing: -0.05em">likeit</span>
+      </a>
+      <nav data-id="nav-links" style="display: flex; gap: var(--space-8)">
+        <a data-id="nav-link-features" href="#features" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Features</a>
+        <a data-id="nav-link-manifesto" href="manifesto.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Manifesto</a>
+        <a data-id="nav-link-changelog" href="changelog.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Changelog</a>
+      </nav>
+      <div data-id="nav-actions" style="justify-self: end; display: flex; align-items: center; gap: var(--space-3)">
+        <a data-id="nav-github" href="https://github.com/MathiasThorningBang/likeit" style="display: flex; align-items: center; gap: var(--space-2); height: 36px; padding: 0 var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-full); background: var(--color-surface-raised); color: var(--color-text); font-size: var(--text-sm); font-weight: var(--weight-medium); text-decoration: none"><svg data-id="nav-github-mark" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span data-id="nav-github-text">GitHub</span></a>
+        <button data-id="nav-theme" type="button" aria-label="Switch between light and dark" style="position: relative; display: flex; align-items: center; width: 52px; height: 28px; padding: 0 3px; border: 1px solid var(--color-line); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-text-muted); cursor: pointer">
+          <span data-id="nav-theme-knob" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-full); background: var(--color-surface-raised); box-shadow: var(--shadow-sm)"><svg data-id="nav-theme-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg data-id="nav-theme-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span>
+        </button>
+        <a data-id="nav-cta" href="download.html" style="display: flex; align-items: center; height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-full); background: var(--color-ink); color: var(--color-on-ink); font-size: var(--text-sm); font-weight: var(--weight-medium); text-decoration: none">Download</a>
+      </div>
+    </div>
+  </header>
+
+  <main data-id="main" style="display: flex; flex-direction: column; align-items: center; width: 100%">
+
+    <section data-id="hero" style="display: flex; flex-direction: column; align-items: center; gap: var(--space-6); width: 100%; max-width: 1120px; padding: var(--space-24) var(--space-6) var(--space-16); text-align: center">
+      <img data-id="hero-icon" src="../assets/names/likeit-icon-blue.svg" alt="likeit app icon" style="width: 96px; height: 96px">
+      <div data-id="hero-mode" role="tablist" aria-label="Who is reading" style="display: flex; gap: var(--space-1); padding: var(--space-1); border: 1px solid var(--color-line); border-radius: 24px; background: var(--color-surface)">
+        <button data-id="hero-mode-humans" id="hero-mode-humans" type="button" role="tab" aria-selected="true" aria-controls="hero-panel-humans" tabindex="0" style="height: 36px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-muted); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-medium); cursor: pointer">For humans</button>
+        <button data-id="hero-mode-agents" id="hero-mode-agents" type="button" role="tab" aria-selected="false" aria-controls="hero-panel-agents" tabindex="-1" style="height: 36px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-muted); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-medium); cursor: pointer">For agents</button>
+      </div>
+      <div data-id="hero-panel-humans" id="hero-panel-humans" role="tabpanel" aria-labelledby="hero-mode-humans" style="display: flex; flex-direction: column; align-items: center; gap: var(--space-6); width: 100%">
+      <h1 data-id="hero-title" style="max-width: 900px; font-family: var(--font-display); font-size: var(--text-8xl); font-weight: var(--weight-regular); line-height: var(--leading-display); letter-spacing: var(--tracking-display)">A local canvas for you<br>and your <em>agents</em>.</h1>
+      <p data-id="hero-body" style="max-width: 600px; font-size: var(--text-lg); line-height: var(--leading-normal); color: var(--color-text-muted)">likeit runs on your Mac and keeps the design as plain HTML in your repo. You point, comment and tweak on the canvas. Your agents read the same files and do the work from the terminal.</p>
+      <div data-id="hero-actions" style="display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); padding-top: var(--space-2)">
+        <a data-id="hero-cta" href="download.html" style="display: flex; align-items: center; height: 44px; padding: 0 var(--space-6); border-radius: var(--radius-full); background: var(--color-ink); color: var(--color-on-ink); font-size: var(--text-base); font-weight: var(--weight-medium); text-decoration: none">Download for Mac</a>
+        <a data-id="hero-github" href="https://github.com/MathiasThorningBang/likeit" style="display: flex; align-items: center; gap: var(--space-2); height: 44px; padding: 0 var(--space-6); border-radius: var(--radius-full); border: 1px solid var(--color-line); background: var(--color-surface-raised); color: var(--color-text); font-size: var(--text-base); font-weight: var(--weight-medium); text-decoration: none"><svg data-id="hero-github-mark" width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span data-id="hero-github-text">Check on GitHub</span></a>
+      </div>
+      <p data-id="hero-note" style="font-size: var(--text-sm); color: var(--color-text-subtle)">Open source and local. Free forever, no account required.</p>
+      </div>
+      <div data-id="hero-panel-agents" id="hero-panel-agents" role="tabpanel" aria-labelledby="hero-mode-agents" hidden style="display: flex; flex-direction: column; align-items: center; gap: var(--space-6); width: 100%">
+        <h2 data-id="hero-agent-title" style="max-width: 900px; font-family: var(--font-display); font-size: var(--text-8xl); font-weight: var(--weight-regular); line-height: var(--leading-display); letter-spacing: var(--tracking-display)">Let your <em>agent</em><br>set it up.</h2>
+        <p data-id="hero-agent-body" style="max-width: 600px; font-size: var(--text-lg); line-height: var(--leading-normal); color: var(--color-text-muted)">Paste this into Claude Code, Codex or any agent with a terminal. It installs likeit and the skill, sets up a board in your project and writes DESIGN.md and MOTION.md from the UI you already have.</p>
+        <p data-id="hero-agent-note" style="font-size: var(--text-sm); color: var(--color-text-subtle)">Your agent asks before it decides where the designs live.</p>
+      </div>
+    </section>
+
+    <section data-id="mock" id="how" style="display: flex; flex-direction: column; width: 100%; max-width: 1120px; padding: 0 var(--space-6)">
+      <div data-id="mock-stage" style="position: relative; display: flex; flex-direction: column; padding: var(--space-16); border-radius: var(--radius-xl); background: url(../assets/eckersberg-oresund.jpg) center / cover">
+        <div data-id="mock-window" style="display: flex; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised); box-shadow: var(--shadow-lg); overflow: hidden">
+          <img data-id="mock-screenshot" src="../assets/app-tidsrum.jpg" alt="likeit with the Tidsrum example board: a landing page and a dashboard side by side with comment pins, and the comments and tokens panel on the right" style="display: block; width: 100%; height: auto">
+        </div>
+        <div data-id="mock-terminal" style="position: absolute; right: var(--space-6); bottom: var(--space-6); display: flex; flex-direction: column; width: 460px; border-radius: var(--radius-lg); background: var(--color-terminal); box-shadow: var(--shadow-lg); overflow: hidden; text-align: left">
+          <div data-id="mock-terminal-bar" style="display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid color-mix(in srgb, var(--color-terminal-text) 10%, transparent)">
+            <span data-id="mock-terminal-dot1" style="width: 10px; height: 10px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-terminal-text) 22%, transparent)"></span>
+            <span data-id="mock-terminal-dot2" style="width: 10px; height: 10px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-terminal-text) 22%, transparent)"></span>
+            <span data-id="mock-terminal-dot3" style="width: 10px; height: 10px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-terminal-text) 22%, transparent)"></span>
+            <span data-id="mock-terminal-title" style="margin-left: var(--space-2); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-terminal-muted)">~/tidsrum · claude</span>
+          </div>
+          <div data-id="mock-terminal-lines" style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); font-family: var(--font-mono); font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--color-terminal-text)">
+            <p data-id="mock-terminal-prompt"><span data-id="mock-terminal-caret" style="color: var(--color-accent)">›</span> make the selected title smaller on mobile</p>
+            <p data-id="mock-terminal-read" style="color: var(--color-terminal-muted)">Read .design/selection.json, screens/landing.html</p>
+            <p data-id="mock-terminal-edit" style="color: var(--color-terminal-muted)">Edit hero-title: --text-5xl below 720px</p>
+            <p data-id="mock-terminal-done"><span data-id="mock-terminal-check" style="color: var(--color-success)">✓</span> Done. The board already shows it.</p>
+          </div>
+        </div>
+        <div data-id="hero-prompt" hidden style="display: flex; align-self: center; flex-direction: column; width: 100%; max-width: 760px; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised); box-shadow: var(--shadow-md); overflow: hidden; text-align: left">
+          <div data-id="hero-prompt-bar" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5); border-bottom: 1px solid var(--color-line)">
+            <span data-id="hero-prompt-label" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">PROMPT · 7 STEPS</span>
+            <button data-id="hero-prompt-copy" type="button" style="display: flex; align-items: center; height: 36px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: var(--color-ink); color: var(--color-on-ink); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-medium); cursor: pointer">Copy prompt</button>
+          </div>
+          <pre data-id="hero-prompt-text" tabindex="0" style="max-height: 400px; margin: 0; padding: var(--space-5); overflow: auto; font-family: var(--font-mono); font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--color-text); white-space: pre-wrap; -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent); mask-image: linear-gradient(to bottom, #000 80%, transparent)">Set up likeit for this project and take care of the whole thing.
+
+likeit is a local design tool for macOS. It&#x27;s a canvas where I look at, comment on and edit designs, while you write them as plain HTML files in the repo. We explore and decide on the board first, so only the chosen design goes into production code, not every iteration.
+
+Work through these steps and tell me briefly what you did after each one.
+
+1. Install the app
+   - Run swift --version. likeit builds with the Xcode Command Line Tools and Swift 6 or newer. If they&#x27;re missing, run xcode-select --install and wait for me to finish the dialog.
+   - Clone https://github.com/MathiasThorningBang/likeit into ~/Developer/likeit, or git pull if it&#x27;s already there.
+   - Run ./build.sh in the clone. It builds and installs /Applications/likeit.app.
+
+2. Install the skill
+   - Copy skills/likeit-canvas from the clone to the folder you load skills from (~/.claude/skills/ for Claude Code).
+   - Read its SKILL.md. It explains the board, what I select and how to resolve my annotations.
+
+3. Ask me where the designs should live
+   - In this repo (design/, committed next to the code), or in a separate folder of their own. Don&#x27;t decide for me.
+
+4. Create the board
+   design/&lt;name&gt;/
+     &lt;name&gt;.canvas    the board (JSON Canvas)
+     tokens.css       copy of the skill&#x27;s tokens.css, adjusted to this project&#x27;s colors, fonts and radius
+     screens/         one HTML file per screen
+     assets/          images and local fonts
+
+5. Write DESIGN.md and MOTION.md next to the board
+   - DESIGN.md: the visual system as rules. Concept, colors and type with token names, spacing, layout, components, imagery, do&#x27;s and don&#x27;ts.
+   - MOTION.md: what moves and what stays still, easing and durations as tokens, reduced motion.
+   - Base both on the UI and styles this project already has. Where something is missing, ask me instead of inventing a brand.
+
+6. Point AGENTS.md at it
+   - Add a short Design section to AGENTS.md (and CLAUDE.md if there is one): new UI is explored on the likeit board before it goes into production code, read DESIGN.md and MOTION.md before any UI work, and resolve open annotations in .design/annotations.json.
+
+7. Show me
+   - Put one first screen on the board and open it with open -a likeit design/&lt;name&gt;/&lt;name&gt;.canvas.
+   - If this is a Next.js project, also read localhost.md in the skill. The board can show the running dev server&#x27;s pages as live frames.</pre>
+        </div>
+      </div>
+      <p data-id="mock-credit" style="padding-top: var(--space-3); font-size: var(--text-xs); color: var(--color-text-subtle); text-align: right">Behind it: C.W. Eckersberg, <a data-id="mock-credit-link" href="https://open.smk.dk/artwork/image/KMS8579" style="color: inherit">Study of Clouds over the Sound</a>, 1826. SMK, public domain.</p>
+    </section>
+
+    <section data-id="agents" style="display: flex; flex-direction: column; align-items: center; gap: var(--space-4); width: 100%; max-width: 1120px; padding: var(--space-24) var(--space-6) 0">
+      <p data-id="agents-title" style="font-size: var(--text-sm); color: var(--color-text-subtle)">Bring the agents you already work with</p>
+      <div data-id="agents-list" data-motion-group style="display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3) var(--space-10); font-size: var(--text-lg); font-weight: var(--weight-medium); letter-spacing: var(--tracking-tight); color: var(--color-text-muted)">
+        <span data-id="agent-claude" data-motion="fade-up">Claude Code</span>
+        <span data-id="agent-codex" data-motion="fade-up">Codex</span>
+        <span data-id="agent-opencode" data-motion="fade-up">OpenCode</span>
+        <span data-id="agent-gemini" data-motion="fade-up">Gemini CLI</span>
+        <span data-id="agent-cursor" data-motion="fade-up">Cursor</span>
+        <span data-id="agent-local" data-motion="fade-up">Your local model</span>
+      </div>
+    </section>
+
+    <section data-id="features" id="features" style="display: flex; flex-direction: column; align-items: center; gap: var(--space-12); width: 100%; max-width: 1120px; padding: var(--space-24) var(--space-6)">
+      <div data-id="features-head" data-motion="fade-up" style="display: flex; flex-direction: column; align-items: center; gap: var(--space-4); text-align: center">
+        <h2 data-id="features-title" style="font-family: var(--font-display); font-size: var(--text-6xl); font-weight: var(--weight-regular); line-height: var(--leading-display); letter-spacing: var(--tracking-display)">One folder, shared with your agents</h2>
+        <p data-id="features-body" style="max-width: 520px; font-size: var(--text-lg); color: var(--color-text-muted)">Everything you and your agents do lands in HTML and JSON on your own disk, next to your code. Nothing to sync, nothing to export.</p>
+      </div>
+
+      <div data-id="bento" style="display: flex; flex-direction: column; gap: var(--space-4); width: 100%">
+        <div data-id="bento-row1" data-motion-group style="display: flex; flex-wrap: wrap; gap: var(--space-4)">
+
+          <article data-id="card-edit" data-motion="fade-up" style="display: flex; flex-direction: column; gap: var(--space-5); flex: 2 1 300px; min-width: 0; padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised)">
+            <div data-id="card-edit-visual" style="display: flex; align-items: center; justify-content: center; gap: var(--space-6); height: 220px; border-radius: var(--radius-lg); background: var(--color-surface); overflow: hidden">
+              <div data-id="card-edit-element" style="position: relative; padding: var(--space-3) var(--space-4); outline: 1.5px solid var(--color-accent); font-family: var(--font-display); font-size: var(--text-4xl); line-height: var(--leading-tight); letter-spacing: var(--tracking-display)">
+                Pricing that fits
+                <span data-id="card-edit-tag" style="position: absolute; left: -2px; top: -26px; padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--color-accent); color: var(--color-on-accent); font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0">pricing-title</span>
+              </div>
+              <div data-id="card-edit-picker" style="display: flex; flex-direction: column; width: 168px; padding: var(--space-1); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-raised); box-shadow: var(--shadow-md)">
+                <span data-id="card-edit-picker-1" style="display: flex; justify-content: space-between; padding: var(--space-1) var(--space-2); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-muted)">--space-4 <span data-id="card-edit-picker-1-px">16</span></span>
+                <span data-id="card-edit-picker-2" style="display: flex; justify-content: space-between; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-accent) 12%, transparent); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-accent)">--space-6 <span data-id="card-edit-picker-2-px">24</span></span>
+                <span data-id="card-edit-picker-3" style="display: flex; justify-content: space-between; padding: var(--space-1) var(--space-2); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-muted)">--space-8 <span data-id="card-edit-picker-3-px">32</span></span>
+              </div>
+            </div>
+            <div data-id="card-edit-text" style="display: flex; flex-direction: column; gap: var(--space-1)">
+              <h3 data-id="card-edit-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-tight)">Edit it like a design tool</h3>
+              <p data-id="card-edit-body" style="color: var(--color-text-muted)">Select anything, change text where it sits and pick spacing, color and type from your tokens. Every change is written straight back into the HTML.</p>
+            </div>
+          </article>
+
+          <article data-id="card-select" data-motion="fade-up" style="display: flex; flex-direction: column; gap: var(--space-5); flex: 1 1 300px; padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised)">
+            <div data-id="card-select-visual" style="display: flex; flex-direction: column; justify-content: center; height: 220px; padding: var(--space-5); border-radius: var(--radius-lg); background: var(--color-surface); font-family: var(--font-mono); font-size: var(--text-sm); line-height: var(--leading-normal); overflow: hidden">
+              <p data-id="card-select-file" style="font-size: var(--text-xs); color: var(--color-text-subtle)">.design/selection.json</p>
+              <p data-id="card-select-l1" style="color: var(--color-text-muted)">{</p>
+              <p data-id="card-select-l2" style="padding-left: var(--space-4)"><span data-id="card-select-k1" style="color: var(--color-text-muted)">"file":</span> "screens/pricing.html",</p>
+              <p data-id="card-select-l3" style="padding-left: var(--space-4)"><span data-id="card-select-k2" style="color: var(--color-text-muted)">"id":</span> <span data-id="card-select-v2" style="color: var(--color-accent)">"pricing-title"</span>,</p>
+              <p data-id="card-select-l4" style="padding-left: var(--space-4)"><span data-id="card-select-k3" style="color: var(--color-text-muted)">"tag":</span> "h2"</p>
+              <p data-id="card-select-l5" style="color: var(--color-text-muted)">}</p>
+            </div>
+            <div data-id="card-select-text" style="display: flex; flex-direction: column; gap: var(--space-1)">
+              <h3 data-id="card-select-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-tight)">Point, then prompt</h3>
+              <p data-id="card-select-body" style="color: var(--color-text-muted)">Select an element and say "make this smaller". Your agent reads a few lines of JSON, not a screenshot of your screen.</p>
+            </div>
+          </article>
+        </div>
+
+        <div data-id="bento-row2" data-motion-group style="display: flex; flex-wrap: wrap; gap: var(--space-4)">
+
+          <article data-id="card-comments" data-motion="fade-up" style="display: flex; flex-direction: column; gap: var(--space-5); flex: 1 1 300px; padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised)">
+            <div data-id="card-comments-visual" style="display: flex; flex-direction: column; justify-content: center; gap: var(--space-2); height: 220px; padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); overflow: hidden">
+              <div data-id="comment-1" style="display: flex; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-raised)">
+                <span data-id="comment-1-pin" style="display: flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; border-radius: 11px 11px 11px 2px; background: var(--color-text-subtle); color: var(--color-surface-raised); font-size: var(--text-xs); font-weight: var(--weight-semibold)">1</span>
+                <div data-id="comment-1-text" style="display: flex; flex-direction: column; gap: 2px">
+                  <span data-id="comment-1-note" style="font-size: var(--text-sm); color: var(--color-text-subtle); text-decoration: line-through">Title wraps badly on mobile</span>
+                  <span data-id="comment-1-reply" style="font-size: var(--text-xs); color: var(--color-text-muted)">Agent: dropped it to --text-5xl below 720px</span>
+                </div>
+              </div>
+              <div data-id="comment-2" style="display: flex; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-raised); box-shadow: var(--shadow-sm)">
+                <span data-id="comment-2-pin" style="display: flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; border-radius: 11px 11px 11px 2px; background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-xs); font-weight: var(--weight-semibold)">2</span>
+                <div data-id="comment-2-text" style="display: flex; flex-direction: column; gap: 2px">
+                  <span data-id="comment-2-note" style="font-size: var(--text-sm)">Try the Pro card without the border</span>
+                  <span data-id="comment-2-status" style="font-size: var(--text-xs); color: var(--color-accent)">Open</span>
+                </div>
+              </div>
+            </div>
+            <div data-id="card-comments-text" style="display: flex; flex-direction: column; gap: var(--space-1)">
+              <h3 data-id="card-comments-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-tight)">Comments your agent can close</h3>
+              <p data-id="card-comments-body" style="color: var(--color-text-muted)">Press A, click, write what's wrong. The agent works through the open ones and each pin turns grey with a one-line reply.</p>
+            </div>
+          </article>
+
+          <article data-id="card-agent" data-motion="fade-up" style="display: flex; flex-direction: column; gap: var(--space-5); flex: 1 1 300px; padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised)">
+            <div data-id="card-agent-visual" style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); height: 220px; padding: var(--space-5); border-radius: var(--radius-lg); background: var(--color-surface); overflow: hidden">
+              <div data-id="card-agent-off" style="display: flex; flex-direction: column; align-items: center">
+                <span data-id="card-agent-off-label" style="padding-bottom: var(--space-3); font-size: var(--text-xs); color: var(--color-text-subtle)">Most tools</span>
+                <span data-id="card-agent-off-1" style="display: flex; align-items: center; height: 28px; padding: 0 var(--space-3); border: 1px dashed var(--color-text-subtle); border-radius: var(--radius-full); font-size: var(--text-xs); color: var(--color-text-subtle); white-space: nowrap">You</span>
+                <span data-id="card-agent-off-link-1" style="width: 1px; flex: 1; min-height: 8px; background: var(--color-text-subtle); opacity: 0.6"></span>
+                <span data-id="card-agent-off-2" style="display: flex; align-items: center; height: 28px; padding: 0 var(--space-3); border: 1px dashed var(--color-text-subtle); border-radius: var(--radius-full); font-size: var(--text-xs); color: var(--color-text-subtle); white-space: nowrap; text-decoration: line-through">Plugin chat</span>
+                <span data-id="card-agent-off-link-2" style="width: 1px; flex: 1; min-height: 8px; background: var(--color-text-subtle); opacity: 0.6"></span>
+                <span data-id="card-agent-off-3" style="display: flex; align-items: center; height: 28px; padding: 0 var(--space-3); border: 1px dashed var(--color-text-subtle); border-radius: var(--radius-full); font-size: var(--text-xs); color: var(--color-text-subtle); white-space: nowrap; text-decoration: line-through">MCP server</span>
+                <span data-id="card-agent-off-link-3" style="width: 1px; flex: 1; min-height: 8px; background: var(--color-text-subtle); opacity: 0.6"></span>
+                <span data-id="card-agent-off-4" style="display: flex; align-items: center; height: 28px; padding: 0 var(--space-3); border: 1px dashed var(--color-text-subtle); border-radius: var(--radius-full); font-size: var(--text-xs); color: var(--color-text-subtle); white-space: nowrap">Their model</span>
+              </div>
+              <div data-id="card-agent-on" style="display: flex; flex-direction: column; align-items: center">
+                <span data-id="card-agent-on-label" style="padding-bottom: var(--space-3); font-size: var(--text-xs); font-weight: var(--weight-medium); color: var(--color-accent)">likeit</span>
+                <span data-id="card-agent-on-you" style="display: flex; align-items: center; gap: var(--space-2); height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-full); font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; border: 1px solid var(--color-line); background: var(--color-surface-raised)">You</span>
+                <span data-id="card-agent-on-link-1" style="width: 2px; flex: 1; background: var(--color-accent)"></span>
+                <span data-id="card-agent-on-agent" style="display: flex; align-items: center; gap: var(--space-2); height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-full); font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; background: var(--color-ink); color: var(--color-on-ink)"><span data-id="card-agent-on-caret" style="font-family: var(--font-mono); color: var(--color-accent)">›</span>Your agent</span>
+                <span data-id="card-agent-on-link-2" style="width: 2px; flex: 1; background: var(--color-accent)"></span>
+                <span data-id="card-agent-on-files" style="display: flex; align-items: center; gap: var(--space-2); height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-full); font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; border: 1px solid var(--color-accent); background: color-mix(in srgb, var(--color-accent) 10%, transparent); color: var(--color-accent); font-family: var(--font-mono); font-weight: var(--weight-regular)">screens/*.html</span>
+              </div>
+            </div>
+            <div data-id="card-agent-text" style="display: flex; flex-direction: column; gap: var(--space-1)">
+              <h3 data-id="card-agent-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-tight)">Nothing in between</h3>
+              <p data-id="card-agent-body" style="color: var(--color-text-muted)">No MCP server, no wrapper prompt and no extra rate limit. You prompt your own agent, on the plan you already have.</p>
+            </div>
+          </article>
+
+          <article data-id="card-files" data-motion="fade-up" style="display: flex; flex-direction: column; gap: var(--space-5); flex: 1 1 300px; padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised)">
+            <div data-id="card-files-visual" style="display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); height: 220px; padding: var(--space-5); border-radius: var(--radius-lg); background: var(--color-surface); font-family: var(--font-mono); font-size: var(--text-sm); overflow: hidden">
+              <p data-id="file-root" style="font-weight: var(--weight-medium)">acme-site/</p>
+              <p data-id="file-board" style="padding-left: var(--space-4); color: var(--color-accent)">acme-site.canvas</p>
+              <p data-id="file-tokens" style="padding-left: var(--space-4)">tokens.css</p>
+              <p data-id="file-screens" style="padding-left: var(--space-4)">screens/</p>
+              <p data-id="file-landing" style="padding-left: var(--space-8); color: var(--color-text-muted)">landing.html</p>
+              <p data-id="file-pricing" style="padding-left: var(--space-8); color: var(--color-text-muted)">pricing.html</p>
+              <p data-id="file-design" style="padding-left: var(--space-4); color: var(--color-text-subtle)">.design/</p>
+            </div>
+            <div data-id="card-files-text" style="display: flex; flex-direction: column; gap: var(--space-1)">
+              <h3 data-id="card-files-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-tight)">Just files in a folder</h3>
+              <p data-id="card-files-body" style="color: var(--color-text-muted)">No account, no cloud, and frames run offline. Git is your history, and the HTML opens in any browser (with or without us).</p>
+            </div>
+          </article>
+        </div>
+
+        <article data-id="card-skill" data-motion="fade-up" style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised)">
+          <div data-id="card-skill-text" style="display: flex; flex-direction: column; gap: var(--space-3); flex: 1 1 280px; padding: var(--space-2)">
+            <span data-id="card-skill-eyebrow" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-accent)">AGENT SKILL</span>
+            <h3 data-id="card-skill-title" style="font-family: var(--font-display); font-size: var(--text-4xl); font-weight: var(--weight-regular); line-height: var(--leading-tight); letter-spacing: var(--tracking-display)">One skill teaches your agents the rest</h3>
+            <p data-id="card-skill-body" style="color: var(--color-text-muted)">With likeit-canvas installed, your agents know how to structure the folder, lay out designs on the canvas and resolve the annotations you leave. It's plain Markdown, so you can read every word of it.</p>
+            <div data-id="skill-install" style="display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); font-family: var(--font-mono); font-size: var(--text-sm)">
+              <span data-id="skill-install-dollar" style="color: var(--color-text-subtle)">$</span>
+              <code data-id="skill-install-cmd" style="flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap">npx skills add MathiasThorningBang/likeit</code>
+              <button data-id="skill-install-copy" type="button" style="flex-shrink: 0; height: 32px; padding: 0 var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface-raised); color: var(--color-text); font: inherit; font-family: var(--font-sans); font-size: var(--text-sm); cursor: pointer">Copy</button>
+            </div>
+          </div>
+          <div data-id="card-skill-visual" style="position: relative; display: flex; flex: 2 1 300px; min-width: 0; height: 320px; padding: var(--space-8) var(--space-8) 0; border-radius: var(--radius-lg); background: var(--color-surface); overflow: hidden">
+            <div data-id="skill-doc" style="display: flex; flex-direction: column; width: 100%; border: 1px solid var(--color-line); border-bottom: 0; border-radius: var(--radius-md) var(--radius-md) 0 0; background: var(--color-surface-raised); box-shadow: var(--shadow-md)">
+              <p data-id="skill-doc-path" style="padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--color-line); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">likeit-canvas / SKILL.md</p>
+              <div data-id="skill-doc-body" style="display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-5) var(--space-5); font-family: var(--font-mono); font-size: var(--text-sm); line-height: var(--leading-snug)">
+                <p data-id="sd-h1" style="padding-top: var(--space-3); font-weight: var(--weight-semibold); color: var(--color-text)"><span data-id="sd-h1-hash" style="color: var(--color-accent)">#</span> likeit-canvas</p>
+                <p data-id="sd-folders" style="padding-top: var(--space-3); font-weight: var(--weight-semibold); color: var(--color-text)"><span data-id="sd-folders-hash" style="color: var(--color-accent)">##</span> Folders</p>
+                <p data-id="sd-folders-text" style="color: var(--color-text-muted)">One folder per design: <code style="color: var(--color-text)">acme.canvas</code>, <code style="color: var(--color-text)">tokens.css</code>, <code style="color: var(--color-text)">screens/</code>.</p>
+                <p data-id="sd-canvas" style="padding-top: var(--space-3); font-weight: var(--weight-semibold); color: var(--color-text)"><span data-id="sd-canvas-hash" style="color: var(--color-accent)">##</span> Canvas</p>
+                <p data-id="sd-canvas-text" style="color: var(--color-text-muted)">Frames side by side, 80 px apart, in groups.</p>
+                <p data-id="sd-notes" style="padding-top: var(--space-3); font-weight: var(--weight-semibold); color: var(--color-text)"><span data-id="sd-notes-hash" style="color: var(--color-accent)">##</span> Annotations</p>
+                <p data-id="sd-notes-text" style="color: var(--color-text-muted)">Done? Set it to resolved and reply in one line.</p>
+              </div>
+            </div>
+            <div data-id="skill-doc-fade" style="position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(transparent, var(--color-surface)); pointer-events: none"></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section data-id="next" id="nextjs" style="display: flex; flex-direction: column; align-items: center; gap: var(--space-10); width: 100%; max-width: 1120px; padding: var(--space-8) var(--space-6) var(--space-24)">
+      <div data-id="next-head" data-motion="fade-up" style="display: flex; flex-direction: column; align-items: center; gap: var(--space-4); text-align: center">
+        <span data-id="next-eyebrow" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-accent)">FOR NEXT.JS PROJECTS</span>
+        <h2 data-id="next-title" style="font-family: var(--font-display); font-size: var(--text-6xl); font-weight: var(--weight-regular); line-height: var(--leading-display); letter-spacing: var(--tracking-display)">Your whole project, <em>live</em> on the canvas</h2>
+        <p data-id="next-body" style="max-width: 560px; font-size: var(--text-lg); color: var(--color-text-muted)">Point likeit at a Next.js project. Every route opens as a frame from your running dev server, and the board keeps up while your agent changes the code.</p>
+      </div>
+      <div data-id="next-tabs" data-motion="fade-up" role="tablist" aria-label="Next.js features" style="display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); padding: var(--space-1); border: 1px solid var(--color-line); border-radius: 24px; background: var(--color-surface)">
+          <button data-id="next-tab-routes" id="next-tab-routes" role="tab" aria-selected="true" aria-controls="next-panel-routes" tabindex="0" style="height: 40px; padding: 0 var(--space-5); border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-muted); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-medium); cursor: pointer">Every route</button>
+          <button data-id="next-tab-live" id="next-tab-live" role="tab" aria-selected="false" aria-controls="next-panel-live" tabindex="-1" style="height: 40px; padding: 0 var(--space-5); border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-muted); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-medium); cursor: pointer">Live as you build</button>
+          <button data-id="next-tab-comments" id="next-tab-comments" role="tab" aria-selected="false" aria-controls="next-panel-comments" tabindex="-1" style="height: 40px; padding: 0 var(--space-5); border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-muted); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-medium); cursor: pointer">Comments to code</button>
+      </div>
+      <div data-id="next-panel-routes" id="next-panel-routes" role="tabpanel" aria-labelledby="next-tab-routes" style="display: flex; flex-direction: column; gap: var(--space-6); width: 100%">
+        <p data-id="next-caption-routes" style="max-width: 560px; align-self: center; text-align: center; color: var(--color-text-muted)">Each page in <code style="font-family: var(--font-mono); font-size: 0.9em">app/</code> becomes a frame, straight from localhost. See the whole frontend at once instead of clicking through it.</p>
+        <div data-id="next-stage-routes" style="display: flex; padding: var(--space-12) var(--space-12) 0; border-radius: var(--radius-xl); background: url(../assets/eckersberg-havet.jpg) center / cover; overflow: hidden">
+          <img data-id="next-shot-routes" src="../assets/next-routes.jpg" alt="likeit showing a Next.js app on the board: the home page, pricing and two dashboard routes side by side, rendered live from localhost:3000" style="display: block; width: 100%; height: auto; border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--shadow-lg)">
+        </div>
+        <p data-id="next-credit-routes" style="margin-top: calc(var(--space-3) - var(--space-6)); font-size: var(--text-xs); color: var(--color-text-subtle); text-align: right">Behind it: C.W. Eckersberg, <a data-id="next-credit-link-routes" href="https://open.smk.dk/artwork/image/KMS6433" style="color: inherit">Study of Clouds over the Sea</a>, 1826. SMK, public domain.</p>
+      </div>
+      <div data-id="next-panel-live" id="next-panel-live" role="tabpanel" aria-labelledby="next-tab-live" hidden style="display: flex; flex-direction: column; gap: var(--space-6); width: 100%">
+        <p data-id="next-caption-live" style="max-width: 560px; align-self: center; text-align: center; color: var(--color-text-muted)">Hot reload runs inside the frames. Your agent saves a file and the page on the board changes. No refresh, no screenshots.</p>
+        <div data-id="next-stage-live" style="display: flex; padding: var(--space-12) var(--space-12) 0; border-radius: var(--radius-xl); background: url(../assets/kobke-luftstudie.jpg) center / cover; overflow: hidden">
+          <img data-id="next-shot-live" src="../assets/next-live.jpg" alt="The pricing route on the board, marked updated just now, next to a terminal where the agent edited the pricing card" style="display: block; width: 100%; height: auto; border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--shadow-lg)">
+        </div>
+        <p data-id="next-credit-live" style="margin-top: calc(var(--space-3) - var(--space-6)); font-size: var(--text-xs); color: var(--color-text-subtle); text-align: right">Behind it: Christen Købke, <a data-id="next-credit-link-live" href="https://open.smk.dk/artwork/image/KMS7506" style="color: inherit">Sky Study</a>, 1831–34. SMK, public domain.</p>
+      </div>
+      <div data-id="next-panel-comments" id="next-panel-comments" role="tabpanel" aria-labelledby="next-tab-comments" hidden style="display: flex; flex-direction: column; gap: var(--space-6); width: 100%">
+        <p data-id="next-caption-comments" style="max-width: 560px; align-self: center; text-align: center; color: var(--color-text-muted)">Pin a note on any element. Your agent gets the route, the file and the component, so it knows where to look.</p>
+        <div data-id="next-stage-comments" style="display: flex; padding: var(--space-12) var(--space-12) 0; border-radius: var(--radius-xl); background: url(../assets/lundbye-vejby.jpg) center / cover; overflow: hidden">
+          <img data-id="next-shot-comments" src="../assets/next-comments.jpg" alt="Two comment pins on the pricing page, with the comments panel listing each note, its React component and source file" style="display: block; width: 100%; height: auto; border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--shadow-lg)">
+        </div>
+        <p data-id="next-credit-comments" style="margin-top: calc(var(--space-3) - var(--space-6)); font-size: var(--text-xs); color: var(--color-text-subtle); text-align: right">Behind it: J.Th. Lundbye, <a data-id="next-credit-link-comments" href="https://open.smk.dk/artwork/image/KMS6762" style="color: inherit">Landscape with Vejby Seen from the North</a>, 1843. SMK, public domain.</p>
+      </div>
+    </section>
+
+    <section data-id="types" id="types" style="display: flex; flex-direction: column; align-items: center; gap: var(--space-12); width: 100%; max-width: 1120px; padding: 0 var(--space-6)">
+      <div data-id="types-head" data-motion="fade-up" style="display: flex; flex-direction: column; align-items: center; gap: var(--space-4); text-align: center">
+        <span data-id="types-eyebrow" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-accent)">WHAT IT OPENS</span>
+        <h2 data-id="types-title" style="font-family: var(--font-display); font-size: var(--text-6xl); font-weight: var(--weight-regular); line-height: var(--leading-display); letter-spacing: var(--tracking-display)">Boards, pages, docs and <em>code</em></h2>
+        <p data-id="types-body" style="max-width: 520px; font-size: var(--text-lg); color: var(--color-text-muted)">Four kinds of files, open side by side in tabs. Each one is plain text on your disk, so your agent reads and writes them too.</p>
+      </div>
+
+      <div data-id="types-cards" data-motion-group style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); width: 100%">
+
+        <article data-id="type-canvas" data-motion="fade-up" style="display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; padding: var(--space-6) var(--space-6) 0; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised); overflow: hidden">
+          <div data-id="type-canvas-text" style="display: flex; flex-direction: column; gap: var(--space-1)">
+            <span data-id="type-canvas-ext" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-accent)">.canvas</span>
+            <h3 data-id="type-canvas-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-tight)">Canvas</h3>
+            <p data-id="type-canvas-body" style="color: var(--color-text-muted)">A board of screens, notes and groups. Pan and zoom across every page of a design at once.</p>
+          </div>
+          <div data-id="type-canvas-visual" aria-hidden="true" style="position: relative; height: 260px; margin: 0 calc(-1 * var(--space-6)); border-top: 1px solid var(--color-line); background-color: var(--color-surface); background-image: radial-gradient(circle, var(--color-grid) 1px, transparent 1.2px); background-size: 16px 16px; overflow: hidden">
+            <div data-id="tc-group" style="position: absolute; left: calc(50% - 160px); top: 40px; width: 236px; height: 190px; border: 1px dashed var(--color-text-subtle); border-radius: var(--radius-lg)">
+              <span data-id="tc-group-label" style="position: absolute; left: 0; top: -22px; font-size: var(--text-xs); color: var(--color-text-subtle)">Landing</span>
+            </div>
+            <div data-id="tc-frame-1" style="position: absolute; left: calc(50% - 144px); top: 56px; display: flex; flex-direction: column; gap: 6px; width: 110px; height: 158px; padding: 10px; border-radius: var(--radius-sm); background: var(--color-surface-raised); box-shadow: var(--shadow-md); outline: 1.5px solid var(--color-accent)">
+              <span data-id="tc-f1-a" style="width: 70%; height: 8px; border-radius: 2px; background: var(--color-text)"></span>
+              <span data-id="tc-f1-b" style="width: 90%; height: 5px; border-radius: 2px; background: var(--color-line)"></span>
+              <span data-id="tc-f1-c" style="width: 60%; height: 5px; border-radius: 2px; background: var(--color-line)"></span>
+              <span data-id="tc-f1-d" style="width: 40px; height: 12px; margin-top: 4px; border-radius: var(--radius-full); background: var(--color-ink)"></span>
+              <span data-id="tc-f1-e" style="flex: 1; margin-top: 4px; border-radius: 3px; background: var(--color-surface)"></span>
+            </div>
+            <div data-id="tc-frame-2" style="position: absolute; left: calc(50% - 18px); top: 56px; display: flex; flex-direction: column; gap: 6px; width: 76px; height: 158px; padding: 8px; border-radius: var(--radius-sm); background: var(--color-surface-raised); box-shadow: var(--shadow-md)">
+              <span data-id="tc-f2-a" style="width: 80%; height: 7px; border-radius: 2px; background: var(--color-text)"></span>
+              <span data-id="tc-f2-b" style="width: 100%; height: 5px; border-radius: 2px; background: var(--color-line)"></span>
+              <span data-id="tc-f2-c" style="flex: 1; margin-top: 4px; border-radius: 3px; background: var(--color-surface)"></span>
+            </div>
+            <div data-id="tc-note" style="position: absolute; left: calc(50% + 30px); top: 168px; width: 104px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-surface-raised); box-shadow: var(--shadow-sm); font-size: var(--text-xs); line-height: var(--leading-snug); color: var(--color-text-muted); transform: rotate(-2deg)">Mobile first, then wide</div>
+          </div>
+        </article>
+
+        <article data-id="type-page" data-motion="fade-up" style="display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; padding: var(--space-6) var(--space-6) 0; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised); overflow: hidden">
+          <div data-id="type-page-text" style="display: flex; flex-direction: column; gap: var(--space-1)">
+            <span data-id="type-page-ext" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-accent)">.html</span>
+            <h3 data-id="type-page-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-tight)">Page</h3>
+            <p data-id="type-page-body" style="color: var(--color-text-muted)">One HTML file, full size, with your tokens. It reloads the moment your agent saves it.</p>
+          </div>
+          <div data-id="type-page-visual" aria-hidden="true" style="display: flex; height: 260px; margin: 0 calc(-1 * var(--space-6)); padding: var(--space-6) var(--space-6) 0; border-top: 1px solid var(--color-line); background: var(--color-surface); overflow: hidden">
+            <div data-id="tp-window" style="display: flex; flex-direction: column; width: 100%; border: 1px solid var(--color-line); border-bottom: 0; border-radius: var(--radius-md) var(--radius-md) 0 0; background: var(--color-surface-raised); box-shadow: var(--shadow-md)">
+              <p data-id="tp-path" style="padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-line); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">screens/pricing.html</p>
+              <div data-id="tp-body" style="display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-8) var(--space-4) 0; text-align: center">
+                <span data-id="tp-heading" style="font-family: var(--font-display); font-size: var(--text-3xl); line-height: var(--leading-tight); letter-spacing: var(--tracking-display)">Pricing that fits</span>
+                <span data-id="tp-line" style="width: 70%; height: 6px; border-radius: 3px; background: var(--color-line)"></span>
+                <div data-id="tp-plans" style="display: flex; gap: var(--space-2); width: 100%; padding-top: var(--space-3)">
+                  <span data-id="tp-plan-1" style="flex: 1; height: 80px; border: 1px solid var(--color-line); border-radius: var(--radius-sm)"></span>
+                  <span data-id="tp-plan-2" style="flex: 1; height: 80px; border-radius: var(--radius-sm); background: var(--color-ink)"></span>
+                  <span data-id="tp-plan-3" style="flex: 1; height: 80px; border: 1px solid var(--color-line); border-radius: var(--radius-sm)"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article data-id="type-doc" data-motion="fade-up" style="display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; padding: var(--space-6) var(--space-6) 0; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised); overflow: hidden">
+          <div data-id="type-doc-text" style="display: flex; flex-direction: column; gap: var(--space-1)">
+            <span data-id="type-doc-ext" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-accent)">.md</span>
+            <h3 data-id="type-doc-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-tight)">Markdown</h3>
+            <p data-id="type-doc-body" style="color: var(--color-text-muted)">Write it like a document, save it as Markdown. Mermaid diagrams and charts render in place.</p>
+          </div>
+          <div data-id="type-doc-visual" aria-hidden="true" style="display: flex; height: 260px; margin: 0 calc(-1 * var(--space-6)); padding: var(--space-6) var(--space-6) 0; border-top: 1px solid var(--color-line); background: var(--color-surface); overflow: hidden">
+            <div data-id="td-page" style="display: flex; flex-direction: column; gap: var(--space-3); width: 100%; padding: var(--space-5) var(--space-5) 0; border: 1px solid var(--color-line); border-bottom: 0; border-radius: var(--radius-md) var(--radius-md) 0 0; background: var(--color-surface-raised); box-shadow: var(--shadow-md)">
+              <span data-id="td-h1" style="font-size: var(--text-xl); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-tight)">Launch plan</span>
+              <span data-id="td-p" style="font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--color-text-muted)">Ship the pricing page first, then the docs.</span>
+              <div data-id="td-flow" style="display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-3); border-radius: var(--radius-sm); background: var(--color-surface); font-size: var(--text-xs); white-space: nowrap">
+                <span data-id="td-node-1" style="padding: 2px var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface-raised)">Design</span>
+                <span data-id="td-arrow-1" style="color: var(--color-text-subtle)">→</span>
+                <span data-id="td-node-2" style="padding: 2px var(--space-2); border: 1px solid var(--color-accent); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-accent) 10%, transparent); color: var(--color-accent)">Build</span>
+                <span data-id="td-arrow-2" style="color: var(--color-text-subtle)">→</span>
+                <span data-id="td-node-3" style="padding: 2px var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface-raised)">Ship</span>
+              </div>
+              <span data-id="td-line-1" style="width: 90%; height: 6px; border-radius: 3px; background: var(--color-line)"></span>
+              <span data-id="td-line-2" style="width: 65%; height: 6px; border-radius: 3px; background: var(--color-line)"></span>
+            </div>
+          </div>
+        </article>
+
+        <article data-id="type-code" data-motion="fade-up" style="display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; padding: var(--space-6) var(--space-6) 0; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised); overflow: hidden">
+          <div data-id="type-code-text" style="display: flex; flex-direction: column; gap: var(--space-1)">
+            <span data-id="type-code-ext" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-accent)">.css .js .json</span>
+            <h3 data-id="type-code-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-tight)">Code</h3>
+            <p data-id="type-code-body" style="color: var(--color-text-muted)">Tokens, scripts and config open in the app with syntax colors, not in another editor. Changes save straight back to disk.</p>
+          </div>
+          <div data-id="type-code-visual" aria-hidden="true" style="display: flex; height: 260px; margin: 0 calc(-1 * var(--space-6)); padding: var(--space-6) var(--space-6) 0; border-top: 1px solid var(--color-line); background: var(--color-surface); overflow: hidden">
+            <div data-id="tk-window" style="display: flex; flex-direction: column; width: 100%; border: 1px solid var(--color-line); border-bottom: 0; border-radius: var(--radius-md) var(--radius-md) 0 0; background: var(--color-surface-raised); box-shadow: var(--shadow-md)">
+              <p data-id="tk-path" style="padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-line); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">tokens.css</p>
+              <div data-id="tk-lines" style="display: flex; flex-direction: column; gap: 2px; padding: var(--space-4); font-family: var(--font-mono); font-size: var(--text-sm); line-height: var(--leading-snug); white-space: nowrap">
+                <p data-id="tk-l1" style="display: flex; gap: var(--space-4)"><span style="width: 16px; flex: none; text-align: right; color: var(--color-text-subtle)">1</span><span><span style="color: var(--color-warning)">:root</span> {</span></p>
+                <p data-id="tk-l2" style="display: flex; gap: var(--space-4)"><span style="width: 16px; flex: none; text-align: right; color: var(--color-text-subtle)">2</span><span style="padding-left: var(--space-4)"><span style="color: var(--color-accent)">--color-accent</span>: <span style="color: var(--color-success)">#2F6BFF</span>;</span></p>
+                <p data-id="tk-l3" style="display: flex; gap: var(--space-4)"><span style="width: 16px; flex: none; text-align: right; color: var(--color-text-subtle)">3</span><span style="padding-left: var(--space-4)"><span style="color: var(--color-accent)">--radius-lg</span>: <span style="color: var(--color-success)">12px</span>;</span></p>
+                <p data-id="tk-l4" style="display: flex; gap: var(--space-4)"><span style="width: 16px; flex: none; text-align: right; color: var(--color-text-subtle)">4</span><span style="padding-left: var(--space-4)"><span style="color: var(--color-accent)">--space-6</span>: <span style="color: var(--color-success)">24px</span>;</span></p>
+                <p data-id="tk-l5" style="display: flex; gap: var(--space-4)"><span style="width: 16px; flex: none; text-align: right; color: var(--color-text-subtle)">5</span><span style="padding-left: var(--space-4)"><span style="color: var(--color-accent)">--font-display</span>: <span style="color: var(--color-success)">"Instrument Serif"</span>;</span></p>
+                <p data-id="tk-l6" style="display: flex; gap: var(--space-4)"><span style="width: 16px; flex: none; text-align: right; color: var(--color-text-subtle)">6</span><span>}</span></p>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section data-id="final" data-motion-group id="download" style="display: flex; flex-direction: column; align-items: center; gap: var(--space-6); width: 100%; max-width: 1120px; padding: var(--space-16) var(--space-6) var(--space-24); text-align: center">
+      <img data-id="final-icon" data-motion="fade-up" src="../assets/names/likeit-icon-blue.svg" alt="likeit app icon" style="width: 112px; height: 112px">
+      <h2 data-id="final-title" data-motion="fade-up" style="font-family: var(--font-display); font-size: var(--text-7xl); font-weight: var(--weight-regular); line-height: var(--leading-display); letter-spacing: var(--tracking-display)">Download the app.<br>Invite your <em>agents</em>.</h2>
+      <a data-id="final-cta" data-motion="fade-up" href="download.html" style="display: flex; align-items: center; height: 44px; padding: 0 var(--space-6); border-radius: var(--radius-full); background: var(--color-ink); color: var(--color-on-ink); font-size: var(--text-base); font-weight: var(--weight-medium); text-decoration: none">Download for Mac</a>
+      <p data-id="final-note" data-motion="fade-up" style="font-size: var(--text-sm); color: var(--color-text-subtle)">Open source · macOS 14 or later</p>
+    </section>
+  </main>
+
+  <footer data-id="footer" style="display: flex; justify-content: center; width: 100%; border-top: 1px solid var(--color-line); background: var(--color-bg)">
+    <div data-id="footer-inner" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-4); width: 100%; max-width: 1120px; padding: var(--space-8) var(--space-6)">
+      <span data-id="footer-logo" style="display: flex; align-items: center; gap: var(--space-2); color: var(--color-text)"><svg data-id="footer-mark" width="18" height="18" viewBox="0 0 22 22" fill="none" stroke-linecap="round"><path d="M2.5 19.5 V10 A7.5 7.5 0 0 1 10 2.5 H12 A7.5 7.5 0 0 1 19.5 10 V12 A7.5 7.5 0 0 1 12 19.5 Z" fill="var(--color-accent)"/><path d="M7.5 9 H14.5" stroke="var(--color-on-accent)" stroke-width="2"/><path d="M7.5 13 H11.5" stroke="var(--color-on-accent)" stroke-width="2" opacity="0.75"/></svg><span data-id="footer-name" style="font-size: var(--text-base); line-height: 1; font-family: var(--font-geist); font-weight: var(--weight-semibold); letter-spacing: -0.05em">likeit</span></span>
+      <nav data-id="footer-links" style="display: flex; gap: var(--space-6)">
+        <a data-id="footer-github" href="https://github.com/MathiasThorningBang/likeit" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">GitHub</a>
+        <a data-id="footer-linkedin" href="https://www.linkedin.com/in/mathias-thorning-bang/" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">LinkedIn</a>
+        <a data-id="footer-manifesto" href="manifesto.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Manifesto</a>
+        <a data-id="footer-changelog" href="changelog.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Changelog</a>
+        <a data-id="footer-privacy" href="privacy.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Privacy</a>
+        <a data-id="footer-contact" href="contact.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Contact</a>
+      </nav>
+    </div>
+  </footer>
+</div>
+<script>
+  // The toggle sets data-theme on <html>, which tokens.css prefers over the system's choice.
+  const root = document.documentElement
+  const dark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+  const sync = () => {
+    root.dataset.theme = dark() ? 'dark' : 'light'
+    document.querySelector('[data-id="nav-theme"]').setAttribute('aria-pressed', String(dark()))
+  }
+  try { if (localStorage.theme) root.dataset.theme = localStorage.theme } catch {}
+  sync()
+  document.querySelector('[data-id="nav-theme"]').addEventListener('click', () => {
+    root.dataset.theme = dark() ? 'light' : 'dark'
+    try { localStorage.theme = root.dataset.theme } catch {}
+    sync()
+  })
+</script>
+<script>
+  // Next.js tabs: click or arrow keys switch the panel
+  const nextTabs = [...document.querySelectorAll('[data-id="next-tabs"] [role="tab"]')]
+  const showTab = tab => nextTabs.forEach(t => {
+    const on = t === tab
+    t.setAttribute('aria-selected', on)
+    t.tabIndex = on ? 0 : -1
+    document.getElementById(t.getAttribute('aria-controls')).hidden = !on
+  })
+  nextTabs.forEach((t, i) => {
+    t.addEventListener('click', () => showTab(t))
+    t.addEventListener('keydown', e => {
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+      if (!d) return
+      const next = nextTabs[(i + d + nextTabs.length) % nextTabs.length]
+      showTab(next); next.focus()
+    })
+  })
+  // Copy the skill install command
+  const copyBtn = document.querySelector('[data-id="skill-install-copy"]')
+  copyBtn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(document.querySelector('[data-id="skill-install-cmd"]').textContent); copyBtn.textContent = 'Copied' }
+    catch { copyBtn.textContent = 'Select it' }
+    setTimeout(() => copyBtn.textContent = 'Copy', 1600)
+  })
+  // #tab-live etc. opens that tab and shows the section (used by the board's tab frames)
+  const hashTab = document.getElementById('next-' + location.hash.replace('#', ''))
+  if (hashTab && hashTab.role === 'tab') {
+    showTab(hashTab)
+    // Again once fonts and images are in: they move the section down
+    const toSection = () => scrollTo(0, document.getElementById('nextjs').offsetTop - document.querySelector('header').offsetHeight)
+    toSection()
+    document.fonts.ready.then(toSection)
+    addEventListener('load', toSection)
+  }
+</script>
+<script src="../motion.js"></script>
+<script>
+  // Hero: For humans / For agents. #agents opens the agent view directly.
+  const hero = document.querySelector('[data-id="hero"]')
+  const modeTabs = [...hero.querySelectorAll('[role="tab"]')]
+  const showMode = (tab, user) => {
+    if (user) document.querySelector('[data-id="page"]').setAttribute('data-hero-switched', '')
+    modeTabs.forEach(t => {
+      const on = t === tab
+      t.setAttribute('aria-selected', on)
+      t.tabIndex = on ? 0 : -1
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on
+    })
+    // In the agent view the prompt takes the screenshot's place on the painting
+    const agents = tab === modeTabs[1]
+    document.querySelector('[data-id="hero-prompt"]').hidden = !agents
+    document.querySelector('[data-id="mock-window"]').hidden = agents
+    document.querySelector('[data-id="mock-terminal"]').hidden = agents
+  }
+  modeTabs.forEach((t, i) => {
+    t.addEventListener('click', () => showMode(t, true))
+    t.addEventListener('keydown', e => {
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+      if (!d) return
+      const next = modeTabs[(i + d + modeTabs.length) % modeTabs.length]
+      showMode(next, true); next.focus()
+    })
+  })
+  if (location.hash === '#agents') showMode(modeTabs[1])
+  const promptBtn = document.querySelector('[data-id="hero-prompt-copy"]')
+  promptBtn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(document.querySelector('[data-id="hero-prompt-text"]').textContent); promptBtn.textContent = 'Copied' }
+    catch { promptBtn.textContent = 'Select the text' }
+    setTimeout(() => promptBtn.textContent = 'Copy prompt', 1600)
+  })
+</script>
+</body>
+</html>

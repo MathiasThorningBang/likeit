@@ -1,0 +1,125 @@
+/* Design tokens for one likeit project. Every frame links this file.
+   Change values freely; keep the names, the editor and the agent rely on them.
+   Light values in :root, dark overrides in the media query below. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Color */
+  --color-bg: #ffffff;
+  --color-surface: #f6f6f7;
+  --color-surface-raised: #ffffff;
+  --color-text: #18181b;
+  --color-text-muted: #52525b;
+  --color-text-subtle: #8b8b93;
+  --color-line: #e4e4e7;
+  --color-accent: #3b5bdb;
+  --color-accent-hover: #2f4ac0;
+  --color-on-accent: #ffffff;
+  --color-success: #2f9e6b;
+  --color-warning: #d9822b;
+  --color-danger: #d6455d;
+
+  /* Space: 4px steps */
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  /* Radius */
+  --radius-none: 0;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  /* Type */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 36px;
+  --text-5xl: 48px;
+  --text-6xl: 60px;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --leading-tight: 1.15;
+  --leading-snug: 1.35;
+  --leading-normal: 1.55;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.08);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.12);
+
+  /* Motion: the same values as motion.js (MOTION.md) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration-fast: 160ms;
+  --duration-base: 240ms;
+  --duration-slow: 480ms;
+  --stagger: 60ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #131316;
+    --color-surface: #1c1c20;
+    --color-surface-raised: #24242a;
+    --color-text: #f4f4f5;
+    --color-text-muted: #b4b4bc;
+    --color-text-subtle: #84848e;
+    --color-line: #2e2e35;
+    --color-accent: #6d8cff;
+    --color-accent-hover: #869fff;
+    --color-on-accent: #0d1330;
+    --color-success: #46c08a;
+    --color-warning: #f0a04b;
+    --color-danger: #f0677d;
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
+    --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
+  }
+}
+
+/* Base: just enough that frames need no reset of their own */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6, p, ul, ol, figure, blockquote { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+img, svg { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }

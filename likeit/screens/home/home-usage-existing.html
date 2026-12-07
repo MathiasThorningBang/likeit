@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" data-variant="a" data-cover="page" data-recent="none">
+<head>
+<meta charset="utf-8">
+<title>Usage data: asked once after the update</title>
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="redesign.css">
+<script src="boards.js"></script>
+<script src="home.js"></script>
+</head>
+<body>
+<!-- Proposal: the same question for people who already use likeit, once after the update that adds it. -->
+<div id="home"></div>
+<script src="redesign.js"></script>
+<div data-id="usage-scrim" style="position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 0.3)">
+  <div data-id="usage-dialog" role="dialog" aria-labelledby="usage-title" style="display: flex; flex-direction: column; gap: 20px; width: 780px; padding: 28px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: 0 24px 64px rgb(0 0 0 / 0.24)">
+    <div data-id="usage-intro" style="display: flex; flex-direction: column; gap: 8px">
+      <h1 data-id="usage-title" id="usage-title" style="margin: 0; font-size: 22px; font-weight: 600; line-height: 1.25; color: var(--fg)">New: can we count how you use likeit?</h1>
+      <p data-id="usage-text" style="margin: 0; font-size: 16px; line-height: 1.5; color: var(--fg-2)">Until now likeit hasn't counted anything. We'd like to start, so we can see what to build and fix next (that's the only reason). It goes through <a data-id="usage-posthog" href="https://posthog.com" title="posthog.com" style="display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px 1px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); font-size: 14px; font-weight: 500; line-height: 18px; color: var(--fg); text-decoration: none; vertical-align: middle"><svg data-id="usage-posthog-icon" viewBox="0 0 52 28" aria-hidden="true" style="flex: none; width: 24px; height: 13px"><path fill="url(#logo-jump-p6)" d="M10.74 7.16 4.54.8A2.66 2.66 0 0 0 0 2.66V7.5l10.74 11.18z"/><path fill="url(#logo-jump-p7)" d="M9.19 28h1.55v-9.32L0 7.5v10.73z"/><path fill="url(#logo-jump-p8)" d="M0 25.41A2.6 2.6 0 0 0 2.58 28H9.2L0 18.23z"/><path fill="url(#logo-jump-p3)" d="M10.74 2.66v4.5l11.22 11.52V7.63L15.3.8a2.66 2.66 0 0 0-4.56 1.86"/><path fill="url(#logo-jump-p4)" d="M10.74 28h8.96l-8.96-9.32z"/><path fill="url(#logo-jump-p5)" d="M10.74 7.16v11.52L19.7 28h2.26v-9.32z"/><path fill="url(#logo-jump-p0)" d="M21.96 2.67v4.96l11.3 11.6h.02V7.75L26.63.85a2.8 2.8 0 0 0-2-.85 2.67 2.67 0 0 0-2.67 2.67"/><path fill="url(#logo-jump-p1)" d="M21.96 7.63v11.05L31.03 28h2.25v-8.75z"/><path fill="url(#logo-jump-p2)" d="M21.96 28h9.07l-9.07-9.32z"/><path fill="currentColor" d="M51.66 25.22A1.9 1.9 0 0 0 50 23.33l-.34-.04c-1-.13-1.94-.6-2.65-1.33L33.28 7.75V28H49a2.66 2.66 0 0 0 2.67-2.67zM39.2 23.54h-.09a1.78 1.78 0 1 1 .1 0"/><defs><linearGradient id="logo-jump-p0" x1="21.96" x2="33.28" y1="9.62" y2="9.62" gradientUnits="userSpaceOnUse"><stop stop-color="#ffd849"/><stop offset=".96" stop-color="#fbae01"/></linearGradient><linearGradient id="logo-jump-p1" x1="21.96" x2="33.28" y1="17.81" y2="17.81" gradientUnits="userSpaceOnUse"><stop stop-color="#ffb700"/><stop offset="1" stop-color="#f9aa01"/></linearGradient><linearGradient id="logo-jump-p2" x1="21.96" x2="31.03" y1="23.34" y2="23.34" gradientUnits="userSpaceOnUse"><stop stop-color="#ff9500"/><stop offset="1" stop-color="#f8aa00"/></linearGradient><linearGradient id="logo-jump-p3" x1="10.74" x2="21.96" y1="9.34" y2="9.34" gradientUnits="userSpaceOnUse"><stop stop-color="#ff651e"/><stop offset="1" stop-color="#e4400a"/></linearGradient><linearGradient id="logo-jump-p4" x1="10.74" x2="19.7" y1="23.34" y2="23.34" gradientUnits="userSpaceOnUse"><stop stop-color="#c42c00"/><stop offset="1" stop-color="#d63600"/></linearGradient><linearGradient id="logo-jump-p5" x1="10.74" x2="21.96" y1="17.58" y2="17.58" gradientUnits="userSpaceOnUse"><stop stop-color="#ef3c00"/><stop offset="1" stop-color="#d63601"/></linearGradient><linearGradient id="logo-jump-p6" x1="0" x2="10.74" y1="9.34" y2="9.34" gradientUnits="userSpaceOnUse"><stop stop-color="#3f80ff"/><stop offset="1" stop-color="#084fe0"/></linearGradient><linearGradient id="logo-jump-p7" x1="0" x2="10.74" y1="17.75" y2="17.75" gradientUnits="userSpaceOnUse"><stop stop-color="#0255ff"/><stop offset="1" stop-color="#0145d2"/></linearGradient><linearGradient id="logo-jump-p8" x1="0" x2="9.19" y1="23.11" y2="23.11" gradientUnits="userSpaceOnUse"><stop stop-color="#0041c6"/><stop offset="1" stop-color="#0045d0"/></linearGradient></defs></svg>PostHog</a>, and nothing is sent unless you say yes.</p>
+    </div>
+    <div data-id="usage-lists" style="display: flex; flex-direction: row; align-items: stretch; gap: 12px">
+    <div data-id="usage-count" style="display: flex; flex-direction: column; gap: 12px; flex: 1; padding: 16px; border: 1px solid var(--line); border-radius: 10px">
+      <span data-id="usage-count-head" style="font-size: 13px; font-weight: 600; color: var(--fg-2)">What we count</span>
+      <ul data-id="usage-count-list" style="display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none">
+        <li data-id="usage-count-1" style="display: flex; align-items: flex-start; gap: 10px">
+          <svg data-id="usage-count-1-icon" viewBox="0 0 24 24" style="flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          <span data-id="usage-count-1-text" style="font-size: 14px; line-height: 1.4; color: var(--fg)">When you open the app, and which version of likeit and macOS you're on</span>
+        </li>
+        <li data-id="usage-count-2" style="display: flex; align-items: flex-start; gap: 10px">
+          <svg data-id="usage-count-2-icon" viewBox="0 0 24 24" style="flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          <span data-id="usage-count-2-text" style="font-size: 14px; line-height: 1.4; color: var(--fg)">Which parts of likeit you use, like annotations and live frames</span>
+        </li>
+        <li data-id="usage-count-5" style="display: flex; align-items: flex-start; gap: 10px">
+          <svg data-id="usage-count-5-icon" viewBox="0 0 24 24" style="flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          <span data-id="usage-count-5-text" style="font-size: 14px; line-height: 1.4; color: var(--fg)">What kinds of files you open and edit (markdown, HTML, boards, images, code), not which files</span>
+        </li>
+        <li data-id="usage-count-3" style="display: flex; align-items: flex-start; gap: 10px">
+          <svg data-id="usage-count-3-icon" viewBox="0 0 24 24" style="flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          <span data-id="usage-count-3-text" style="font-size: 14px; line-height: 1.4; color: var(--fg)">Roughly how big your boards are</span>
+        </li>
+        <li data-id="usage-count-4" style="display: flex; align-items: flex-start; gap: 10px">
+          <svg data-id="usage-count-4-icon" viewBox="0 0 24 24" style="flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          <span data-id="usage-count-4-text" style="font-size: 14px; line-height: 1.4; color: var(--fg)">A random ID for this install, so your Mac only counts once</span>
+        </li>
+      </ul>
+    </div>
+    <div data-id="usage-never" style="display: flex; flex-direction: column; gap: 12px; flex: 1; padding: 16px; border: 1px solid var(--line); border-radius: 10px">
+      <span data-id="usage-never-head" style="font-size: 13px; font-weight: 600; color: var(--fg-2)">What we never send</span>
+      <ul data-id="usage-never-list" style="display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none">
+        <li data-id="usage-never-1" style="display: flex; align-items: flex-start; gap: 10px">
+          <svg data-id="usage-never-1-icon" viewBox="0 0 24 24" style="flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--fg-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          <span data-id="usage-never-1-text" style="font-size: 14px; line-height: 1.4; color: var(--fg)">File, folder or project names</span>
+        </li>
+        <li data-id="usage-never-2" style="display: flex; align-items: flex-start; gap: 10px">
+          <svg data-id="usage-never-2-icon" viewBox="0 0 24 24" style="flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--fg-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          <span data-id="usage-never-2-text" style="font-size: 14px; line-height: 1.4; color: var(--fg)">Anything in your files: text, code, designs, notes</span>
+        </li>
+        <li data-id="usage-never-5" style="display: flex; align-items: flex-start; gap: 10px">
+          <svg data-id="usage-never-5-icon" viewBox="0 0 24 24" style="flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--fg-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          <span data-id="usage-never-5-text" style="font-size: 14px; line-height: 1.4; color: var(--fg)">Anything about your AI agent: prompts, usage, skills, MCP</span>
+        </li>
+        <li data-id="usage-never-3" style="display: flex; align-items: flex-start; gap: 10px">
+          <svg data-id="usage-never-3-icon" viewBox="0 0 24 24" style="flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--fg-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          <span data-id="usage-never-3-text" style="font-size: 14px; line-height: 1.4; color: var(--fg)">Your name, email or accounts</span>
+        </li>
+        <li data-id="usage-never-4" style="display: flex; align-items: flex-start; gap: 10px">
+          <svg data-id="usage-never-4-icon" viewBox="0 0 24 24" style="flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--fg-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          <span data-id="usage-never-4-text" style="font-size: 14px; line-height: 1.4; color: var(--fg)">Your IP address</span>
+        </li>
+      </ul>
+    </div>
+    </div>
+    <div data-id="usage-foot" style="display: flex; flex-direction: row; align-items: center; gap: 8px">
+      <span data-id="usage-hint" style="flex: 1; font-size: 16px; line-height: 1.4; color: var(--fg-2)">You can always change it in Settings.</span>
+      <span data-id="usage-no" class="btn ghost" style="height: 36px; padding: 0 16px; font-size: 16px">No thanks</span>
+      <span data-id="usage-yes" class="btn" style="height: 36px; padding: 0 16px; font-size: 16px">Yes, share usage data</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>

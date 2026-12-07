@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home: two columns</title>
+<link rel="stylesheet" href="../home/home.css">
+<script src="../home/boards.js"></script>
+<script src="../home/home.js"></script>
+<style>
+/* C. Two columns. Projects on the left as a navigation, with a project inside
+   another nested under it. The chosen project on the right: the board on top, its
+   pages in their board groups, then notes and code. Chip controls. */
+#home { display: flex; height: 100%; }
+.nav { width: 264px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--muted) 55%, var(--bg)); }
+.nav .search { margin: 0 2px 10px; }
+.nav .item { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border-radius: 7px; font-size: 14px; color: var(--fg-2); white-space: nowrap; }
+.nav .item:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+.nav .item.on { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); font-weight: 500; }
+.nav .item .n { margin-left: auto; font-size: 12px; color: var(--fg-3); }
+.nav .item svg { color: var(--fg-3); }
+.nav .item.on svg { color: var(--fg-2); }
+.nav .item.in { margin-left: 18px; }
+.nav .label { margin: 16px 10px 6px; }
+.nav .grow { flex: 1; }
+.main { flex: 1; min-width: 0; overflow: hidden; padding: 28px 40px; display: grid; grid-auto-rows: max-content; gap: 22px; align-content: start; }
+.phead { display: flex; align-items: flex-end; gap: 10px; }
+.phead .titles { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.crumbs { display: flex; gap: 6px; font-size: 13px; color: var(--fg-3); }
+.crumbs span + span::before { content: "/"; margin-right: 6px; color: var(--line); }
+.bar { display: flex; align-items: center; gap: 8px; }
+.bar .grow { flex: 1; }
+.seg2 { display: flex; padding: 2px; border-radius: 8px; background: var(--muted); }
+.seg2 span { display: grid; place-items: center; width: 30px; height: 26px; border-radius: 6px; color: var(--fg-3); }
+.seg2 span.on { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.boardcard { display: grid; grid-template-columns: 360px 1fr; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.boardcard .minimap { height: 220px; border-right: 1px solid var(--line); }
+.boardcard .info { display: grid; gap: 10px; align-content: start; padding: 18px 20px; }
+.boardcard .info .row { display: flex; align-items: center; gap: 8px; }
+.groups { display: grid; gap: 6px; margin-top: 4px; }
+.groups div { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--fg-2); }
+.groups i { width: 14px; height: 10px; border: 1px dashed var(--fg-3); border-radius: 3px; }
+.groups small { font-size: 12px; color: var(--fg-3); }
+.section { display: grid; gap: 10px; }
+.section .label b { color: var(--fg-2); font-weight: 500; }
+.grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.tile { display: grid; gap: 6px; }
+.tile .thumb { aspect-ratio: 16 / 10; }
+.tile .nm { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.frow { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+.frow .where { margin-left: auto; font-size: 12px; color: var(--fg-3); }
+</style>
+</head>
+<body>
+<div id="home">
+  <nav class="nav" data-id="nav"></nav>
+  <main class="main" data-id="main"></main>
+</div>
+<script>
+const nav = document.querySelector('[data-id=nav]')
+nav.innerHTML = `
+  <div class="search">${icon('search')}<span class="ph">Search</span><kbd>⌘K</kbd></div>
+  <div class="item">${icon('clock')}Recent<span class="n">24</span></div>
+  <div class="item">${icon('grid')}All files<span class="n">61</span></div>
+  <div class="label">Projects</div>
+  ${PROJECTS.filter((p) => !p.parent).map((p) => `
+    <div class="item${p.id === 'landing' ? ' on' : ''}">${icon(p.next ? 'next' : 'folder')}${p.name}<span class="n">${p.when}</span></div>
+    ${(p.nested || []).map((id) => `<div class="item in">${icon('folder')}${project(id).name}<span class="n">${project(id).when}</span></div>`).join('')}`).join('')}
+  <div class="grow"></div>
+  <div class="item">${icon('plus')}Add folder…</div>`
+
+const p = project('landing')
+const b = p.boards[0]
+const NAMES = { 'next-live': 'next-live', 'next-comments': 'next-comments', 'likeit-shortlist': 'likeit-shortlist' }
+document.querySelector('[data-id=main]').innerHTML = `
+  <div class="phead">
+    <div class="titles">
+      <div class="crumbs"><span>~</span><span>Projects</span><span>likeit</span><span>design</span></div>
+      <h1 class="h1">landing</h1>
+    </div>
+    <span class="btn ghost">${icon('finder')}Show in Finder</span>
+    <span class="btn">${icon('plus')}New</span>
+    <span class="btn primary">Open board</span>
+  </div>
+
+  <div class="boardcard" data-id="board">
+    ${minimap(b.map)}
+    <div class="info">
+      <div class="row">${tag(b.file)}<span class="h2">landing</span><span class="when" style="margin-left:auto">Edited 12 min ago</span></div>
+      <div class="path">9 frames in 2 groups, 1 note</div>
+      <div class="groups">
+        ${b.groups.map((g) => `<div><i></i>${g.name} <small>${g.pages.length} pages</small></div>`).join('')}
+        <div><span class="dot t-note" style="width:8px;height:8px"></span>HANDOFF <small>note</small></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bar">
+    <div class="chips"><span class="chip on">All <small>14</small></span><span class="chip"><span class="dot t-page"></span>Pages <small>9</small></span><span class="chip"><span class="dot t-note"></span>Notes <small>1</small></span><span class="chip"><span class="dot t-code"></span>Code <small>2</small></span></div>
+    <span class="grow"></span>
+    <div class="seg2"><span class="on">${icon('grid')}</span><span>${icon('list')}</span></div>
+  </div>
+
+  ${b.groups.map((g) => `
+  <div class="section">
+    <div class="label"><b>${g.name}</b> · on the board</div>
+    <div class="grid">${g.pages.map((pg) => `
+      <div class="tile">${thumb(THUMBS.includes(pg) ? pg : '')}<div class="nm">${tag('x.html')}${pg}</div></div>`).join('')}
+    </div>
+  </div>`).join('')}
+
+  <div class="section">
+    <div class="label"><b>Notes and code</b></div>
+    <div class="rows">
+      <div class="frow">${tag('HANDOFF.md')}HANDOFF<span class="where">on the board</span></div>
+      <div class="frow">${tag('tokens.css')}tokens<span class="where">used by 9 pages</span></div>
+      <div class="frow">${tag('motion.js')}motion</div>
+    </div>
+  </div>`
+</script>
+</body>
+</html>

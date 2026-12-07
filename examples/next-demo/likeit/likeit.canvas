@@ -1,0 +1,194 @@
+{
+	"edges": [],
+	"nodes": [
+		{
+			"height": 1104,
+			"id": "group-settings",
+			"label": "/settings",
+			"type": "group",
+			"width": 2838,
+			"x": 12312,
+			"y": 0
+		},
+		{
+			"height": 1104,
+			"id": "group-pricing",
+			"label": "/pricing",
+			"type": "group",
+			"width": 2838,
+			"x": 9234,
+			"y": 0
+		},
+		{
+			"height": 1104,
+			"id": "group-login",
+			"label": "/login",
+			"type": "group",
+			"width": 2838,
+			"x": 6156,
+			"y": 0
+		},
+		{
+			"height": 1104,
+			"id": "group-dashboard",
+			"label": "/dashboard",
+			"type": "group",
+			"width": 2838,
+			"x": 3078,
+			"y": 0
+		},
+		{
+			"height": 1104,
+			"id": "group-home",
+			"label": "/",
+			"type": "group",
+			"width": 2838,
+			"x": 0,
+			"y": 0
+		},
+		{
+			"id": "welcome",
+			"type": "text",
+			"x": -560,
+			"y": 0,
+			"width": 480,
+			"height": 760,
+			"text": "# This is an example board\n\nTidsrum, a small Next.js app, on the canvas. Each frame is one of its routes, live from the dev server, at desktop, tablet and phone width.\n\n**Start it**\n\nIn `examples/next-demo` run `pnpm install`, then `pnpm dev`. The frames fill in when localhost:3000 answers.\n\n**Try it**\n\n- Ask your agent to change a page. The frame follows with hot reload.\n- Press **A**, click an element and write what's wrong. The comment carries the route, the file and the React components.\n- Open the same page in your browser, and its frame is marked \"In browser\".\n\n**What's in the folder**\n\n`DESIGN.md` and `MOTION.md` describe the app as it's built. `tokens.css` copies its shadcn theme, so an idea drawn as an HTML screen looks like the app before it becomes code."
+		},
+		{
+			"height": 900,
+			"id": "page-home",
+			"type": "link",
+			"url": "http://localhost:3000/",
+			"width": 1440,
+			"x": 40,
+			"y": 40
+		},
+		{
+			"height": 1024,
+			"id": "page-home-tablet",
+			"type": "link",
+			"url": "http://localhost:3000/",
+			"width": 768,
+			"x": 1560,
+			"y": 40
+		},
+		{
+			"height": 844,
+			"id": "page-home-mobile",
+			"type": "link",
+			"url": "http://localhost:3000/",
+			"width": 390,
+			"x": 2408,
+			"y": 40
+		},
+		{
+			"height": 900,
+			"id": "page-dashboard",
+			"type": "link",
+			"url": "http://localhost:3000/dashboard",
+			"width": 1440,
+			"x": 3118,
+			"y": 40
+		},
+		{
+			"height": 1024,
+			"id": "page-dashboard-tablet",
+			"type": "link",
+			"url": "http://localhost:3000/dashboard",
+			"width": 768,
+			"x": 4638,
+			"y": 40
+		},
+		{
+			"height": 844,
+			"id": "page-dashboard-mobile",
+			"type": "link",
+			"url": "http://localhost:3000/dashboard",
+			"width": 390,
+			"x": 5486,
+			"y": 40
+		},
+		{
+			"height": 900,
+			"id": "page-login",
+			"type": "link",
+			"url": "http://localhost:3000/login",
+			"width": 1440,
+			"x": 6196,
+			"y": 40
+		},
+		{
+			"height": 1024,
+			"id": "page-login-tablet",
+			"type": "link",
+			"url": "http://localhost:3000/login",
+			"width": 768,
+			"x": 7716,
+			"y": 40
+		},
+		{
+			"height": 844,
+			"id": "page-login-mobile",
+			"type": "link",
+			"url": "http://localhost:3000/login",
+			"width": 390,
+			"x": 8564,
+			"y": 40
+		},
+		{
+			"height": 900,
+			"id": "page-pricing",
+			"type": "link",
+			"url": "http://localhost:3000/pricing",
+			"width": 1440,
+			"x": 9274,
+			"y": 40
+		},
+		{
+			"height": 1024,
+			"id": "page-pricing-tablet",
+			"type": "link",
+			"url": "http://localhost:3000/pricing",
+			"width": 768,
+			"x": 10794,
+			"y": 40
+		},
+		{
+			"height": 844,
+			"id": "page-pricing-mobile",
+			"type": "link",
+			"url": "http://localhost:3000/pricing",
+			"width": 390,
+			"x": 11642,
+			"y": 40
+		},
+		{
+			"height": 900,
+			"id": "page-settings",
+			"type": "link",
+			"url": "http://localhost:3000/settings",
+			"width": 1440,
+			"x": 12352,
+			"y": 40
+		},
+		{
+			"height": 1024,
+			"id": "page-settings-tablet",
+			"type": "link",
+			"url": "http://localhost:3000/settings",
+			"width": 768,
+			"x": 13872,
+			"y": 40
+		},
+		{
+			"height": 844,
+			"id": "page-settings-mobile",
+			"type": "link",
+			"url": "http://localhost:3000/settings",
+			"width": 390,
+			"x": 14720,
+			"y": 40
+		}
+	]
+}

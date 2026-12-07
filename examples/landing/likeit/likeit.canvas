@@ -1,0 +1,95 @@
+{
+	"nodes": [
+		{
+			"id": "group-landing",
+			"type": "group",
+			"label": "Landing pages",
+			"x": 0,
+			"y": 0,
+			"width": 9120,
+			"height": 6480
+		},
+		{
+			"id": "welcome",
+			"type": "text",
+			"x": -560,
+			"y": 0,
+			"width": 513,
+			"height": 720,
+			"text": "# This is an example board\n\nThe likeit website, designed in likeit. Each frame is a plain HTML file in `screens/`, styled from `tokens.css`. An agent wrote them in the terminal while we looked, commented and edited here.\n\n**Try it**\n\n- Double-click a frame and select an element. Change its text in place, or its styles from the tokens.\n- Press **A**, click an element and write what's wrong. Copy the comment for your agent.\n- Ask your agent to add a page, and watch its skeleton fill in.\n- Press **?** for every shortcut.\n\n**What's in the folder**\n\n`DESIGN.md` and `MOTION.md` are the rules the agent follows. `AGENTS.md` is where it starts. Earlier versions live in `screens/archive/`, off the board.\n\nStart your own with `likeit init` in a repo."
+		},
+		{
+			"id": "landing",
+			"type": "file",
+			"file": "screens/landing.html",
+			"x": 40,
+			"y": 40,
+			"width": 1440,
+			"height": 6400
+		},
+		{
+			"id": "download",
+			"type": "file",
+			"file": "screens/download.html",
+			"x": 1560,
+			"y": 40,
+			"width": 1440,
+			"height": 1000
+		},
+		{
+			"id": "changelog",
+			"type": "file",
+			"file": "screens/changelog.html",
+			"x": 3080,
+			"y": 40,
+			"width": 1440,
+			"height": 1320
+		},
+		{
+			"id": "manifesto",
+			"type": "file",
+			"file": "screens/manifesto.html",
+			"x": 4600,
+			"y": 40,
+			"width": 1440,
+			"height": 3960
+		},
+		{
+			"id": "privacy",
+			"type": "file",
+			"file": "screens/privacy.html",
+			"x": 6120,
+			"y": 40,
+			"width": 1440,
+			"height": 2760
+		},
+		{
+			"id": "contact",
+			"type": "file",
+			"file": "screens/contact.html",
+			"x": 7640,
+			"y": 40,
+			"width": 1440,
+			"height": 1120
+		},
+		{
+			"id": "next-live",
+			"type": "file",
+			"file": "screens/next-live.html",
+			"x": 1560,
+			"y": 3342,
+			"width": 1440,
+			"height": 1289
+		},
+		{
+			"id": "next-comments",
+			"type": "file",
+			"file": "screens/next-comments.html",
+			"x": 3080,
+			"y": 3342,
+			"width": 1440,
+			"height": 1289
+		}
+	],
+	"edges": []
+}
