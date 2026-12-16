@@ -101,8 +101,12 @@ permissions again after each build.
 
 ## Install
 
-likeit isn't released yet, so you build it yourself. It needs macOS 14 or later and
-Swift 6 (the Xcode Command Line Tools: `xcode-select --install`).
+Download the DMG from the
+[latest release](https://github.com/MathiasThorningBang/likeit/releases/latest), open it and
+drag likeit to Applications. It needs macOS 14 or later and a Mac with Apple silicon.
+
+Or build it yourself. That needs Swift 6 (the Xcode Command Line Tools:
+`xcode-select --install`).
 
 ```sh
 git clone https://github.com/MathiasThorningBang/likeit ~/Developer/likeit
