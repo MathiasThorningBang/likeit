@@ -1,10 +1,10 @@
-# Builds the app and runs the tests on every pull request. Only PRs (and by hand) while
-# the repo is private: macOS runners count ten times the minutes. Add push to main
-# when it's public (#6).
+# Builds the app and runs the tests on every pull request and push to main.
 name: Build
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
