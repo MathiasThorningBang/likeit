@@ -48,6 +48,11 @@ extension itself is never sent.
 * Your IP address: PostHog sees it when the request arrives, as any server does, and the
   project is set to discard it
 
+## How long it is kept
+
+Events are kept for 12 months. PostHog then deletes them in a cleanup that runs once a
+month, so an event can stay up to about a month longer.
+
 ## Changing this list
 
 A new event or property goes in `UsageData.swift`, this file and the privacy page on

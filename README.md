@@ -29,7 +29,7 @@ Looking good is the easy part. A sign-up form can look finished and still ask fo
 things nobody has at hand. You only catch that if someone stops and looks before it
 ships. likeit is the place to do that, together with the agent.
 
-The full argument is in the [manifesto](https://likeit-website.vercel.app/manifesto).
+The full argument is in the [manifesto](https://www.likeit.website/manifesto).
 
 ## How it works
 
