@@ -368,6 +368,9 @@ let labelRoom = false // a group makes room for its frames' labels, so zoom chan
 const FRAME_LABELS_MIN_Z = 0.25
 const frameLabels = () => (view?.z ?? 1) >= FRAME_LABELS_MIN_Z
 const grouped = new Set() // nodes inside a group
+// While nodes are dragged, every node keeps the shift it had as the drag began: a dragged
+// node follows the pointer and nothing hops as it passes a grown page. Drop settles it.
+let frozen = null // node id -> { x, y }
 
 const growthOf = (n) => (liveHeights.has(n.id) ? Math.max(0, Math.min(liveHeights.get(n.id), MAX_PAGE) - n.height) : 0)
 const viewportOf = (n) => (n.width >= 1024 ? 'desktop' : n.width >= 600 ? 'tablet' : 'mobile')
@@ -409,7 +412,10 @@ function layout() {
     for (const n of nodes) dy.set(n.id, shift)
     above.push(...nodes)
   }
-  for (const n of shown) boxes.set(n.id, { x: n.x + dx(n), y: n.y + dy.get(n.id), width: n.width, height: n.height + growthOf(n) })
+  for (const n of shown) {
+    const shift = frozen?.get(n.id) ?? { x: dx(n), y: dy.get(n.id) }
+    boxes.set(n.id, { x: n.x + shift.x, y: n.y + shift.y, width: n.width, height: n.height + growthOf(n) })
+  }
   inPageGroup.clear()
   grouped.clear()
   labelRoom = false
@@ -446,6 +452,23 @@ function relayout() {
   renderEdges()
   renderPins()
   updateStill()
+}
+
+// The dragged nodes stay where they were dropped when some stored place draws them there:
+// the layout's shift at the new place may differ from the one they were dragged with.
+function settle(moved) {
+  const lead = moved[0].n
+  const want = box(lead)
+  frozen = null
+  layout()
+  const off = { x: want.x - box(lead).x, y: want.y - box(lead).y }
+  if (off.x || off.y) {
+    const nudge = (sign) => moved.forEach(({ n }) => { n.x += sign * off.x; n.y += sign * off.y })
+    nudge(1)
+    layout()
+    if (box(lead).x !== want.x || box(lead).y !== want.y) nudge(-1) // dropped on a grown page: it lands past it
+  }
+  relayout()
 }
 
 function setLiveHeight(node, height) {
@@ -1587,6 +1610,9 @@ viewport.addEventListener('pointermove', (e) => {
   if (!gesture) return
   const sx = e.clientX - gesture.startX, sy = e.clientY - gesture.startY
   if (!gesture.moved && Math.hypot(sx, sy) < 3) return
+  if (!gesture.moved && gesture.type === 'move') {
+    frozen = new Map(canvas.nodes.filter((n) => n.type !== 'group' && boxes.has(n.id)).map((n) => [n.id, { x: box(n).x - n.x, y: box(n).y - n.y }]))
+  }
   gesture.moved = true
   if (gesture.type === 'pan') {
     view.x = gesture.x + sx
@@ -1618,6 +1644,7 @@ viewport.addEventListener('pointermove', (e) => {
 function endGesture() {
   if (!gesture) return
   const done = gesture
+  if (done.type === 'move' && done.moved) settle(done.nodes)
   cancelGesture()
   if (done.type === 'connect') return endConnect(done)
   if (!done.moved) return
@@ -1634,6 +1661,7 @@ function cancelGesture() {
   if (!gesture) return
   try { gesture.target.releasePointerCapture(gesture.id) } catch {}
   gesture = null
+  frozen = null
   world.querySelectorAll('.connect-target').forEach((el) => el.classList.remove('connect-target'))
   marquee.hidden = true
   document.body.classList.remove('dragging')
