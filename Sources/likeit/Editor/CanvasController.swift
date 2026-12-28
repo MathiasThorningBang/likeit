@@ -206,7 +206,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
             return
         }
         // Only the board in front asks: the question costs the browsers a round trip.
-        if hasLiveFrames, AppModel.shared.session.activeDoc === document {
+        if AppModel.shared.session.activeDoc === document, hasLiveFrames {
             let urls = BrowserTabs.frontURLs()
             if urls != browsing {
                 browsing = urls
@@ -592,8 +592,16 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
 
     /// The board shows a dev server's pages: worth asking the browsers where the user is.
     private var hasLiveFrames: Bool {
-        document.text.contains("\"http://localhost:") || document.text.contains("\"http://127.0.0.1:")
+        let text = document.text
+        let answer = liveFrames.flatMap { $0.text == text ? $0.answer : nil }
+            ?? (text.contains("\"http://localhost:") || text.contains("\"http://127.0.0.1:"))
+        // Also on a hit: an equal text in new storage would make every later comparison slow.
+        liveFrames = (text, answer)
+        return answer
     }
+
+    /// The last answer and the text it was for: searching a whole board every second adds up.
+    private var liveFrames: (text: String, answer: Bool)?
 
     /// How to start the dev server behind the live frames, for the page's "No dev server"
     /// banner: the nearest package.json from the board's folder up (a board can sit in the
