@@ -33,6 +33,10 @@ struct HomeView: View {
         }
         .onChange(of: session.projects.map(\.folderURL)) { refresh() }
         .onChange(of: session.recents.map(\.url)) { refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+            // Files added outside the app, like a new board.
+            if (note.object as? NSWindow) === session.window { refresh() }
+        }
     }
 
     private func refresh() {
