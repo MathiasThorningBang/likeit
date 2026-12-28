@@ -165,15 +165,7 @@ final class EditorController: NSObject, WKNavigationDelegate, WKScriptMessageHan
     }
 
     private func handleComment(_ body: [String: Any]) {
-        if body["action"] as? String == "copy" {
-            guard let text = body["text"] as? String else { return }
-            AppModel.shared.copy(AgentModels.shared.appendModelLine(to: text), toast: body["toast"] as? String ?? "Copied for your agent")
-            return
-        }
-        if body["action"] as? String == "copyAll" {
-            if let notes { PreviewNotes.copyAll(folder: notes.folder) }
-            return
-        }
+        if PreviewNotes.handleCopy(body, folder: notes?.folder) { return }
         guard let notes else {
             AppModel.shared.session.showToast("Save the file to annotate it")
             return

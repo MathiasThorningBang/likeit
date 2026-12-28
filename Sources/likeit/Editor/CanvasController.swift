@@ -47,13 +47,6 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
 
     private var folderURL: URL? { document.url?.deletingLastPathComponent() }
 
-    /// The frames are always light, whatever the app is in: the web view's appearance is what
-    /// they see as prefers-color-scheme.
-    private func applyFrameTheme() {
-        let appearance = NSAppearance(named: .aqua)
-        webView.appearance = appearance
-        snapshotter.appearance = appearance
-    }
     /// The files sidebar's click: shows the file's frame if it's on this board.
     func showFile(_ url: URL, then done: @escaping (Bool) -> Void) {
         webView.evaluateJavaScript("window.showFile(\(jsonString(url.standardizedFileURL.path)))") { result, _ in
@@ -90,9 +83,9 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         document.onReload = { [weak self] in self?.sendCanvas() }
         document.onDiskCheck = { [weak self] in self?.reloadChangedFiles() }
 
-        // The frames are light (the web view's appearance);
-        // the canvas page around them follows the app, live.
-        applyFrameTheme()
+        // The frames are always light, whatever the app is in: the web view's appearance is what
+        // they see as prefers-color-scheme. The canvas page around them follows the app, live.
+        webView.appearance = NSAppearance(named: .aqua)
         appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
             DispatchQueue.main.async {
                 self?.webView.evaluateJavaScript("document.documentElement.dataset.appTheme = '\(PreviewRuntime.appTheme)'")
@@ -134,7 +127,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         // Into every frame: the canvas page gets the tokens, the frames tokens,
         // mdTheme and Chart.js, exactly like an opened .html file.
         controller.addUserScript(WKUserScript(
-            source: PreviewRuntime.script(fragment: false, canvas: true),
+            source: PreviewRuntime.script(canvas: true),
             injectionTime: .atDocumentStart,
             forMainFrameOnly: false
         ))
@@ -471,21 +464,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         panel.message = "Choose an image to insert"
         guard panel.runModal() == .OK, let url = panel.url?.standardizedFileURL else { return nil }
         if url.path.hasPrefix(folder.standardizedFileURL.path + "/") { return url }
-        let assets = folder.appendingPathComponent("assets")
-        var target = assets.appendingPathComponent(url.lastPathComponent)
-        var n = 2
-        while FileManager.default.fileExists(atPath: target.path) {
-            target = assets.appendingPathComponent("\(url.deletingPathExtension().lastPathComponent)-\(n).\(url.pathExtension)")
-            n += 1
-        }
-        do {
-            try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: url, to: target)
-        } catch {
-            AppModel.shared.session.showToast("Couldn't copy \(url.lastPathComponent) to assets")
-            return nil
-        }
-        return target
+        return copyIntoAssets(url, folder.appendingPathComponent("assets"))
     }
 
     /// Reloads one frame from disk, whatever its recorded date. `inPlace` sends an .html
@@ -650,14 +629,12 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     }
 
     private static func isHTML(_ path: String) -> Bool {
-        ["html", "htm"].contains((path as NSString).pathExtension.lowercased())
+        FolderScanner.htmlExtensions.contains((path as NSString).pathExtension.lowercased())
     }
 
-    /// DESIGN.md, MOTION.md, motion.js and AGENTS.md next to the board, whatever their case,
-    /// for the panel's Design, Motion and Agents tabs. The stamp changes when one is added, removed or saved.
-    /// DESIGN.md, MOTION.md, motion.js and AGENTS.md next to the board, else in the
-    /// likeit/ folder beside it: a board from a Next.js project sits at the project's root,
-    /// next to the folder `likeit init` made.
+    /// DESIGN.md, MOTION.md, motion.js and AGENTS.md, whatever their case, for the panel's Design,
+    /// Motion and Agents tabs: next to the board, else in the likeit/ folder beside it (a board from
+    /// a Next.js project sits at the project's root). The stamp changes when one is added, removed or saved.
     private func docsFiles() -> (urls: [String: URL], stamp: String) {
         guard let folderURL else { return ([:], "") }
         let folders = [folderURL, folderURL.appendingPathComponent("likeit")]
