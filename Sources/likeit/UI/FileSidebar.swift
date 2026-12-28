@@ -94,12 +94,16 @@ final class FileTreeModel: ObservableObject {
         nodes = FolderScanner.tree(root)
         // Agents add and remove files: look again every second and a half while shown.
         refresh?.cancel()
-        refresh = Task { [weak self] in
+        // At utility too, or awaiting the scan raises it to the main actor's priority.
+        refresh = Task(priority: .utility) { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1.5))
-                guard let self, let root = self.root else { return }
-                let fresh = FolderScanner.tree(root)
-                if fresh != nodes { nodes = fresh }
+                guard !Task.isCancelled, let root = self?.root else { return }
+                // A big folder takes far longer than a frame: scan it off the main actor.
+                let fresh = await Task.detached(priority: .utility) { FolderScanner.tree(root) }.value
+                // The sidebar may have closed or moved to another folder during the scan.
+                guard !Task.isCancelled, let self, self.root == root else { return }
+                if fresh != self.nodes { self.nodes = fresh }
             }
         }
     }
