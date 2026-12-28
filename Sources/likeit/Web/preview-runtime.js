@@ -249,7 +249,16 @@
     // A live page hydrates with React: add the overlay once that's done, and say
     // hello so the board knows the dev server answered.
     if (live) {
-      addEventListener('load', () => document.documentElement.append(host))
+      // vh as in an .html frame. The board says how tall the screen is, on hello and on a
+      // resize; without that it's the height the frame has once loaded.
+      let screenHeight = 0
+      addEventListener('message', (e) => {
+        if (e.source === parent && e.data?.mdViewport > 0) screenHeight = e.data.mdViewport
+      })
+      addEventListener('load', () => {
+        fixViewportUnits(screenHeight || innerHeight)
+        document.documentElement.append(host)
+      })
       addEventListener('DOMContentLoaded', () => parent.postMessage({ mdLiveHello: true }, '*'))
     } else {
       document.documentElement.append(host)
@@ -284,18 +293,6 @@
           reportHeight()
         }).observe(document.documentElement, { subtree: true, childList: true, characterData: true })
         new ResizeObserver(reportHeight).observe(document.documentElement)
-        if (!live) return
-        // A live page's vh, as an .html frame's. The board doesn't pass the screen's height:
-        // it's the one the frame started at, or a later one that isn't our own report (the
-        // board grows a frame to at most 12000, MAX_PAGE). window.name keeps it over reloads.
-        const keep = (height) => {
-          if (!window.name || window.name.startsWith('lkvh=')) window.name = `lkvh=${height}`
-          return height
-        }
-        const setHeight = fixViewportUnits(keep(Number(window.name.match(/^lkvh=(\d+)/)?.[1]) || innerHeight))
-        addEventListener('resize', () => {
-          if (innerHeight && innerHeight !== Math.min(reported, 12000)) setHeight(keep(innerHeight))
-        })
       })
     }
 
