@@ -50,7 +50,7 @@ enum HTMLSourcePatch {
     static func setText(in source: String, id: String, text: String) -> String? {
         let bytes = Array(source.utf8)
         guard let tag = uniqueTag(in: bytes, id: id) else { return nil }
-        let name = tagName(in: bytes, tag)
+        let name = tag.name
         guard !voidElements.contains(name) else { return nil }
         // The content runs to the next "<", which must close this same element.
         guard let close = bytes[tag.range.upperBound...].firstIndex(of: lt),
@@ -116,7 +116,7 @@ enum HTMLSourcePatch {
         var used = dataIds(in: bytes)
         let newId = unusedId(base, &used)
         let element = html.replacingOccurrences(of: "{id}", with: escapeAttribute(newId))
-        let name = tagName(in: bytes, tag)
+        let name = tag.name
         guard containers.contains(name), range != tag.range else {
             if let lines = wholeLines(bytes, range) {
                 return (splice(bytes, lines.upperBound..<lines.upperBound, indent(bytes, range.lowerBound) + element + "\n"), newId)
@@ -124,7 +124,7 @@ enum HTMLSourcePatch {
             return (splice(bytes, range.upperBound..<range.upperBound, element), newId)
         }
         // Before the closing tag: on a line of its own, one step in, when the closing tag has one.
-        let close = closingTagStart(bytes, range)
+        let close = bytes[range].lastIndex(of: lt)!
         if let lines = wholeLines(bytes, close..<range.upperBound) {
             let own = indent(bytes, tag.range.lowerBound)
             let step = own.hasPrefix("\t") || indentUsesTabs(bytes) ? "\t" : "  "
@@ -141,7 +141,7 @@ enum HTMLSourcePatch {
     /// The element from its opening tag through its matching closing tag (the tag alone
     /// for void and self-closed elements), or nil when it never closes.
     private static func elementRange(in b: [UInt8], _ tag: OpeningTag) -> Range<Int>? {
-        let name = tagName(in: b, tag)
+        let name = tag.name
         if voidElements.contains(name) || b[tag.range.upperBound - 2] == slash { return tag.range }
         var depth = 1
         var i = tag.range.upperBound
@@ -170,13 +170,6 @@ enum HTMLSourcePatch {
             if !closing, other == "script" || other == "style" { i = find(b, "</\(other)", from: i) ?? b.count }
         }
         return nil
-    }
-
-    /// Where the closing tag of an element `range` starts.
-    private static func closingTagStart(_ b: [UInt8], _ range: Range<Int>) -> Int {
-        var i = range.upperBound - 1
-        while i > range.lowerBound, b[i] != lt { i -= 1 }
-        return i
     }
 
     /// `range` widened to the whole lines it's on, through the newline, when nothing but
@@ -240,6 +233,7 @@ enum HTMLSourcePatch {
     }
 
     private struct OpeningTag {
+        let name: String        // lowercased
         let range: Range<Int>   // "<" through ">"
         let attributes: [Attribute]
     }
@@ -311,7 +305,7 @@ enum HTMLSourcePatch {
                 }
             }
             guard let end else { return tags }
-            tags.append(OpeningTag(range: i..<end, attributes: attributes))
+            tags.append(OpeningTag(name: name, range: i..<end, attributes: attributes))
             i = end
             if name == "script" || name == "style" {
                 // Raw text: skip to the closing tag, so markup inside it isn't read as tags.
@@ -319,12 +313,6 @@ enum HTMLSourcePatch {
             }
         }
         return tags
-    }
-
-    private static func tagName(in b: [UInt8], _ tag: OpeningTag) -> String {
-        var j = tag.range.lowerBound + 1
-        while j < tag.range.upperBound, !isSpace(b[j]), b[j] != gt, b[j] != slash { j += 1 }
-        return String(decoding: b[(tag.range.lowerBound + 1)..<j], as: UTF8.self).lowercased()
     }
 
     /// Splits "a: b; c: d" at semicolons outside parentheses and quotes.
@@ -380,7 +368,6 @@ enum HTMLSourcePatch {
     /// Index of the first `needle` at or after `from`, ignoring ASCII case.
     private static func find(_ b: [UInt8], _ needle: String, from: Int) -> Int? {
         let pattern = Array(needle.lowercased().utf8)
-        guard pattern.count <= b.count else { return nil }
         var i = from
         while i + pattern.count <= b.count {
             if b[i..<(i + pattern.count)].map(lowercaseASCII).elementsEqual(pattern) { return i }
