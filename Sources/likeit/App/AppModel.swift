@@ -140,9 +140,6 @@ final class AppModel: ObservableObject {
                 session.showToast("Couldn't copy the example board")
                 return
             }
-            // Named after its folder, as New Board does.
-            try? fm.moveItem(at: folder.appendingPathComponent("likeit.canvas"),
-                             to: folder.appendingPathComponent("likeit-example.canvas"))
         }
         let boards = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil))?
             .filter { $0.pathExtension == "canvas" } ?? []
