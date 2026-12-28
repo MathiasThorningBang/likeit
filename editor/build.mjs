@@ -23,11 +23,23 @@ const fontFacesSrc = readdirSync(fontsDir).filter((f) => f.endsWith('.woff2')).s
     `src:url(data:font/woff2;base64,${data}) format('woff2')}`
 }).join('')
 
+// The packages' @font-face rules also list woff and ttf, which WKWebView never reads.
+const woff2Only = { name: 'woff2-only', setup({ onLoad }) {
+  onLoad({ filter: /node_modules.*\.css$/ }, ({ path }) => ({
+    contents: readFileSync(path, 'utf8')
+      .replace(/,\s*url\([^)]*\.(?:woff|ttf)\)\s*format\(['"](?:woff|truetype)['"]\)/g, ''),
+    loader: 'css' }))
+} }
+
 // Every build keeps a metafile: its inputs are the packages THIRD_PARTY_NOTICES.md lists.
 const inputs = []
 async function build(options) {
   const { metafile } = await esbuild.build({ ...options, metafile: true })
   inputs.push(...Object.keys(metafile.inputs))
+  // The pattern above fails silently if a package changes its syntax.
+  for (const out of Object.keys(metafile.outputs).filter((f) => f.endsWith('.css'))) {
+    if (/data:font\/(?:woff|ttf);/.test(readFileSync(out, 'utf8'))) throw new Error(`woff or ttf embedded in ${out}`)
+  }
 }
 
 await build({
@@ -36,6 +48,7 @@ await build({
   minify: true,
   format: 'iife',
   outfile: '../Sources/likeit/Web/editor.bundle.js',
+  plugins: [woff2Only],
   define: {
     CHART_SRC: JSON.stringify(chartSrc),
     RUNTIME_SRC: JSON.stringify(runtimeSrc),
@@ -59,6 +72,7 @@ await build({
   minify: true,
   format: 'iife',
   outfile: '../Sources/likeit/Web/canvas.bundle.js',
+  plugins: [woff2Only],
   loader: { '.woff': 'dataurl', '.woff2': 'dataurl' },
 })
 
@@ -79,6 +93,7 @@ await build({
   minify: true,
   format: 'iife',
   outfile: '../Sources/likeit/Web/code.bundle.js',
+  plugins: [woff2Only],
   loader: { '.woff': 'dataurl', '.woff2': 'dataurl' },
 })
 
