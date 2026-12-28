@@ -452,7 +452,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
             structureEdits.append((path, source, result.source))
             if structureEdits.count > 100 { structureEdits.removeFirst() }
         }
-        reloadFrame(path, inPlace: true)
+        reloadFrame(path, inPlace: true, own: true)
         let select = result.id.map(jsonString) ?? "null"
         webView.evaluateJavaScript("window.structureEdited(\(jsonString(path)), \(select), \(action == "undo"))")
     }
@@ -499,11 +499,14 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     }
 
     /// Reloads one frame from disk, whatever its recorded date. `inPlace` sends an .html
-    /// frame its new text to take without loading; else it starts over.
-    private func reloadFrame(_ path: String, inPlace: Bool = false) {
+    /// frame its new text to take without loading; else it starts over. `own`: the change
+    /// is likeit's, so the page keeps its undo.
+    private func reloadFrame(_ path: String, inPlace: Bool = false, own: Bool = false) {
         let date = contentDate(path)
         fileDates[path] = date
-        let info = String(data: try! JSONSerialization.data(withJSONObject: fileInfo(path, date, html: inPlace)), encoding: .utf8)!
+        var file = fileInfo(path, date, html: inPlace)
+        if own { file["own"] = true }
+        let info = String(data: try! JSONSerialization.data(withJSONObject: file), encoding: .utf8)!
         webView.evaluateJavaScript("window.reloadFile(\(jsonString(path)), \(info))")
     }
 
