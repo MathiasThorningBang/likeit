@@ -33,6 +33,10 @@ struct HomeView: View {
         }
         .onChange(of: session.projects.map(\.folderURL)) { refresh() }
         .onChange(of: session.recents.map(\.url)) { refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+            // Files added outside the app, like a new board.
+            if (note.object as? NSWindow) === session.window { refresh() }
+        }
     }
 
     private func refresh() {
@@ -230,7 +234,8 @@ private final class HomeModel: ObservableObject {
             for port in Set(projects.compactMap(\.nextPort)) where await BoardProjects.isRunning(port: port) {
                 up.insert(port)
             }
-            if up != running { running = up }
+            // A cancelled check reads as "not running".
+            if !Task.isCancelled, up != running { running = up }
         }
     }
 
@@ -345,14 +350,14 @@ private struct BoardCard: View {
                     Text(contents(of: project))
                         .lineLimit(1)
                     Spacer(minLength: 8)
-                    if let running {
+                    if let running, let port = project.nextPort {
                         HStack(spacing: 6) {
                             Circle().fill(running ? Theme.fileType("css") : Theme.mutedForeground).frame(width: 6, height: 6)
                             Text(running ? "Running" : "Not running")
                         }
                         .foregroundStyle(running ? Theme.secondaryForeground : Theme.mutedForeground)
                         .fixedSize()
-                        .help(running ? "The dev server answers on localhost:\(project.nextPort ?? 3000)" : "The dev server isn't running")
+                        .help(running ? "The dev server answers on localhost:\(String(port))" : "The dev server isn't running")
                     }
                 }
                 .font(.app(size: 13))
