@@ -726,16 +726,49 @@ function label(textContent, withSize = false, tag = null) {
   return el
 }
 
+const TASK = /^((?:>\s?)*\s*(?:[-*+]|\d+[.)])\s+)\[[ xX]\](?=\s|$)/
+
+// Swift finds a ticked box by its number among the file's task lines
+// (CanvasController.settingTask, mirrored here). marked doesn't make a box of each of those
+// (in a comment, an indented block, an empty item), so each line carries its number.
+function numberTasks(source) {
+  let fence = null
+  let count = 0
+  return source.split('\n').map((line) => {
+    const trimmed = line.replace(/^ +/, '')
+    if (fence) {
+      if (trimmed.startsWith(fence)) fence = null
+      return line
+    }
+    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
+      fence = trimmed.slice(0, 3)
+      return line
+    }
+    const task = TASK.exec(line)
+    if (!task) return line
+    const index = count++
+    const rest = line.slice(task[0].length)
+    // A number on an empty item would make a box of it.
+    return /\S/.test(rest) ? `${task[0]} \uE000${index}\uE000${rest}` : line
+  }).join('\n')
+}
+
 // The canvas page can message Swift, so note HTML is always sanitized.
 // Task boxes on a .md card can be ticked: Swift writes the change to `file`.
 function markdown(source, base, file = null) {
   const el = document.createElement('div')
   el.className = 'markdown'
   // YAML front matter isn't shown on the card (marked would make a heading of it)
-  el.innerHTML = DOMPurify.sanitize(marked.parse(source.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '')))
+  const html = (md) => DOMPurify.sanitize(marked.parse(md.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '')))
+  el.innerHTML = html(source)
   if (file) {
     el.dataset.file = file
-    el.querySelectorAll('input[type="checkbox"]').forEach((box, index) => {
+    const numbered = document.createElement('template')
+    numbered.innerHTML = html(numberTasks(source))
+    const marks = numbered.content.querySelectorAll('input[type="checkbox"]')
+    el.querySelectorAll('input[type="checkbox"]').forEach((box, i) => {
+      const index = /^\s*\uE000(\d+)\uE000/.exec(marks[i]?.nextSibling?.textContent ?? '')?.[1]
+      if (index === undefined) return // no task line behind it: it can't be ticked
       box.disabled = false
       box.dataset.task = index
     })
