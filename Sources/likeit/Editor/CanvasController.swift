@@ -297,6 +297,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         guard message.frameInfo.isMainFrame else { return }
         switch message.name {
         case "canvasReady":
+            // A new page has no highlight yet: send the front tabs again.
+            browsing = []
             applyShade(light: BoardDefaults.shared.lightShade, dark: BoardDefaults.shared.darkShade)
             sendCanvas()
         case "contentChanged":
