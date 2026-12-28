@@ -252,14 +252,6 @@ final class AppModel: ObservableObject {
         open(url)
     }
 
-    func saveActive() {
-        session.saveActive()
-    }
-
-    func closeActive() {
-        session.closeActive()
-    }
-
     // MARK: - Termination
 
     /// Flushes everything; prompts once if content would be lost (unsaved

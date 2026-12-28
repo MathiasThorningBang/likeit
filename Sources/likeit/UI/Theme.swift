@@ -94,9 +94,6 @@ final class ThemeSettings: ObservableObject {
 
     var accent: Color { Color(hex: Brand.accentHex) }
 
-    /// CSS form for the editor web views, e.g. "#2f6bff".
-    var accentCSS: String { String(format: "#%06x", Brand.accentHex) }
-
     private init() {
         appearance = UserDefaults.standard.string(forKey: "appearance").flatMap(AppearanceMode.init) ?? .system
     }
@@ -108,7 +105,7 @@ final class ThemeSettings: ObservableObject {
     /// CSS custom properties for the editor web views.
     var cssVariables: [String: String] {
         [
-            "--color-primary": accentCSS,
+            "--color-primary": String(format: "#%06x", Brand.accentHex),
             "--font-heading": "'\(Brand.font)', system-ui, sans-serif",
             "--font-body": "'\(Brand.font)', system-ui, sans-serif",
             "--font-mono": "'\(Brand.monoFont)', ui-monospace, monospace",

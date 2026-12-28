@@ -9,7 +9,6 @@ struct NextProject {
         let file: String
     }
 
-    let folder: URL
     let pages: [Page]
     /// Routes with a [segment]: they need a real value, so they aren't placed.
     let dynamicCount: Int
@@ -38,7 +37,6 @@ struct NextProject {
             let route = "/" + segments.filter { !($0.hasPrefix("(") && $0.hasSuffix(")")) }.joined(separator: "/")
             pages.append(Page(route: route, file: "\(app.path.dropFirst(folder.path.count + 1))/\(file)"))
         }
-        self.folder = folder
         self.pages = pages.sorted { ($0.route == "/" ? "" : $0.route) < ($1.route == "/" ? "" : $1.route) }
         dynamicCount = dynamic
         port = Self.devPort(folder) ?? 3000

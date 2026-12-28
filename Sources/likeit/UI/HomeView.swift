@@ -125,26 +125,24 @@ struct HomeView: View {
 
     /// The board cards as gray shapes, where they'll be.
     private var skeleton: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            VStack(alignment: .leading, spacing: 14) {
-                SectionTitle("Boards")
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 14, alignment: .top)], spacing: 14) {
-                    ForEach(0..<4, id: \.self) { _ in
-                        VStack(alignment: .leading, spacing: 0) {
-                            Theme.muted.aspectRatio(1440.0 / 1024.0, contentMode: .fit)
-                            Rectangle().fill(Theme.border).frame(height: 1)
-                            VStack(alignment: .leading, spacing: 8) {
-                                RoundedRectangle(cornerRadius: 4).fill(Theme.muted).frame(width: 110, height: 14)
-                                RoundedRectangle(cornerRadius: 4).fill(Theme.muted).frame(width: 70, height: 10)
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.top, 14)
-                            .padding(.bottom, 14)
+        VStack(alignment: .leading, spacing: 14) {
+            SectionTitle("Boards")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 14, alignment: .top)], spacing: 14) {
+                ForEach(0..<4, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Theme.muted.aspectRatio(1440.0 / 1024.0, contentMode: .fit)
+                        Rectangle().fill(Theme.border).frame(height: 1)
+                        VStack(alignment: .leading, spacing: 8) {
+                            RoundedRectangle(cornerRadius: 4).fill(Theme.muted).frame(width: 110, height: 14)
+                            RoundedRectangle(cornerRadius: 4).fill(Theme.muted).frame(width: 70, height: 10)
                         }
-                        .background(Theme.card)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
+                        .padding(.horizontal, 14)
+                        .padding(.top, 14)
+                        .padding(.bottom, 14)
                     }
+                    .background(Theme.card)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
                 }
             }
         }
@@ -801,35 +799,25 @@ private struct SearchField: View {
 
 private struct ChipLabel: View {
     let title: String
-    var count: Int?
-    var isOn = false
-    var trailingIcon: String?
+    let trailingIcon: String
     @StateObject private var hover = HoverState()
 
-    init(_ title: String, count: Int? = nil, isOn: Bool = false, trailingIcon: String? = nil) {
+    init(_ title: String, trailingIcon: String) {
         self.title = title
-        self.count = count
-        self.isOn = isOn
         self.trailingIcon = trailingIcon
     }
 
     var body: some View {
         HStack(spacing: 6) {
             Text(title)
-                .font(.app(size: 14, weight: isOn ? .medium : .regular))
-                .foregroundStyle(isOn || hover.isHovered ? Theme.foreground : Theme.secondaryForeground)
-            if let count {
-                Text("\(count)").font(.app(size: 12)).foregroundStyle(Theme.mutedForeground)
-            }
-            if let trailingIcon {
-                Image(systemName: trailingIcon)
-                    .font(.app(size: 10, weight: .semibold))
-                    .foregroundStyle(Theme.secondaryForeground)
-            }
+                .font(.app(size: 14))
+                .foregroundStyle(hover.isHovered ? Theme.foreground : Theme.secondaryForeground)
+            Image(systemName: trailingIcon)
+                .font(.app(size: 10, weight: .semibold))
+                .foregroundStyle(Theme.secondaryForeground)
         }
         .padding(.horizontal, 10)
         .frame(height: 28)
-        .background(RoundedRectangle(cornerRadius: 7).fill(isOn ? Theme.muted : .clear))
         .contentShape(RoundedRectangle(cornerRadius: 7))
         .clickable(hover)
     }

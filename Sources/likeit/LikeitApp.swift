@@ -32,9 +32,9 @@ struct LikeitApp: App {
                     .keyboardShortcut("o")
             }
             CommandGroup(replacing: .saveItem) {
-                Button("Save") { AppModel.shared.saveActive() }
+                Button("Save") { AppModel.shared.session.saveActive() }
                     .keyboardShortcut("s")
-                Button("Close File") { AppModel.shared.closeActive() }
+                Button("Close File") { AppModel.shared.session.closeActive() }
                     .keyboardShortcut("w")
             }
             CommandGroup(replacing: .sidebar) {

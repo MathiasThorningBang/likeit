@@ -224,7 +224,6 @@ final class SessionModel: ObservableObject {
     /// Flushes the current document, then shows `doc` in its tab.
     func focus(_ doc: OpenDocument) {
         activeDoc?.flush()
-        showSettings = false
         activate(doc)
     }
 
