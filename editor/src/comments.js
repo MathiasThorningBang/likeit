@@ -248,7 +248,11 @@ function closeDraft() {
 
 // A click elsewhere drops the note being written, as on the board.
 document.addEventListener('mousedown', (e) => {
-  if (draft && !draft.el.contains(e.target)) closeDraft()
+  if (!draft || draft.el.contains(e.target)) return
+  draft.el.remove()
+  draft = null
+  // Redraw after the click: redrawing replaces the buttons, the pressed one included.
+  addEventListener('mouseup', () => setTimeout(redraw), { once: true, capture: true })
 })
 
 // MARK: Block mode (A)
