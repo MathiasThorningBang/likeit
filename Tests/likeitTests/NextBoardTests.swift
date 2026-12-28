@@ -1,0 +1,24 @@
+import Foundation
+import Testing
+@testable import likeit
+
+/// Board from Next.js Project writes into the user's board and reads their app folder.
+struct NextBoardTests {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "likeit-next-\(UUID().uuidString)")
+
+    private func write(_ text: String, to path: String) throws {
+        let file = folder.appending(path: path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: file, atomically: true, encoding: .utf8)
+    }
+
+    @Test func aBoardThatDoesNotParseIsNotAddedTo() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let board = folder.appending(path: "app.canvas")
+        #expect((AppModel.canvasToAddTo(board)?["nodes"] as? [Any])?.isEmpty == true)
+        try write("<<<<<<< HEAD\n{\"nodes\":[]}\n=======\n{}\n>>>>>>> main\n", to: "app.canvas")
+        #expect(AppModel.canvasToAddTo(board) == nil)
+        try write(#"{"nodes":[{"id":"a"}]}"#, to: "app.canvas")
+        #expect((AppModel.canvasToAddTo(board)?["nodes"] as? [Any])?.count == 1)
+    }
+}
