@@ -780,7 +780,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
 
     // MARK: - Dropping files
 
-    private static let droppable = ["html", "htm", "md", "png", "jpg", "jpeg", "gif", "webp", "svg", "avif"]
+    private static let droppable = ["html", "htm", "md", "png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "heic"]
 
     /// Files dragged in from Finder are copied to assets/ next to the canvas (so
     /// the folder stays self-contained) and become nodes at the drop point.
