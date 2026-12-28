@@ -209,4 +209,9 @@ struct HTMLSourcePatchTests {
         #expect(HTMLSourcePatch.insert(in: source, id: "d", html: #"<p data-id="{id}">b</p>"#, base: "text")?.source
             == "<pre>\n\tcode\n</pre>\n<div data-id=\"d\">\n  <p>a</p>\n  <p data-id=\"text\">b</p>\n</div>\n")
     }
+
+    /// "</colgroup>" starts with "</col", so only the void element guard says no.
+    @Test func setTextRefusesAVoidElementBeforeALongerClosingTag() {
+        #expect(HTMLSourcePatch.setText(in: #"<colgroup><col data-id="c"> </colgroup>"#, id: "c", text: "x") == nil)
+    }
 }
