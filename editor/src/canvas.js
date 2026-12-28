@@ -1783,6 +1783,7 @@ function leaveFrame() {
   if (!entered) return
   const node = nodeById(entered)
   const frame = node && frameOf(node) // its path even if it has no page
+  closePicker()
   frameSend(frame, { mdEdit: false })
   if (frame?.path) post('frameSelection', { path: frame.path, selection: null })
   entered = null
@@ -1812,7 +1813,10 @@ function frameLoaded(id) {
 }
 
 function setSelected(data) {
-  if (data?.id !== selected?.id) minMaxOpen = false
+  if (data?.id !== selected?.id) {
+    closePicker() // its preview goes back on the element it was opened for
+    minMaxOpen = false
+  }
   selected = data ?? null
   // The dot to draw an edge from it goes where the frame says the element is.
   pinSpots.delete('selected')
