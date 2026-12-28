@@ -136,7 +136,7 @@ final class OpenDocument: ObservableObject, Identifiable {
         do {
             try write(to: url)
             saveFailurePresented = false
-            UsageData.shared.saved(id, url)
+            UsageData.shared.saved(url)
             return true
         } catch {
             return reportFailure(error)
@@ -168,6 +168,7 @@ final class OpenDocument: ObservableObject, Identifiable {
         do {
             try write(to: destination)
             url = destination
+            UsageData.shared.saved(destination)
             return true
         } catch {
             presentSaveFailure(error)
