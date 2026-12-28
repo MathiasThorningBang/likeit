@@ -65,9 +65,12 @@ enum FolderScanner {
         func scan(_ dir: URL, depth: Int) -> [FileNode] {
             let items = (try? FileManager.default.contentsOfDirectory(
                 at: dir, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? []
+            // Each name is read once: in the comparator it's worked out again for every comparison.
             return items
-                .filter { !["node_modules", "build", "dist", ".next", "out"].contains($0.lastPathComponent) }
-                .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+                .map { (name: $0.lastPathComponent, url: $0) }
+                .filter { !["node_modules", "build", "dist", ".next", "out"].contains($0.name) }
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                .map(\.url)
                 .compactMap { url in
                     guard budget > 0 else { return nil }
                     budget -= 1
