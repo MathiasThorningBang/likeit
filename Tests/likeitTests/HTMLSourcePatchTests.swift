@@ -28,6 +28,8 @@ struct HTMLSourcePatchTests {
         let source = #"<p data-id="t">Hi</p>"#
         let result = HTMLSourcePatch.setStyle(in: source, id: "t", prop: "font-family", value: #""Geist", sans-serif"#)
         #expect(result == #"<p data-id="t" style="font-family: &quot;Geist&quot;, sans-serif">Hi</p>"#)
+        #expect(HTMLSourcePatch.setStyle(in: #"<p data-id="t" style="gap: 0">Hi</p>"#, id: "t", prop: "font-family", value: #""Geist""#)
+            == #"<p data-id="t" style="gap: 0; font-family: &quot;Geist&quot;">Hi</p>"#)
     }
 
     // MARK: setText
@@ -123,5 +125,48 @@ struct HTMLSourcePatchTests {
         let styled = try #require(HTMLSourcePatch.setStyle(in: source, id: "p", prop: "color", value: "blue"))
         #expect(styled == "<h1>Æøå 🎨</h1>\n<p data-id=\"p\" style=\"color: blue\">Blåbær</p>\n<footer>Ü</footer>\n")
         #expect(HTMLSourcePatch.remove(in: source, id: "p") == "<h1>Æøå 🎨</h1>\n<footer>Ü</footer>\n")
+    }
+
+    // MARK: Bytes and entities
+
+    @Test func aSecondStyleEditKeepsAQuotedValueWhole() throws {
+        let source = #"<p data-id="t">Hi</p>"#
+        let quoted = try #require(HTMLSourcePatch.setStyle(in: source, id: "t", prop: "font-family", value: #""Geist Mono", monospace"#))
+        let red = try #require(HTMLSourcePatch.setStyle(in: quoted, id: "t", prop: "color", value: "red"))
+        #expect(red == #"<p data-id="t" style="font-family: &quot;Geist Mono&quot;, monospace; color: red">Hi</p>"#)
+        #expect(HTMLSourcePatch.setStyle(in: red, id: "t", prop: "font-family", value: "serif")
+            == #"<p data-id="t" style="font-family: serif; color: red">Hi</p>"#)
+        #expect(HTMLSourcePatch.setStyle(in: red, id: "t", prop: "font-family", value: nil)
+            == #"<p data-id="t" style="color: red">Hi</p>"#)
+    }
+
+    @Test func aSemicolonInsideEntityQuotesDoesntSplit() {
+        let source = #"<p data-id="t" style="content: &#34;a;b&#34;; color: red">Hi</p>"#
+        #expect(HTMLSourcePatch.setStyle(in: source, id: "t", prop: "color", value: "blue")
+            == #"<p data-id="t" style="content: &#34;a;b&#34;; color: blue">Hi</p>"#)
+    }
+
+    @Test func aSingleQuotedStyleKeepsItsQuotes() {
+        let source = #"<p data-id="t" style='font-family: "Geist", serif'>Hi</p>"#
+        #expect(HTMLSourcePatch.setStyle(in: source, id: "t", prop: "color", value: "red")
+            == #"<p data-id="t" style='font-family: "Geist", serif; color: red'>Hi</p>"#)
+    }
+
+    @Test func anUnquotedStyleGetsQuotes() {
+        #expect(HTMLSourcePatch.setStyle(in: "<p data-id=t style=color:red>Hi</p>", id: "t", prop: "gap", value: "4px")
+            == #"<p data-id=t style="color:red; gap: 4px">Hi</p>"#)
+    }
+
+    /// Undo of a structural edit compares the file byte for byte.
+    @Test(arguments: ["padding:8px", "padding: 8px;", "color:red;", "color: red;  padding:8px", ""])
+    func undoingAStyleEditGivesBackTheSameBytes(style: String) throws {
+        let source = "<p data-id=\"t\" style=\"\(style)\">Hi</p>"
+        let added = try #require(HTMLSourcePatch.setStyle(in: source, id: "t", prop: "margin", value: "4px"))
+        let removed = try #require(HTMLSourcePatch.setStyle(in: added, id: "t", prop: "margin", value: nil))
+        #expect(removed == (style.isEmpty ? #"<p data-id="t">Hi</p>"# : source))
+        if style.hasPrefix("padding") {
+            let changed = try #require(HTMLSourcePatch.setStyle(in: source, id: "t", prop: "padding", value: "20px"))
+            #expect(HTMLSourcePatch.setStyle(in: changed, id: "t", prop: "padding", value: "8px") == source)
+        }
     }
 }

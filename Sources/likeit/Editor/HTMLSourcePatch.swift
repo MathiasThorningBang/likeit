@@ -5,44 +5,60 @@ import Foundation
 /// only the content of that element. Everything else stays byte for byte.
 /// Each function returns nil when the target isn't unambiguous.
 enum HTMLSourcePatch {
-    /// Sets one inline declaration of the element `id` (nil removes it).
+    /// Sets one inline declaration of the element `id` (nil removes it). The other
+    /// declarations keep their bytes, so setting a value back gives the file it was.
     static func setStyle(in source: String, id: String, prop: String, value: String?) -> String? {
         let bytes = Array(source.utf8)
         guard let tag = uniqueTag(in: bytes, id: id) else { return nil }
         let name = prop.lowercased()
         let styleAttribute = tag.attributes.first { $0.name == "style" }
-        var declarations = styleAttribute?.value.map { parseDeclarations(String(decoding: bytes[$0], as: UTF8.self)) } ?? []
+        let raw = styleAttribute?.value
+        // The quote around the value: nil for a new or unquoted one, which gets double quotes.
+        var quote: UInt8?
+        if let raw, let attribute = styleAttribute, attribute.range.upperBound > raw.upperBound {
+            quote = bytes[raw.upperBound]
+        }
+        var css = raw.map { Array(bytes[$0]) } ?? []
+        if quote == nil { css = Array(String(decoding: css, as: UTF8.self).replacingOccurrences(of: "\"", with: "&quot;").utf8) }
         if let value {
-            if let index = declarations.firstIndex(where: { $0.name.lowercased() == name }) {
-                declarations[index].value = value
+            let escaped = escapeAttribute(value, quote: quote ?? dq)
+            var declarations = parseDeclarations(css)
+            if let index = declarations.firstIndex(where: { $0.name == name }) {
+                if let range = declarations[index].value {
+                    css.replaceSubrange(range, with: escaped.utf8)
+                } else {
+                    css.replaceSubrange(declarations[index].range, with: "\(prop): \(escaped)".utf8)
+                }
                 // A repeated declaration is dropped; the first one is the one that changes.
-                declarations = declarations.enumerated()
-                    .filter { $0.offset <= index || $0.element.name.lowercased() != name }
-                    .map(\.element)
+                declarations = parseDeclarations(css)
+                for other in declarations.indices.reversed() where other > index && declarations[other].name == name {
+                    removeDeclaration(other, from: &css)
+                }
+            } else if let end = declarations.last?.range.upperBound {
+                css.insert(contentsOf: "; \(prop): \(escaped)".utf8, at: end)
             } else {
-                declarations.append(Declaration(name: prop, value: value))
+                css = Array("\(prop): \(escaped)".utf8)
             }
         } else {
-            declarations.removeAll { $0.name.lowercased() == name }
+            while let index = parseDeclarations(css).firstIndex(where: { $0.name == name }) {
+                removeDeclaration(index, from: &css)
+            }
         }
-        let serialized = declarations.map { declaration in
-            declaration.value.map { "\(declaration.name): \($0)" } ?? declaration.name
-        }.joined(separator: "; ")
+        let text = String(decoding: css, as: UTF8.self)
+        let isEmpty = parseDeclarations(css).isEmpty
 
         if let attribute = styleAttribute {
-            var lower = attribute.range.lowerBound
-            var replacement = ""
-            if serialized.isEmpty {
+            if isEmpty {
                 // Drop the attribute and the space in front of it.
+                var lower = attribute.range.lowerBound
                 while lower > tag.range.lowerBound + 1, isSpace(bytes[lower - 1]) { lower -= 1 }
-            } else {
-                replacement = "style=\"\(escapeAttribute(serialized))\""
+                return splice(bytes, lower..<attribute.range.upperBound, "")
             }
-            return splice(bytes, lower..<attribute.range.upperBound, replacement)
+            if let raw, quote != nil { return splice(bytes, raw, text) }
+            return splice(bytes, attribute.range, "style=\"\(text)\"")
         }
-        guard !serialized.isEmpty, let last = tag.attributes.last else { return source }
-        let insertion = " style=\"\(escapeAttribute(serialized))\""
-        return splice(bytes, last.range.upperBound..<last.range.upperBound, insertion)
+        guard !isEmpty, let last = tag.attributes.last else { return source }
+        return splice(bytes, last.range.upperBound..<last.range.upperBound, " style=\"\(text)\"")
     }
 
     /// Replaces the text of the element `id`. Only text leaves qualify: the
@@ -239,8 +255,9 @@ enum HTMLSourcePatch {
     }
 
     private struct Declaration {
-        var name: String
-        var value: String?      // nil: a fragment without a colon, kept as it was
+        let name: String        // lowercased, entities decoded
+        let range: Range<Int>   // the declaration without the space around it
+        let value: Range<Int>?  // nil: a fragment without a colon, kept as it was
     }
 
     private static let lt = UInt8(ascii: "<"), gt = UInt8(ascii: ">"), slash = UInt8(ascii: "/")
@@ -315,36 +332,86 @@ enum HTMLSourcePatch {
         return tags
     }
 
-    /// Splits "a: b; c: d" at semicolons outside parentheses and quotes.
-    private static func parseDeclarations(_ css: String) -> [Declaration] {
-        var parts: [String] = []
-        var current = ""
-        var depth = 0
-        var quote: Character?
-        for character in css {
-            if let open = quote {
-                if character == open { quote = nil }
-            } else if character == "\"" || character == "'" {
-                quote = character
-            } else if character == "(" {
-                depth += 1
-            } else if character == ")" {
-                depth = max(0, depth - 1)
-            } else if character == ";" && depth == 0 {
-                parts.append(current)
-                current = ""
-                continue
-            }
-            current.append(character)
+    /// The declarations of a style attribute's raw value: split at semicolons outside
+    /// parentheses and quotes, reading it as CSS does, with entities decoded (the ";"
+    /// ending `&quot;` splits nothing). Ranges are into the raw bytes.
+    private static func parseDeclarations(_ raw: [UInt8]) -> [Declaration] {
+        var characters: [(byte: UInt8, range: Range<Int>)] = []
+        var i = 0
+        while i < raw.count {
+            let (byte, end) = entity(raw, at: i) ?? (raw[i], i + 1)
+            characters.append((byte, i..<end))
+            i = end
         }
-        parts.append(current)
-        return parts.compactMap { part -> Declaration? in
-            let trimmed = part.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return nil }
-            guard let colon = trimmed.firstIndex(of: ":") else { return Declaration(name: trimmed, value: nil) }
-            let name = trimmed[..<colon].trimmingCharacters(in: .whitespacesAndNewlines)
-            let value = trimmed[trimmed.index(after: colon)...].trimmingCharacters(in: .whitespacesAndNewlines)
-            return Declaration(name: name, value: value)
+        var declarations: [Declaration] = []
+        var start = 0, depth = 0
+        var colon: Int?
+        var quote: UInt8?
+        func close(_ end: Int) {
+            var lower = start, upper = end
+            while lower < upper, isSpace(characters[lower].byte) { lower += 1 }
+            while upper > lower, isSpace(characters[upper - 1].byte) { upper -= 1 }
+            guard lower < upper else { return }
+            var nameEnd = colon ?? upper
+            while nameEnd > lower, isSpace(characters[nameEnd - 1].byte) { nameEnd -= 1 }
+            let name = String(decoding: characters[lower..<nameEnd].map(\.byte), as: UTF8.self).lowercased()
+            let range = characters[lower].range.lowerBound..<characters[upper - 1].range.upperBound
+            let value = colon.map { colon in
+                var first = colon + 1
+                while first < upper, isSpace(characters[first].byte) { first += 1 }
+                return (first < upper ? characters[first].range.lowerBound : range.upperBound)..<range.upperBound
+            }
+            declarations.append(Declaration(name: name, range: range, value: value))
+        }
+        for (index, character) in characters.enumerated() {
+            let byte = character.byte
+            if let open = quote {
+                if byte == open { quote = nil }
+            } else if byte == dq || byte == sq {
+                quote = byte
+            } else if byte == UInt8(ascii: "(") {
+                depth += 1
+            } else if byte == UInt8(ascii: ")") {
+                depth = max(0, depth - 1)
+            } else if byte == UInt8(ascii: ":"), colon == nil {
+                colon = index
+            } else if byte == UInt8(ascii: ";"), depth == 0 {
+                close(index)
+                start = index + 1
+                colon = nil
+            }
+        }
+        close(characters.count)
+        return declarations
+    }
+
+    /// The character an entity at `i` stands for and where it ends, for the ones that can
+    /// matter to CSS syntax (ASCII); nil for anything else, which is read as written.
+    private static func entity(_ raw: [UInt8], at i: Int) -> (UInt8, Int)? {
+        guard raw[i] == UInt8(ascii: "&"),
+              let semicolon = raw[i...].prefix(10).firstIndex(of: UInt8(ascii: ";")) else { return nil }
+        let name = String(decoding: raw[(i + 1)..<semicolon], as: UTF8.self)
+        let named: [String: UInt8] = ["quot": dq, "apos": sq, "amp": UInt8(ascii: "&"), "lt": lt, "gt": gt]
+        var byte = named[name]
+        if byte == nil, name.hasPrefix("#") {
+            let number = name.dropFirst()
+            let code = number.first == "x" || number.first == "X" ? UInt8(number.dropFirst(), radix: 16) : UInt8(number)
+            byte = code.flatMap { $0 < 128 ? $0 : nil }
+        }
+        return byte.map { ($0, semicolon + 1) }
+    }
+
+    /// Takes declaration `index` out with one of the semicolons beside it: the one after
+    /// it when another declaration follows, else the one before.
+    private static func removeDeclaration(_ index: Int, from css: inout [UInt8]) {
+        let declarations = parseDeclarations(css)
+        let range = declarations[index].range
+        if index + 1 < declarations.count {
+            css.removeSubrange(range.lowerBound..<declarations[index + 1].range.lowerBound)
+        } else if index > 0 {
+            css.removeSubrange(declarations[index - 1].range.upperBound..<range.upperBound)
+        } else {
+            css.removeSubrange(range)
         }
     }
 
@@ -355,9 +422,11 @@ enum HTMLSourcePatch {
                as: UTF8.self)
     }
 
-    /// Attribute values are written in double quotes.
-    private static func escapeAttribute(_ value: String) -> String {
-        value.replacingOccurrences(of: "\"", with: "&quot;")
+    /// For an attribute value in `quote`s (double unless the file has single ones).
+    private static func escapeAttribute(_ value: String, quote: UInt8 = UInt8(ascii: "\"")) -> String {
+        let value = value.replacingOccurrences(of: "&", with: "&amp;")
+        return quote == sq ? value.replacingOccurrences(of: "'", with: "&#39;")
+            : value.replacingOccurrences(of: "\"", with: "&quot;")
     }
 
     private static func matches(_ b: [UInt8], at i: Int, _ text: String) -> Bool {
