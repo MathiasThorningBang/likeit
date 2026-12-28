@@ -33,8 +33,8 @@ struct NextProject {
             && ["tsx", "jsx", "ts", "js", "mdx"].contains(file.pathExtension) {
             let segments = file.deletingLastPathComponent().path
                 .dropFirst(app.path.count).split(separator: "/").map(String.init)
-            // _private folders and @parallel slots aren't routes of their own.
-            if segments.contains(where: { $0.hasPrefix("_") || $0.hasPrefix("@") }) { continue }
+            // _private folders, @parallel slots and (.)intercepting routes aren't routes of their own.
+            if segments.contains(where: { $0.hasPrefix("_") || $0.hasPrefix("@") || $0.hasPrefix("(.") }) { continue }
             if segments.contains(where: { $0.hasPrefix("[") }) { dynamic += 1; continue }
             let route = "/" + segments.filter { !($0.hasPrefix("(") && $0.hasSuffix(")")) }.joined(separator: "/")
             let relative = String(file.path.dropFirst(folder.path.count + 1))

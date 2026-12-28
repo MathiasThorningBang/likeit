@@ -4,7 +4,7 @@ import Testing
 
 /// Board from Next.js Project writes into the user's board and reads their app folder.
 struct NextBoardTests {
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "likeit-next-\(UUID().uuidString)")
+    private let folder = URL(fileURLWithPath: "/private/tmp/likeit-next-\(UUID().uuidString)")
 
     private func write(_ text: String, to path: String) throws {
         let file = folder.appending(path: path)
@@ -20,5 +20,14 @@ struct NextBoardTests {
         #expect(AppModel.canvasToAddTo(board) == nil)
         try write(#"{"nodes":[{"id":"a"}]}"#, to: "app.canvas")
         #expect((AppModel.canvasToAddTo(board)?["nodes"] as? [Any])?.count == 1)
+    }
+
+    @Test func interceptingRoutesArentPages() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try write("", to: "next.config.js")
+        for page in ["app/page.tsx", "app/feed/(.)new/page.tsx", "app/(..)(..)about/page.tsx", "app/(site)/pricing/page.tsx"] {
+            try write("", to: page)
+        }
+        #expect(NextProject(folder)?.pages.map(\.route) == ["/", "/pricing"])
     }
 }
