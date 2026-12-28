@@ -234,7 +234,8 @@ private final class HomeModel: ObservableObject {
             for port in Set(projects.compactMap(\.nextPort)) where await BoardProjects.isRunning(port: port) {
                 up.insert(port)
             }
-            if up != running { running = up }
+            // A cancelled check reads as "not running".
+            if !Task.isCancelled, up != running { running = up }
         }
     }
 
