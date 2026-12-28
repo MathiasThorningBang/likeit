@@ -56,8 +56,12 @@ const theme = [
 const post = (name, value) => window.webkit.messageHandlers[name].postMessage(value)
 let view = null
 let language = []
+let crlf = false // CodeMirror counts and joins lines with \n: CRLF files get theirs back
+
+const textOf = (state) => (crlf ? state.doc.toString().replaceAll('\n', '\r\n') : state.doc.toString())
 
 function stateFor(text) {
+  crlf = text.includes('\r\n')
   return EditorState.create({
     doc: text,
     extensions: [
@@ -65,7 +69,7 @@ function stateFor(text) {
       theme,
       language,
       EditorView.updateListener.of((update) => {
-        if (update.docChanged) post('contentChanged', update.state.doc.toString())
+        if (update.docChanged) post('contentChanged', textOf(update.state))
       }),
     ],
   })
@@ -81,7 +85,7 @@ window.initCode = (text, ext) => {
 // The file changed on disk (an agent, another app): show it, keeping the cursor where it
 // fits. A new state clears the undo history, so ⌘Z can't bring the old text back.
 window.setCode = (text) => {
-  if (!view || text === view.state.doc.toString()) return
+  if (!view || text === textOf(view.state)) return
   const head = view.state.selection.main.head
   const scroll = view.scrollSnapshot()
   const before = view.state.doc.length
