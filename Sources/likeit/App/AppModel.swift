@@ -14,7 +14,7 @@ final class AppModel: ObservableObject {
     /// used to re-present the window after the user closed it.
     var showWindow: (() -> Void)?
 
-    /// Open a markdown/HTML file or add a folder as a project.
+    /// Open a file, or add a folder as a project.
     func open(_ url: URL) {
         open([url])
     }
@@ -96,8 +96,7 @@ final class AppModel: ObservableObject {
         bringWindowFront()
     }
 
-    /// A new board is a project folder: <folder>.canvas, the starter tokens.css and an
-    /// empty screens/, the layout skills/likeit-canvas expects. Opens in a tab.
+    /// A new board is a project folder from Templates/project, its board named <folder>.canvas. Opens in a tab.
     /// The save panel starts in `directory`, or next to the file in front.
     func newBoard(in directory: URL? = nil) {
         let panel = NSSavePanel()

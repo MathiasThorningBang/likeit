@@ -124,9 +124,7 @@ final class SessionModel: ObservableObject {
         persistProjects()
     }
 
-    /// Most-recently-opened project goes to the top. Called for opens from
-    /// outside the app (Finder, ⌘O, drag) — clicks on the home tab deliberately don't
-    /// reorder, so groups stay put while you browse them.
+    /// The most recently opened project goes first; the first is the save panel's default folder.
     func bumpProject(_ folder: URL) {
         let key = canonical(folder)
         guard let index = projects.firstIndex(where: { $0.folderURL == key }), index != 0 else { return }

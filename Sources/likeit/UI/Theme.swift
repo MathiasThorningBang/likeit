@@ -14,8 +14,8 @@ enum Theme {
     /// Title bar behind the tabs; the darkest chrome in dark mode.
     static let tabBar = Color(light: 0xF1F1F1, dark: 0x121212)
 
-    /// File-type tags, tab squares and the unsaved dot; same values as
-    /// `--type-*` in likeit/screens/window/app.css. md is `--color-blue`.
+    /// File-type tags and Home's minimaps; same values as `--type-*` in
+    /// likeit/screens/window/app.css. md is `--color-blue`.
     static func fileType(_ ext: String) -> Color {
         switch ext {
         case "html", "htm": Color(light: 0xC4621C, dark: 0xE8914F)

@@ -52,7 +52,7 @@ struct LikeitApp: App {
     }
 }
 
-/// View > Show/Hide Files: the files sidebar's only switch.
+/// View > Show/Hide Files.
 private struct FilesMenuItem: View {
     @ObservedObject var session: SessionModel
 

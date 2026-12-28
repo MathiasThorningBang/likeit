@@ -123,7 +123,7 @@ struct HomeView: View {
         }
     }
 
-    /// Boards and folders as gray shapes, where they'll be.
+    /// The board cards as gray shapes, where they'll be.
     private var skeleton: some View {
         VStack(alignment: .leading, spacing: 28) {
             VStack(alignment: .leading, spacing: 14) {
@@ -381,8 +381,8 @@ private struct BoardCard: View {
         .help(project.folder.path)
     }
 
-    /// The board's first page as a sheet on the gray ground. Until its picture is made, and
-    /// for a board without an .html page (localhost frames), the minimap.
+    /// The board's first page as a sheet on the gray ground (plain gray while its picture is
+    /// made); the minimap for a board without an .html page or whose picture failed.
     private var cover: some View {
         Color.clear
             .aspectRatio(1440.0 / 1024.0, contentMode: .fit)

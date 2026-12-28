@@ -144,7 +144,7 @@ final class FileTreeModel: ObservableObject {
     }
 }
 
-/// The folder of the board in front, on the left of every tab, like Figma's layers.
+/// The active tab's group folder, or all projects, on the left of every tab, like Figma's layers.
 /// Hidden to a small icon in the editor's corner, as the canvas's Properties panel;
 /// also from View > Hide Files (⌘\\), which doesn't animate (a shortcut shouldn't).
 /// A click on a file that's on the open board shows its frame; anything else, or a
