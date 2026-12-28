@@ -325,7 +325,7 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'Escape' && !e.defaultPrevented && view?.hasFocus()) {
     // Esc leaves the text, so A can start comment mode.
     view.dom.blur()
-  } else if (e.code === 'KeyA' && !e.metaKey && !e.ctrlKey && !e.altKey && !typing()) {
+  } else if ((e.key === 'a' || e.key === 'A') && !e.metaKey && !e.ctrlKey && !e.altKey && !typing()) {
     e.preventDefault()
     setBlockMode(!blockMode)
   }
