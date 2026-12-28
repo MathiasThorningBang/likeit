@@ -160,8 +160,8 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
 @MainActor
 final class PreviewNotes {
     static let world = WKContentWorld.world(name: "likeit-comments")
-    private static let source = (try? String(contentsOf: Bundle.module.url(forResource: "Web", withExtension: nil)!
-        .appendingPathComponent("preview-comments.js"), encoding: .utf8)) ?? ""
+    private static let source = try! String(contentsOf: Bundle.module.url(forResource: "Web", withExtension: nil)!
+        .appendingPathComponent("preview-comments.js"), encoding: .utf8)
 
     /// The board's folder, and the page's path from it, as the board's frames name it.
     let folder: URL
@@ -316,8 +316,8 @@ final class PreviewNotes {
 @MainActor
 enum PreviewRuntime {
     private static let webDir = Bundle.module.url(forResource: "Web", withExtension: nil)!
-    private static let chart = (try? String(contentsOf: webDir.appendingPathComponent("vendor/chart.lazy.js"), encoding: .utf8)) ?? ""
-    private static let runtime = (try? String(contentsOf: webDir.appendingPathComponent("preview-runtime.js"), encoding: .utf8)) ?? ""
+    private static let chart = try! String(contentsOf: webDir.appendingPathComponent("vendor/chart.lazy.js"), encoding: .utf8)
+    private static let runtime = try! String(contentsOf: webDir.appendingPathComponent("preview-runtime.js"), encoding: .utf8)
     /// Changes when a build changes what pages are drawn with: kept pictures of them are old then.
     static let version = SHA256.hash(data: Data((chart + runtime + fontFaces).utf8))
         .prefix(8).map { String(format: "%02x", $0) }.joined()
