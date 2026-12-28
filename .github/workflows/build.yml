@@ -23,7 +23,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Intel builds slower than macos-latest (arm64) but gets a runner far more often.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - run: swift --version
