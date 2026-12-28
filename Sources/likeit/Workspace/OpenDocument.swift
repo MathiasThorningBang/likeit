@@ -239,7 +239,14 @@ final class OpenDocument: ObservableObject, Identifiable {
     }
 
     static func modificationDate(_ url: URL) -> Date? {
-        let path = url.resolvingSymlinksInPath().path
-        return (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+        url.withUnsafeFileSystemRepresentation { path -> Date? in
+            var info = stat()
+            // lstat for a dangling link: it has its own date, and isn't a missing file.
+            guard let path, stat(path, &info) == 0 || lstat(path, &info) == 0 else { return nil }
+            // Counted from 2001 as Foundation does. From 1970 the last bits differ for many
+            // files, which would rename cached snapshots and Home covers.
+            let time = info.st_mtimespec
+            return Date(timeIntervalSinceReferenceDate: Double(time.tv_sec - 978_307_200) + Double(time.tv_nsec) / 1e9)
+        }
     }
 }
