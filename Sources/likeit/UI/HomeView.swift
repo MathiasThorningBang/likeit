@@ -219,13 +219,23 @@ private final class HomeModel: ObservableObject {
         didSet { UserDefaults.standard.set(sortByName, forKey: "homeSortByName") }
     }
     private var scan: Task<Void, Never>?
+    /// The files of `projects`: the two only change together.
+    private var search = FileSearch()
 
     func refresh(folders: [URL], recents: [RecentFile]) {
         scan?.cancel()
         scan = Task { [weak self] in
-            let projects = await Task.detached { BoardProjects.scan(folders: folders, recents: recents) }.value
+            guard let old = self?.projects else { return }
+            // The search's names are made with the scan, and only when something changed.
+            let (projects, search) = await Task.detached {
+                let projects = BoardProjects.scan(folders: folders, recents: recents)
+                return (projects, projects == old ? nil : FileSearch(projects))
+            }.value
             guard let self, !Task.isCancelled else { return }
-            if projects != self.projects { self.projects = projects }
+            if let search {
+                self.search = search
+                self.projects = projects
+            }
             loaded = true
             HomeCovers.shared.want(projects.compactMap { $0.map?.cover })
             var up: Set<Int> = []
@@ -245,15 +255,7 @@ private final class HomeModel: ObservableObject {
 
     /// Files whose name has the query, across every project, best match first.
     func matchingFiles() -> [URL] {
-        var seen: Set<URL> = []
-        let all = projects.flatMap(\.files).filter { seen.insert($0.standardizedFileURL).inserted }
-        // The shown name or the file's own: "design-sys" still finds "Design system".
-        let hits = all.filter { HomeView.baseName($0).localizedCaseInsensitiveContains(query) || $0.lastPathComponent.localizedCaseInsensitiveContains(query) }
-        return Array(hits.sorted {
-            let a = HomeView.baseName($0).lowercased().hasPrefix(query.lowercased())
-            let b = HomeView.baseName($1).lowercased().hasPrefix(query.lowercased())
-            return a != b ? a : HomeView.baseName($0).count < HomeView.baseName($1).count
-        }.prefix(30))
+        search.matches(query)
     }
 
     /// The project a file belongs to: the deepest project folder above it.
