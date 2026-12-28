@@ -636,7 +636,7 @@
         if (child) { e.preventDefault(); select(child) }
       } else if (e.key === 'p' && !e.metaKey && !e.ctrlKey && !e.altKey && !typing) {
         parent.postMessage({ mdCanvasInteract: true }, '*')
-      } else if (e.metaKey && e.key.toLowerCase() === 'z') {
+      } else if (e.metaKey && e.key.toLowerCase() === 'z' && !typing) {
         e.preventDefault()
         parent.postMessage({ mdCanvasHistory: { redo: e.shiftKey } }, '*')
       } else if (e.metaKey && !e.altKey && e.code === 'KeyC' && !typing
