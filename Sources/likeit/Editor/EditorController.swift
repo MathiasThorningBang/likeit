@@ -212,23 +212,25 @@ final class EditorController: NSObject, WKNavigationDelegate, WKScriptMessageHan
             }
             return
         }
-        // Strip an anchor suffix (notes.md#heading) — it isn't part of the file path.
-        let pathOnly = raw.split(separator: "#", maxSplits: 1).first.map(String.init) ?? raw
-        openLocalPath(pathOnly)
+        // A "#" may be part of a path (~/dev/C#/notes.md); else it starts an anchor
+        // (notes.md#heading), which isn't.
+        if let url = localURL(raw), FileManager.default.fileExists(atPath: url.path) {
+            NSWorkspace.shared.open(url)
+        } else {
+            openLocalPath(raw.split(separator: "#", maxSplits: 1).first.map(String.init) ?? raw)
+        }
     }
 
     private func openLocalPath(_ raw: String) {
+        if let url = localURL(raw) { NSWorkspace.shared.open(url) }
+    }
+
+    /// Nil for a relative path in an unsaved document: nothing to resolve it against.
+    private func localURL(_ raw: String) -> URL? {
         let decoded = raw.removingPercentEncoding ?? raw
         let expanded = (decoded as NSString).expandingTildeInPath
-        let url: URL
-        if expanded.hasPrefix("/") {
-            url = URL(fileURLWithPath: expanded)
-        } else if let folderURL {
-            url = URL(fileURLWithPath: expanded, relativeTo: folderURL).standardizedFileURL
-        } else {
-            return // relative path in an unsaved document — nothing to resolve against
-        }
-        NSWorkspace.shared.open(url)
+        if expanded.hasPrefix("/") { return URL(fileURLWithPath: expanded) }
+        return folderURL.map { URL(fileURLWithPath: expanded, relativeTo: $0).standardizedFileURL }
     }
 }
 
