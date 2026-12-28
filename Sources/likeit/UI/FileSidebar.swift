@@ -19,7 +19,7 @@ enum FileKind {
         switch ext {
         case "canvas": "Canvas"
         case "html", "htm": "Page"
-        case "md", "markdown": "MD"
+        case _ where FolderScanner.markdownExtensions.contains(ext): "MD"
         case _ where FolderScanner.codeExtensions.contains(ext): "Code"
         default: nil
         }

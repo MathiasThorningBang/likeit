@@ -40,7 +40,7 @@ struct TabTypeIcon: View {
 
     static func symbol(for ext: String) -> String {
         switch ext {
-        case "md", "markdown": "doc.text"
+        case _ where FolderScanner.markdownExtensions.contains(ext): "doc.text"
         case "html", "htm": "chevron.left.forwardslash.chevron.right"
         case "canvas": "rectangle.connected.to.line.below"
         case _ where FolderScanner.codeExtensions.contains(ext): "curlybraces"
