@@ -2586,6 +2586,15 @@ const VIEWPORT_SIZE = { desktop: [1440, 900], tablet: [768, 1024], mobile: [390,
 const VIEWPORT_GAP = 80
 const viewportsEl = document.getElementById('viewports')
 
+function setViewportHidden(key, hidden) {
+  if (hidden) hiddenViewports.add(key)
+  else hiddenViewports.delete(key)
+  try { localStorage.setItem(`viewports:${path}`, JSON.stringify([...hiddenViewports])) } catch {}
+  if (entered && isHidden(nodeById(entered))) leaveFrame()
+  renderViewportButtons()
+  relayout()
+}
+
 // Board-wide: hide a viewport on this board. Display only.
 function renderViewportButtons() {
   const live = canvas.nodes.filter(isLive)
@@ -2595,14 +2604,7 @@ function renderViewportButtons() {
   viewportsEl.replaceChildren(...VIEWPORTS.filter(([key]) => present.has(key)).map(([key, name]) => h('span', {
     class: hiddenViewports.has(key) ? '' : 'on',
     title: `${hiddenViewports.has(key) ? 'Show' : 'Hide'} ${name.toLowerCase()} frames on this board`,
-    onclick: () => {
-      if (hiddenViewports.has(key)) hiddenViewports.delete(key)
-      else hiddenViewports.add(key)
-      try { localStorage.setItem(`viewports:${path}`, JSON.stringify([...hiddenViewports])) } catch {}
-      if (entered && isHidden(nodeById(entered))) leaveFrame()
-      renderViewportButtons()
-      relayout()
-    },
+    onclick: () => setViewportHidden(key, !hiddenViewports.has(key)),
   }, name)))
 }
 
@@ -2904,10 +2906,11 @@ function flowOf(list) {
 // Shows a comment's pin in the middle of the board.
 function goToComment(a) {
   activeNote = a.id
-  const node = canvas.nodes.find((n) => (n.type === 'file' || isLive(n)) && frameKey(n) === a.frame)
+  const frames = canvas.nodes.filter((n) => (n.type === 'file' || isLive(n)) && frameKey(n) === a.frame)
+  const node = frames.find((n) => !isHidden(n)) ?? frames[0]
   const at = (node && pinSpots.get(spotKey(node.id, a.id))) ?? a.element.point
   if (node && at && view) {
-    if (isHidden(node)) { hiddenViewports.delete(viewportOf(node)); renderViewportButtons(); relayout() }
+    if (isHidden(node)) setViewportHidden(viewportOf(node), false)
     const b = box(node) // where the frame is drawn, not where the file has it
     const z = Math.max(view.z, 0.5)
     view = { z, x: viewport.clientWidth / 2 - (b.x + at[0]) * z, y: viewport.clientHeight / 2 - (b.y + at[1]) * z }
@@ -2945,6 +2948,7 @@ function renderComments() {
 window.showFile = (abs, id, fit) => {
   const node = (id && canvas.nodes.find((n) => n.id === id)) || canvas.nodes.find((n) => n.type === 'file' && resolve(n.file) === abs)
   if (!node) return false
+  if (isHidden(node)) setViewportHidden(viewportOf(node), false)
   select([node.id])
   if (!view) return true
   // Centered at the current zoom; a page taller than the board shows from its top.
