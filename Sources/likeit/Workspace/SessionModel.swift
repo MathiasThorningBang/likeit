@@ -4,7 +4,6 @@ import SwiftUI
 
 struct Project: Identifiable {
     let folderURL: URL
-    var files: [FileEntry]
     var id: URL { folderURL }
     var name: String { folderURL.lastPathComponent }
 }
@@ -16,8 +15,8 @@ struct RecentFile: Codable, Identifiable {
     var id: URL { url }
 }
 
-/// The main window's state: the persistent list of project folders, their
-/// .md files, and the documents opened from them. Projects accumulate as
+/// The main window's state: the persistent list of project folders and the
+/// documents opened from them. Projects accumulate as
 /// files/folders are opened and survive relaunches.
 @MainActor
 final class SessionModel: ObservableObject {
@@ -100,20 +99,8 @@ final class SessionModel: ObservableObject {
         projects = (UserDefaults.standard.stringArray(forKey: Self.projectsDefaultsKey) ?? [])
             .map { URL(fileURLWithPath: $0) }
             .filter { FileManager.default.fileExists(atPath: $0.path, isDirectory: &isDirectory) && isDirectory.boolValue }
-            .map { Project(folderURL: $0, files: []) }
+            .map { Project(folderURL: $0) }
         persistProjects() // prune folders that no longer exist
-
-        // Scanning folders reads the disk, so it runs off the main actor. The folders show
-        // at once and their files fill in when the scan returns.
-        let folders = projects.map(\.folderURL)
-        Task { [weak self] in
-            let scanned = await Task.detached { folders.map { FolderScanner.scan($0) } }.value
-            guard let self else { return }
-            let filesByFolder = Dictionary(zip(folders, scanned), uniquingKeysWith: { $1 })
-            for index in projects.indices {
-                if let files = filesByFolder[projects[index].folderURL] { projects[index].files = files }
-            }
-        }
 
         let stored = UserDefaults.standard.data(forKey: Self.recentsDefaultsKey)
             .flatMap { try? JSONDecoder().decode([RecentFile].self, from: $0) } ?? []
@@ -144,7 +131,7 @@ final class SessionModel: ObservableObject {
     func addProject(_ folder: URL) {
         let key = canonical(folder)
         guard !projects.contains(where: { $0.folderURL == key }) else { return }
-        projects.insert(Project(folderURL: key, files: FolderScanner.scan(key)), at: 0)
+        projects.insert(Project(folderURL: key), at: 0)
         persistProjects()
     }
 
@@ -184,14 +171,9 @@ final class SessionModel: ObservableObject {
         persistRecents()
     }
 
-    /// Rescans project folders, publishing only if something actually changed —
-    /// this runs on every window focus, and a wholesale array swap would make
-    /// the home tab visibly rebuild.
+    /// Drops what's gone from disk: clean open documents and recents. Runs on
+    /// every window focus.
     func refreshFiles() {
-        let rescanned = projects.map { Project(folderURL: $0.folderURL, files: FolderScanner.scan($0.folderURL)) }
-        if !rescanned.elementsEqual(projects, by: { $0.files == $1.files }) {
-            projects = rescanned
-        }
         // Renamed or deleted outside the app: drop clean documents. A dirty one stays
         // open (flush won't recreate the old file) until it's saved elsewhere or closed.
         let gone = openDocs.filter { doc in
