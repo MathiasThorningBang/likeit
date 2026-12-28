@@ -38,6 +38,7 @@ let selection = new Set() // node ids; a single selected card is live (it scroll
 let entered = null // id of the frame in edit mode (double-clicked), or null
 let interactive = false // the entered frame is clicked through (Interact)
 let selected = null // the element selected in the entered frame, as the frame reported it
+let measuring = null // { id, axis }: Fixed waits for the frame to report the element's size
 let tokens = [] // [{ name: '--space-4', value: '16px' }], from tokens.css in source order
 let annotations = [] // .design/annotations.json: notes pinned to elements in frames, for the agent
 let annotating = false // annotate mode (A): a click in a frame pins a note
@@ -1407,7 +1408,12 @@ addEventListener('message', (e) => {
   else if (data.mdCanvasEscape) leaveFrame()
   else if (data.mdCanvasInteract) toggleInteract()
   else if (data.mdCanvasHistory) history(data.mdCanvasHistory.redo)
-  else if ('mdSelect' in data) setSelected(data.mdSelect)
+  else if ('mdSelect' in data) {
+    const wanted = measuring
+    measuring = null
+    setSelected(data.mdSelect)
+    if (wanted && wanted.id === selected?.id) writeSize(wanted.axis, 'fixed')
+  }
   else if (data.mdText) textEdited(data.mdText)
   else if (data.mdCanvasElement) editStructure(data.mdCanvasElement)
 })
@@ -1806,8 +1812,8 @@ function frameLoaded(id) {
 }
 
 function setSelected(data) {
+  if (data?.id !== selected?.id) minMaxOpen = false
   selected = data ?? null
-  minMaxOpen = false
   // The dot to draw an edge from it goes where the frame says the element is.
   pinSpots.delete('selected')
   if (entered) syncFrame(nodeById(entered))
@@ -2076,6 +2082,13 @@ function sizeState(el, axis) {
 }
 
 function sizeMode(axis, mode) {
+  if (mode !== 'fixed') return writeSize(axis, mode)
+  // The size it was selected with is stale after a change: selecting it again reports it anew.
+  measuring = { id: selected.id, axis }
+  frameSend(enteredFrame(), { mdSelectId: selected.id })
+}
+
+function writeSize(axis, mode) {
   const { main, fill, fillProp } = sizeState(selected, axis)
   const changes = { [axis]: null }
   if (mode === 'fill') changes[fillProp] = main ? '1' : 'stretch'
