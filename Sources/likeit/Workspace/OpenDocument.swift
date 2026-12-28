@@ -22,6 +22,8 @@ final class OpenDocument: ObservableObject, Identifiable {
     private var saveFailurePresented = false
     /// The file's modification date as this document last read or wrote it.
     private var diskDate: Date?
+    /// The date of a version on disk that couldn't be read: never written over.
+    private var unreadableDate: Date?
     private var conflictPresented = false
 
     init(url: URL, text: String) {
@@ -123,6 +125,10 @@ final class OpenDocument: ObservableObject, Identifiable {
         guard let onDisk = Self.modificationDate(url) else {
             return reportFailure(CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: url.path]))
         }
+        if onDisk == unreadableDate {
+            return reportFailure(CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey:
+                "The version on disk isn't UTF-8 text, so it isn't written over. Save yours somewhere else."]))
+        }
         if onDisk != diskDate {
             syncWithDisk()
             return !isDirty
@@ -142,7 +148,7 @@ final class OpenDocument: ObservableObject, Identifiable {
     func syncWithDisk() {
         onDiskCheck?()
         guard let url, !conflictPresented,
-              let onDisk = Self.modificationDate(url), onDisk != diskDate else { return }
+              let onDisk = Self.modificationDate(url), onDisk != diskDate, onDisk != unreadableDate else { return }
         if isDirty {
             resolveConflict(url, modified: onDisk)
         } else {
@@ -184,7 +190,8 @@ final class OpenDocument: ObservableObject, Identifiable {
         if !FolderScanner.isRendered(url) {
             guard let disk = try? String(contentsOf: url, encoding: .utf8) else {
                 // Keep our text, and don't re-read (or re-ask about) this version every second.
-                diskDate = modified
+                unreadableDate = modified
+                saveFailurePresented = false
                 Self.presentReadFailure(url)
                 return
             }
@@ -209,6 +216,12 @@ final class OpenDocument: ObservableObject, Identifiable {
             diskDate = modified
             flush()
         }
+    }
+
+    /// ⌘S: a failed save says so again, with Save As…, though autosave already has.
+    func save() {
+        saveFailurePresented = false
+        flush()
     }
 
     private func reportFailure(_ error: Error) -> Bool {

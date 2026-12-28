@@ -536,7 +536,7 @@ final class SessionModel: ObservableObject {
             refreshFiles()
             updateWindowChrome()
         } else {
-            doc.flush()
+            doc.save()
         }
     }
 
