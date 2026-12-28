@@ -183,7 +183,8 @@ final class EditorController: NSObject, WKNavigationDelegate, WKScriptMessageHan
         if var annotation = body["annotation"] as? [String: Any], var anchor = annotation["anchor"] as? [String: Any],
            let quote = anchor["quote"] as? String {
             document.flush()
-            if let line = document.line(of: quote) { anchor["line"] = line }
+            if let line = document.line(of: quote, prefix: anchor["prefix"] as? String ?? "",
+                                        suffix: anchor["suffix"] as? String ?? "") { anchor["line"] = line }
             annotation["anchor"] = anchor
             body["annotation"] = annotation
         }
