@@ -103,6 +103,9 @@ final class OpenDocument: ObservableObject, Identifiable {
     /// blocks (charts and diagrams show as visuals); tokens cover the whole file,
     /// as an agent reads it, at a rough four characters per token.
     static func stats(for text: String) -> String {
+        // Text from the page with æ, ø or å is UTF-16 inside, which Swift reads about 3 times slower.
+        var text = text
+        text.makeContiguousUTF8()
         let prose = text.replacing(#/(?ms)^```.*?^```/#, with: "")
         let words = prose.split(whereSeparator: \.isWhitespace)
             .filter { $0.contains { $0.isLetter || $0.isNumber } }.count
