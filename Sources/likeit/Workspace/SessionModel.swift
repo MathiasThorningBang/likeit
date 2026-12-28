@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import SwiftUI
 
 struct Project: Identifiable {
@@ -67,10 +66,6 @@ final class SessionModel: ObservableObject {
     /// Transient confirmation shown by the main window (e.g. "Path copied").
     @Published private(set) var toast: String?
     private var toastTask: Task<Void, Never>?
-    /// Word and token count of the active file. The tab bar doesn't show it any more,
-    /// but it is still kept current while the file changes.
-    @Published private(set) var stats = ""
-    private var statsSubscription: AnyCancellable?
 
     func showToast(_ message: String) {
         toast = message
@@ -592,13 +587,6 @@ final class SessionModel: ObservableObject {
     }
 
     private func updateWindowChrome() {
-        stats = ""
-        statsSubscription = activeDoc.flatMap { doc in
-            doc.isHTML || doc.isImage || doc.isCanvas || doc.isCode ? nil : doc.$text.sink { [weak self] text in
-                let stats = OpenDocument.stats(for: text)
-                if self?.stats != stats { self?.stats = stats }
-            }
-        }
         guard let window else { return }
         window.title = activeDoc?.displayName ?? "likeit"
         window.representedURL = activeDoc?.url
