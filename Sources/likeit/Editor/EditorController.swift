@@ -42,16 +42,9 @@ final class EditorController: NSObject, WKNavigationDelegate, WKScriptMessageHan
         messageProxy.target = self
         webView.navigationDelegate = self
         webView.fileURL = { [document] in document.url }
-        webView.copyReference = { [weak self] selection in self?.copyReference(selection) }
+        webView.copyReference = { [document] selection in document.copyReference(to: selection) }
         webView.comment = { [weak self] in self?.webView.evaluateJavaScript("window.commentOnSelection?.()") }
         notes = document.url.map { PreviewNotes(file: $0, anyBoard: true) }
-        // Live accent and font changes from Settings, coalesced: a color-picker drag
-        // fires dozens. Dark mode needs nothing here — the web view follows the app
-        // appearance via prefers-color-scheme.
-        ThemeSettings.shared.objectWillChange
-            .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
-            .sink { [weak self] _ in self?.applyTheme() }
-            .store(in: &subscriptions)
         // "Save As" moves the document: point relative paths at the new folder.
         document.$url
             .dropFirst()
@@ -93,7 +86,14 @@ final class EditorController: NSObject, WKNavigationDelegate, WKScriptMessageHan
         webView.reload()
     }
 
-    private func baseHref(_ folder: URL) -> String { "mdfile://\(folder.path)/" }
+    /// Percent-encoded: a "#" or "?" in a folder's name would end the path.
+    private func baseHref(_ folder: URL) -> String {
+        var components = URLComponents()
+        components.scheme = "mdfile"
+        components.host = ""
+        components.path = folder.path + "/"
+        return components.string!
+    }
 
     private func applyBase(_ url: URL?) {
         guard let folder = url?.deletingLastPathComponent() else { return }
@@ -106,17 +106,6 @@ final class EditorController: NSObject, WKNavigationDelegate, WKScriptMessageHan
     /// The file changed on disk and the document took the new text.
     private func showDiskVersion() {
         webView.evaluateJavaScript("window.setMarkdown(\(jsonString(document.text)))")
-    }
-
-    /// Saved first, so the agent that reads the file finds the same lines.
-    private func copyReference(_ selection: String) {
-        guard !selection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            AppModel.shared.session.showToast("Select some text first")
-            return
-        }
-        document.flush()
-        guard let reference = document.reference(to: selection) else { return }
-        AppModel.shared.copy(reference, toast: "Reference copied")
     }
 
     private func applyTheme() {
@@ -194,7 +183,8 @@ final class EditorController: NSObject, WKNavigationDelegate, WKScriptMessageHan
         if var annotation = body["annotation"] as? [String: Any], var anchor = annotation["anchor"] as? [String: Any],
            let quote = anchor["quote"] as? String {
             document.flush()
-            if let line = document.line(of: quote) { anchor["line"] = line }
+            if let line = document.line(of: quote, prefix: anchor["prefix"] as? String ?? "",
+                                        suffix: anchor["suffix"] as? String ?? "") { anchor["line"] = line }
             annotation["anchor"] = anchor
             body["annotation"] = annotation
         }
@@ -212,23 +202,39 @@ final class EditorController: NSObject, WKNavigationDelegate, WKScriptMessageHan
             }
             return
         }
-        // Strip an anchor suffix (notes.md#heading) — it isn't part of the file path.
-        let pathOnly = raw.split(separator: "#", maxSplits: 1).first.map(String.init) ?? raw
-        openLocalPath(pathOnly)
+        // A "#" may be part of a path (~/dev/C#/notes.md); else it starts an anchor
+        // (notes.md#heading), which isn't.
+        if let url = localURL(raw), FileManager.default.fileExists(atPath: url.path) {
+            NSWorkspace.shared.open(url)
+        } else {
+            openLocalPath(raw.split(separator: "#", maxSplits: 1).first.map(String.init) ?? raw)
+        }
     }
 
     private func openLocalPath(_ raw: String) {
+        if let url = localURL(raw) { NSWorkspace.shared.open(url) }
+    }
+
+    /// Nil for a relative path in an unsaved document: nothing to resolve it against.
+    private func localURL(_ raw: String) -> URL? {
         let decoded = raw.removingPercentEncoding ?? raw
         let expanded = (decoded as NSString).expandingTildeInPath
-        let url: URL
-        if expanded.hasPrefix("/") {
-            url = URL(fileURLWithPath: expanded)
-        } else if let folderURL {
-            url = URL(fileURLWithPath: expanded, relativeTo: folderURL).standardizedFileURL
-        } else {
-            return // relative path in an unsaved document — nothing to resolve against
+        if expanded.hasPrefix("/") { return URL(fileURLWithPath: expanded) }
+        return folderURL.map { URL(fileURLWithPath: expanded, relativeTo: $0).standardizedFileURL }
+    }
+}
+
+extension OpenDocument {
+    /// Copy as Reference for a text view. Saved first, so the agent that reads the file
+    /// finds the same lines.
+    func copyReference(to selection: String) {
+        guard !selection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            AppModel.shared.session.showToast("Select some text first")
+            return
         }
-        NSWorkspace.shared.open(url)
+        flush()
+        guard let reference = reference(to: selection) else { return }
+        AppModel.shared.copy(reference, toast: "Reference copied")
     }
 }
 
@@ -243,7 +249,8 @@ func jsonString(_ string: String) -> String {
 /// for saved documents — the quickest way to point an AI agent at the file.
 final class EditorWebView: WKWebView {
     var fileURL: () -> URL? = { nil }
-    var copyReference: (String) -> Void = { _ in }
+    /// "Copy as Reference"; the menu has it only where this is set.
+    var copyReference: ((String) -> Void)?
     /// Comment on the selection; set for markdown documents only.
     var comment: (() -> Void)?
     /// Takes over file drops from Finder (the canvas), with the drop point in
@@ -280,9 +287,12 @@ final class EditorWebView: WKWebView {
         item.representedObject = url
         // WebKit offers Copy whether or not text is selected, so there's no way
         // to tell here; the selection is read on click.
-        let reference = NSMenuItem(title: "Copy as Reference", action: #selector(copySelectionAsReference(_:)), keyEquivalent: "")
-        reference.target = self
-        var items = [item, reference]
+        var items = [item]
+        if copyReference != nil {
+            let reference = NSMenuItem(title: "Copy as Reference", action: #selector(copySelectionAsReference(_:)), keyEquivalent: "")
+            reference.target = self
+            items.append(reference)
+        }
         if comment != nil {
             let add = NSMenuItem(title: "Annotate", action: #selector(commentOnSelection(_:)), keyEquivalent: "c")
             add.keyEquivalentModifierMask = [.command, .option]
@@ -303,7 +313,7 @@ final class EditorWebView: WKWebView {
 
     @objc private func copySelectionAsReference(_ sender: NSMenuItem) {
         evaluateJavaScript("getSelection().toString()") { [weak self] result, _ in
-            self?.copyReference(result as? String ?? "")
+            self?.copyReference?(result as? String ?? "")
         }
     }
 }

@@ -8,7 +8,7 @@
     /* Color and font tokens come from preview-runtime.js, injected by Swift
        (CanvasController), so the canvas and its frames share one copy. */
     :root {
-      /* JSON Canvas color presets 1-6: red, orange, yellow, green, cyan, purple */
+      /* JSON Canvas color presets 1-6: the accent (red in the spec), orange, yellow, green, blue, purple */
       --canvas-1: var(--color-primary);
       --canvas-2: #e07a2e;
       --canvas-3: #c99a2e;
@@ -44,7 +44,7 @@
       user-select: none;
     }
     #viewport img { -webkit-user-drag: none; }
-    body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
+    body.dragging, body.dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
     body.dragging iframe { pointer-events: none; }
 
     #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
@@ -378,7 +378,7 @@
       background: var(--color-background);
       box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
       font-size: 13px;
-      user-select: none;
+      -webkit-user-select: none;
     }
     #help dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
     #help dt { font-weight: 500; color: var(--color-secondary-foreground); white-space: nowrap; }
@@ -391,11 +391,11 @@
       color: var(--color-secondary-foreground);
       font: 13px var(--font-mono);
       cursor: pointer;
-      user-select: none;
+      -webkit-user-select: none;
     }
     #panel-button, #comment-button { font-family: var(--font-body); }
     #viewports { display: flex; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-background); }
-    #viewports span { padding: 3px 8px; border-radius: 6px; font: 13px var(--font-body); color: var(--color-muted-foreground); cursor: pointer; user-select: none; text-decoration: line-through; }
+    #viewports span { padding: 3px 8px; border-radius: 6px; font: 13px var(--font-body); color: var(--color-muted-foreground); cursor: pointer; -webkit-user-select: none; text-decoration: line-through; }
     #viewports span.on { background: var(--color-muted); color: var(--color-foreground); text-decoration: none; }
     .label .vp-menu { margin-left: calc(6px / var(--z, 1)); padding: 0 calc(4px / var(--z, 1)); border-radius: calc(4px / var(--z, 1)); color: var(--color-muted-foreground); cursor: pointer; }
     .label .vp-menu:hover { background: var(--color-muted); color: var(--color-foreground); }
@@ -550,7 +550,7 @@
     #props .tok-row { display: flex; align-items: center; gap: 8px; height: 26px; min-width: 0; }
     #props .tok-row .name { flex: 1; min-width: 0; font: 12px var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-foreground); }
     #props .tok-row .value { font: 12px var(--font-mono); color: var(--color-muted-foreground); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #props .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-foreground) 15%, transparent); }
+    #props .sw, .picker .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-foreground) 15%, transparent); }
     /* The tabs in the panel head are in notes-panel.css, shared with markdown documents */
     .panel-count { min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 9px; background: var(--color-primary); color: var(--color-on-primary); font-size: 12px; font-weight: 600; }
 
@@ -592,6 +592,7 @@
     #props .doc-empty { display: grid; gap: 10px; padding: 20px 14px; }
     #props .doc-empty h5 { margin: 0; font-size: 14px; font-weight: 600; color: var(--color-foreground); }
     #props .doc-empty p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--color-secondary-foreground); }
+    #props .doc-empty .copy { justify-self: start; padding: 5px 12px; border: 0; border-radius: 6px; background: var(--color-primary); color: var(--color-on-primary); font: 500 13px var(--font-body); cursor: pointer; }
 
     /* Motion values from motion.js: a bar per duration, a curve per easing */
     #props .dur { display: grid; grid-template-columns: 64px 1fr 48px; align-items: center; gap: 8px; height: 24px; }

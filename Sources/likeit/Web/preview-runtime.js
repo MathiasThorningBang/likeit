@@ -137,7 +137,7 @@
   // follows the app through data-app-theme and keeps its pan/zoom.)
   if (!theme.fragment && !canvasPage) dark.addEventListener('change', () => location.reload())
   if (theme.canvas && !canvasPage) setupCanvasFrame()
-  if (boardViewport()) fixViewportUnits()
+  if (boardViewport()) fixViewportUnits(boardViewport())
 
   // An .html frame on a board shows its whole page, so it's taller than the screen it
   // stands for. vh still means that screen: the board passes its height (?lkvh=900 in the
@@ -152,10 +152,10 @@
   function viewportValue(css) {
     return css.replace(/(-?(?:\d+\.?\d*|\.\d+))[sld]?vh\b/g, 'calc($1 * var(--lk-vh))')
   }
-  function fixViewportUnits() {
+  function fixViewportUnits(screenHeight) {
     const root = document.createElement('style')
     const setHeight = (height) => { root.textContent = `:root{--lk-vh:${height / 100}px}` }
-    setHeight(boardViewport())
+    setHeight(screenHeight)
     document.documentElement.append(root)
     addEventListener('message', (e) => {
       if (e.source === parent && e.data?.mdViewport > 0) setHeight(e.data.mdViewport)
@@ -163,14 +163,9 @@
     const fixed = new WeakSet() // style sheets done; a changed <style> gets a new one
     const fixRules = (rules) => {
       for (const rule of rules) {
+        // The whole text: a shorthand holding var() reads as '' property by property.
         const style = rule.style
-        if (style) {
-          for (let i = 0; i < style.length; i++) {
-            const prop = style[i]
-            const value = style.getPropertyValue(prop)
-            if (hasVh(value)) style.setProperty(prop, viewportValue(value), style.getPropertyPriority(prop))
-          }
-        }
+        if (style && hasVh(style.cssText)) style.cssText = viewportValue(style.cssText)
         if (rule.cssRules) fixRules(rule.cssRules)
       }
     }
@@ -186,7 +181,7 @@
       el.lkStyle = css
       el.setAttribute('style', viewportValue(css))
     }
-    addEventListener('DOMContentLoaded', () => {
+    const start = () => {
       fixSheets()
       document.querySelectorAll('[style]').forEach(fixInline)
       new MutationObserver((records) => {
@@ -200,9 +195,12 @@
         }
         fixSheets()
       }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] })
-    })
+    }
+    if (document.readyState === 'loading') addEventListener('DOMContentLoaded', start)
+    else start()
     document.addEventListener('load', fixSheets, true) // a <link> stylesheet that came in
     addEventListener('load', fixSheets)
+    return setHeight
   }
 
   // The page's own height, so the board can show all of it. Measured from the body's
@@ -251,7 +249,16 @@
     // A live page hydrates with React: add the overlay once that's done, and say
     // hello so the board knows the dev server answered.
     if (live) {
-      addEventListener('load', () => document.documentElement.append(host))
+      // vh as in an .html frame. The board says how tall the screen is, on hello and on a
+      // resize; without that it's the height the frame has once loaded.
+      let screenHeight = 0
+      addEventListener('message', (e) => {
+        if (e.source === parent && e.data?.mdViewport > 0) screenHeight = e.data.mdViewport
+      })
+      addEventListener('load', () => {
+        fixViewportUnits(screenHeight || innerHeight)
+        document.documentElement.append(host)
+      })
       addEventListener('DOMContentLoaded', () => parent.postMessage({ mdLiveHello: true }, '*'))
     } else {
       document.documentElement.append(host)
@@ -259,17 +266,32 @@
     // The page's height for the board: a live page's, and an .html frame's (vh fixed).
     if (live || boardViewport()) {
       let heightTimer = 0
+      let reported = 0
+      let reportedAt = 0 // the frame's height then
+      let added = false // elements or files that came in since
       const reportHeight = () => {
         clearTimeout(heightTimer)
         heightTimer = setTimeout(() => {
           const height = pageHeight()
-          if (height) parent.postMessage({ mdLiveHeight: height }, '*')
+          if (!height) return
+          // The frame grew to the last report and the page grew as much again with nothing new
+          // on it: it's sized by the frame (vh in a style sheet we can't read), without end.
+          if (!added && innerHeight === reported && innerHeight > reportedAt &&
+              height - reported >= innerHeight - reportedAt - 2) return
+          added = false
+          reported = height
+          reportedAt = innerHeight
+          parent.postMessage({ mdLiveHeight: height }, '*')
         }, 150)
       }
+      document.addEventListener('load', () => { added = true }, true)
       addEventListener('load', () => {
         reportHeight()
         // The body is swapped when the file changes (update): watch the whole document.
-        new MutationObserver(reportHeight).observe(document.documentElement, { subtree: true, childList: true, characterData: true })
+        new MutationObserver((records) => {
+          if (records.some((r) => [...r.addedNodes].some((n) => n.nodeType === Node.ELEMENT_NODE))) added = true
+          reportHeight()
+        }).observe(document.documentElement, { subtree: true, childList: true, characterData: true })
         new ResizeObserver(reportHeight).observe(document.documentElement)
       })
     }
@@ -277,7 +299,32 @@
     const byId = (id) => document.querySelector(`[data-id="${id.replace(/["\\]/g, '\\$&')}"]`)
     const closestId = (target) => (target instanceof Element ? target.closest('[data-id]') : null)
     const parentOf = (el) => el.parentElement?.closest('[data-id]') ?? null
-    const isTextLeaf = (el) => !NO_TEXT.test(el.tagName) && [...el.childNodes].every((n) => n.nodeType === Node.TEXT_NODE)
+    const isTextLeaf = (el) => !NO_TEXT.test(el.tagName) &&
+      [...el.childNodes].every((n) => n.nodeType === Node.TEXT_NODE || n.nodeName === 'BR')
+
+    // A text leaf's text, where a newline is always a <br> (the file gets it back as one):
+    // those in the source only separate words, unless the element keeps them.
+    function leafText(el) {
+      const keeps = /^(pre|break)/.test(getComputedStyle(el).whiteSpace)
+      const text = [...el.childNodes].map((n) => {
+        if (n.nodeName === 'BR') return '\n'
+        return keeps ? n.textContent : n.textContent.replace(/[ \t\r\n\f]*[\r\n][ \t\r\n\f]*/g, ' ')
+      }).join('')
+      return text === '\n' ? '' : text // a lone <br> is what WebKit leaves in an emptied element
+    }
+    function setLeafText(el, text) {
+      el.replaceChildren(...text.split('\n').flatMap((line, i) => (i ? [document.createElement('br'), line] : [line])))
+    }
+
+    // Typing makes WebKit turn spaces into U+00A0. Those in the changed part become spaces
+    // again; the ones around it were there before.
+    function unpadded(text, before) {
+      let start = 0
+      while (start < text.length && text[start] === before[start]) start++
+      let end = 0
+      while (end < Math.min(text.length, before.length) - start && text.at(-1 - end) === before.at(-1 - end)) end++
+      return text.slice(0, start) + text.slice(start, text.length - end).replaceAll('\u00a0', ' ') + text.slice(text.length - end)
+    }
 
     function draw() {
       const boxes = []
@@ -318,13 +365,14 @@
         id: el.getAttribute('data-id'),
         tag: el.tagName.toLowerCase(),
         ancestors,
+        display: cs.display,
         style: parseStyle(el.lkStyle ?? el.getAttribute('style') ?? ''),
         inherited: {
           color: cs.color, fontFamily: cs.fontFamily, fontSize: cs.fontSize,
           fontWeight: cs.fontWeight, lineHeight: cs.lineHeight, textAlign: cs.textAlign,
         },
         isTextLeaf: leaf,
-        text: leaf ? el.textContent : null,
+        text: leaf ? leafText(el) : null,
         parent: { direction: up && up.display.includes('flex') ? (up.flexDirection.startsWith('column') ? 'column' : 'row') : null },
         size: { width: Math.round(rect.width), height: Math.round(rect.height) },
       }
@@ -415,7 +463,7 @@
     function startEdit(el) {
       if (el !== selected) select(el)
       editing = el
-      editBefore = el.textContent
+      editBefore = leafText(el)
       el.setAttribute('contenteditable', 'plaintext-only')
       el.addEventListener('blur', endEdit)
       el.addEventListener('keydown', editKey)
@@ -445,8 +493,9 @@
       el.removeEventListener('blur', endEdit)
       el.removeEventListener('keydown', editKey)
       el.removeAttribute('contenteditable')
-      const text = el.textContent
+      const text = unpadded(leafText(el), editBefore)
       if (text !== editBefore) {
+        setLeafText(el, text) // as the file will have it
         parent.postMessage({ mdText: { id: el.getAttribute('data-id'), text, before: editBefore } }, '*')
       }
       draw()
@@ -520,7 +569,7 @@
       }
       if (data.mdApplyText) {
         const el = byId(data.mdApplyText.id)
-        if (el && el !== editing) { el.textContent = data.mdApplyText.text; draw() }
+        if (el && el !== editing) { setLeafText(el, data.mdApplyText.text); draw() }
       }
     })
 
@@ -641,7 +690,7 @@
         if (child) { e.preventDefault(); select(child) }
       } else if (e.key === 'p' && !e.metaKey && !e.ctrlKey && !e.altKey && !typing) {
         parent.postMessage({ mdCanvasInteract: true }, '*')
-      } else if (e.metaKey && e.key.toLowerCase() === 'z') {
+      } else if (e.metaKey && e.key.toLowerCase() === 'z' && !typing) {
         e.preventDefault()
         parent.postMessage({ mdCanvasHistory: { redo: e.shiftKey } }, '*')
       } else if (e.metaKey && !e.altKey && e.code === 'KeyC' && !typing

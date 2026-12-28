@@ -12,7 +12,6 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     let webView: EditorWebView
     private let document: OpenDocument
     private let messageProxy = WeakMessageHandler()
-    private var themeSubscription: AnyCancellable?
     private var shadeSubscription: AnyCancellable?
     private var appearanceObservation: NSKeyValueObservation?
     private(set) var isReady = false
@@ -91,8 +90,6 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         document.onReload = { [weak self] in self?.sendCanvas() }
         document.onDiskCheck = { [weak self] in self?.reloadChangedFiles() }
 
-        // Accent and fonts are baked into the injected script: rebuild and reload.
-        // The page keeps its pan/zoom across the reload.
         // The frames are light (the web view's appearance);
         // the canvas page around them follows the app, live.
         applyFrameTheme()
@@ -101,13 +98,6 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
                 self?.webView.evaluateJavaScript("document.documentElement.dataset.appTheme = '\(PreviewRuntime.appTheme)'")
             }
         }
-
-        themeSubscription = ThemeSettings.shared.objectWillChange
-            .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
-            .sink { [weak self] _ in
-                self?.snapshotter.reset()
-                self?.load()
-            }
 
         // The board's background changes in place: no reload, the frames keep their state.
         shadeSubscription = BoardDefaults.shared.$lightShade.combineLatest(BoardDefaults.shared.$darkShade)
@@ -181,6 +171,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         webView.evaluateJavaScript("window.setCanvas(\(json))") { [weak self] _, _ in
             guard let self else { return }
             markReady()
+            sendOtherNotes()
             if let pending = pendingShow {
                 pendingShow = nil
                 show(pending.url, node: pending.node)
@@ -225,10 +216,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         for path in referencedFiles() {
             let date = contentDate(path)
             guard date != fileDates[path] ?? nil else { continue }
-            fileDates[path] = date
             // Changed outside the app: an .html frame takes the new text in place.
-            let info = String(data: try! JSONSerialization.data(withJSONObject: fileInfo(path, date, html: true)), encoding: .utf8)!
-            webView.evaluateJavaScript("window.reloadFile(\(jsonString(path)), \(info))")
+            reloadFrame(path, inPlace: true)
         }
     }
 
@@ -301,6 +290,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         guard message.frameInfo.isMainFrame else { return }
         switch message.name {
         case "canvasReady":
+            // A new page has no highlight yet: send the front tabs again.
+            browsing = []
             applyShade(light: BoardDefaults.shared.lightShade, dark: BoardDefaults.shared.darkShade)
             sendCanvas()
         case "contentChanged":
@@ -454,7 +445,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
             structureEdits.append((path, source, result.source))
             if structureEdits.count > 100 { structureEdits.removeFirst() }
         }
-        reloadFrame(path)
+        reloadFrame(path, inPlace: true, own: true)
         let select = result.id.map(jsonString) ?? "null"
         webView.evaluateJavaScript("window.structureEdited(\(jsonString(path)), \(select), \(action == "undo"))")
     }
@@ -500,11 +491,15 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         return target
     }
 
-    /// Reloads one frame from disk, whatever its recorded date.
-    private func reloadFrame(_ path: String) {
+    /// Reloads one frame from disk, whatever its recorded date. `inPlace` sends an .html
+    /// frame its new text to take without loading; else it starts over. `own`: the change
+    /// is likeit's, so the page keeps its undo.
+    private func reloadFrame(_ path: String, inPlace: Bool = false, own: Bool = false) {
         let date = contentDate(path)
         fileDates[path] = date
-        let info = String(data: try! JSONSerialization.data(withJSONObject: fileInfo(path, date)), encoding: .utf8)!
+        var file = fileInfo(path, date, html: inPlace)
+        if own { file["own"] = true }
+        let info = String(data: try! JSONSerialization.data(withJSONObject: file), encoding: .utf8)!
         webView.evaluateJavaScript("window.reloadFile(\(jsonString(path)), \(info))")
     }
 
@@ -581,7 +576,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
                 if let route = input["route"] as? String { entry["route"] = route }
                 if !frame.hasPrefix("http") {
                     entry["file"] = frame
-                } else if let file = NextProject(folderURL)?.file(for: frame) {
+                } else if let file = Self.pageFile(for: frame, from: folderURL) {
                     entry["file"] = file
                 }
                 return entry
@@ -597,7 +592,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     private var hasLiveFrames: Bool {
         let text = document.text
         let answer = liveFrames.flatMap { $0.text == text ? $0.answer : nil }
-            ?? (text.contains("\"http://localhost:") || text.contains("\"http://127.0.0.1:"))
+            ?? (text.firstMatch(of: #/"https?://(localhost|127\.0\.0\.1):/#) != nil)
         // Also on a hit: an equal text in new storage would make every later comparison slow.
         liveFrames = (text, answer)
         return answer
@@ -613,18 +608,30 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     private func devServer(from boardFolder: URL) -> [String: Any]? {
         let fm = FileManager.default
         let has = { (folder: URL, name: String) in fm.fileExists(atPath: folder.appendingPathComponent(name).path) }
-        // The folder and its parents, short of the home folder.
-        let upFrom = { (start: URL) in
-            sequence(first: start) { folder in
-                let parent = folder.deletingLastPathComponent()
-                return parent.path == folder.path || parent.path == NSHomeDirectory() ? nil : parent
-            }
-        }
-        guard let folder = upFrom(boardFolder).first(where: { has($0, "package.json") }) else { return nil }
+        guard let folder = Self.upFrom(boardFolder).first(where: { has($0, "package.json") }) else { return nil }
         let lockfiles = [("pnpm-lock.yaml", "pnpm dev"), ("bun.lock", "bun dev"), ("bun.lockb", "bun dev"), ("yarn.lock", "yarn dev"), ("package-lock.json", "npm run dev")]
-        let command = upFrom(folder).lazy.compactMap { dir in lockfiles.first { has(dir, $0.0) }?.1 }.first ?? "npm run dev"
+        let command = Self.upFrom(folder).lazy.compactMap { dir in lockfiles.first { has(dir, $0.0) }?.1 }.first ?? "npm run dev"
         let quoted = "'" + folder.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
         return ["command": command, "folder": folder.lastPathComponent, "copy": "cd \(quoted) && \(command)"]
+    }
+
+    /// The folder and its parents, short of the home folder.
+    private static func upFrom(_ start: URL) -> some Sequence<URL> {
+        sequence(first: start) { folder in
+            let parent = folder.deletingLastPathComponent()
+            return parent.path == folder.path || parent.path == NSHomeDirectory() ? nil : parent
+        }
+    }
+
+    /// The page file behind a dev server URL, from the board's folder. The Next.js project
+    /// is that folder or one above it (a board can sit in the project's likeit/ folder).
+    static func pageFile(for url: String, from boardFolder: URL) -> String? {
+        for (depth, folder) in upFrom(boardFolder).enumerated() {
+            if let project = NextProject(folder) {
+                return project.file(for: url).map { String(repeating: "../", count: depth) + $0 }
+            }
+        }
+        return nil
     }
 
     private static func isLocalhost(_ url: URL) -> Bool {
@@ -766,7 +773,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
 
     // MARK: - Dropping files
 
-    private static let droppable = ["html", "htm", "md", "png", "jpg", "jpeg", "gif", "webp", "svg", "avif"]
+    private static let droppable = ["html", "htm", "md", "png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "heic"]
 
     /// Files dragged in from Finder are copied to assets/ next to the canvas (so
     /// the folder stays self-contained) and become nodes at the drop point.

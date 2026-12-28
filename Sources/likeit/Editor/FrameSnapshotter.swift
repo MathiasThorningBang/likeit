@@ -252,8 +252,10 @@ final class FrameSnapshotter: NSObject, WKNavigationDelegate {
         if let data, let small {
             prepareFolder(directory)
             let url = file(for: entry.job, stamp: entry.stamp)
-            if (try? small.write(to: Self.small(url), options: .atomic)) != nil,
-               (try? data.write(to: url, options: .atomic)) != nil, latest[entry.job] == entry.stamp {
+            if (try? small.write(to: Self.small(url), options: .atomic)) == nil
+                || (try? data.write(to: url, options: .atomic)) == nil {
+                onFailure?(entry.job)
+            } else if latest[entry.job] == entry.stamp {
                 onSnapshots?([(entry.job, url.path, Self.pageHeight(of: url, width: entry.job.width))])
             }
         } else {

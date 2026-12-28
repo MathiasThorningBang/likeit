@@ -100,7 +100,7 @@ export function notesList({
   // Gone, or taken by the agent while being edited: the note can't change any more.
   if (editing && !list.some((a) => a.id === editing.id && a.status !== 'working')) editing = null
   // Drawn again while typing: focus the textarea once it's back on the page.
-  if (editing && document.activeElement === editing.input) queueMicrotask(() => editing?.input.focus())
+  if (editing && editing.input.getRootNode().activeElement === editing.input) queueMicrotask(() => editing?.input.focus())
   if (!list.length) return h('section', { class: 'notes-list' }, h('p', { class: 'note' }, empty))
   const open = list.filter((a) => a.status !== 'resolved')
   const resolved = list.length - open.length
@@ -112,9 +112,10 @@ export function notesList({
     h('h4', {}, h('span', {}, 'Open ', h('small', {}, String(open.length))), resolved ? h('button', {
       class: 'add', type: 'button', onclick: onToggleResolved,
     }, showResolved ? 'Hide resolved' : `Show ${resolved} resolved`) : null),
-    copying.length ? h('div', { class: 'copy-row' },
-      h('button', { class: 'copy', type: 'button', title: '⇧⌘C, or ⌘C while annotating', onclick: (e) => onCopy(copying, e.currentTarget) },
-        picked.size ? `Copy ${copying.length} selected` : waiting === 1 ? 'Copy for agent' : `Copy ${waiting} open for agent`),
+    // Picked notes may all be resolved or working: Clear stays.
+    copying.length || picked.size ? h('div', { class: 'copy-row' },
+      copying.length ? h('button', { class: 'copy', type: 'button', title: '⇧⌘C, or ⌘C while annotating', onclick: (e) => onCopy(copying, e.currentTarget) },
+        picked.size ? `Copy ${copying.length} selected` : waiting === 1 ? 'Copy for agent' : `Copy ${waiting} open for agent`) : null,
       picked.size ? h('button', { class: 'add', type: 'button', onclick: onClearPicked }, 'Clear')
         : waiting > 1 ? h('span', { class: 'copy-hint' }, '⇧-click to pick') : null) : null,
     othersRow(others, waiting, onCopyAll),
