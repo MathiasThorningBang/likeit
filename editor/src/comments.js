@@ -55,17 +55,19 @@ function positionOf({ runs }, index, end) {
   return runs[0]?.[1] ?? 0
 }
 
-function indexOf({ runs }, pos) {
-  for (const [start, at, length] of runs) {
-    if (pos >= at && pos <= at + length) return start + pos - at
-  }
-  return null
+// A position outside every run (beside an image or a footnote at a paragraph's edge) takes
+// the nearest text: after it for a start, before it for an end.
+function indexOf({ runs }, pos, end) {
+  const run = end ? runs.findLast(([, at]) => at <= pos) : runs.find(([, at, length]) => at + length >= pos)
+  if (!run) return null
+  const [start, at, length] = run
+  return start + Math.max(0, Math.min(pos - at, length))
 }
 
 function anchorFor(state, from, to) {
   const model = textOf(state.doc)
   let start = indexOf(model, from)
-  let end = indexOf(model, to)
+  let end = indexOf(model, to, true)
   if (start === null || end === null) return null
   // Trim, so a sloppy selection doesn't anchor on a space.
   while (start < end && /\s/.test(model.text[start])) start++
