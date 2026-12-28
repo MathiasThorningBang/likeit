@@ -197,7 +197,10 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
             return
         }
         // Only the board in front asks: the question costs the browsers a round trip.
-        if AppModel.shared.session.activeDoc === document, hasLiveFrames {
+        // And only while its window can be seen. Occlusion, not focus: the highlight is for
+        // someone working in the browser with the board visible beside it.
+        if AppModel.shared.session.activeDoc === document, hasLiveFrames,
+           webView.window?.occlusionState.contains(.visible) == true {
             let urls = BrowserTabs.frontURLs()
             if urls != browsing {
                 browsing = urls

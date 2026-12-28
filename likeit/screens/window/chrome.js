@@ -307,8 +307,7 @@ if (state.chrome === 'tabs') {
 }
 
 // Board stand-in for the tab screens: <div class="board" data-zoom data-ox data-oy> places each
-// .node from its canvas coordinates (data-x/-y/-w/-h, as in a .canvas file), and an
-// <iframe data-src> inside a node shows that real frame at the board's zoom.
+// .node from its canvas coordinates (data-x/-y/-w/-h, as in a .canvas file).
 document.querySelectorAll('.board[data-zoom]').forEach((board) => {
   const z = +board.dataset.zoom
   const ox = +(board.dataset.ox || 0)
@@ -319,11 +318,6 @@ document.querySelectorAll('.board[data-zoom]').forEach((board) => {
       left: `${ox + d.x * z}px`, top: `${oy + d.y * z}px`,
       width: `${d.w * z}px`, height: `${d.h * z}px`,
     })
-    const frame = node.querySelector('iframe[data-src]')
-    if (frame) {
-      Object.assign(frame.style, { width: `${d.w}px`, height: `${d.h}px`, transform: `scale(${z})` })
-      frame.src = frame.dataset.src
-    }
   })
   // Selections are given in the frame's own pixels (data-rect="x,y,w,h" on .sel, inside the node)
   board.querySelectorAll('.sel[data-rect]').forEach((sel) => {

@@ -182,6 +182,10 @@ final class UpdateChecker: ObservableObject {
         process.arguments = ["-c", script, Bundle.main.bundlePath]
         try? process.run()
         NSApp.terminate(nil)
+        // Only reached when quitting was cancelled: don't reopen at some later quit.
+        process.terminate()
+        install = .idle
+        AppModel.shared.session.showToast("Quit and reopen likeit to finish updating")
     }
 
     /// Runs a command in the user's login shell, as from Terminal, so Swift and git are

@@ -28,17 +28,15 @@ struct NextProject {
 
         var pages: [Page] = []
         var dynamic = 0
-        let files = fm.enumerator(at: app, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
-        for file in files where file.deletingPathExtension().lastPathComponent == "page"
-            && ["tsx", "jsx", "ts", "js", "mdx"].contains(file.pathExtension) {
-            let segments = file.deletingLastPathComponent().path
-                .dropFirst(app.path.count).split(separator: "/").map(String.init)
-            // _private folders and @parallel slots aren't routes of their own.
-            if segments.contains(where: { $0.hasPrefix("_") || $0.hasPrefix("@") }) { continue }
+        // By relative path: under a symlinked folder the URLs come back resolved.
+        let files = fm.enumerator(atPath: app.path)?.compactMap { $0 as? String } ?? []
+        for file in files.map({ $0 as NSString }) where ["page.tsx", "page.jsx", "page.ts", "page.js", "page.mdx"].contains(file.lastPathComponent) {
+            let segments = file.deletingLastPathComponent.split(separator: "/").map(String.init)
+            // _private folders, @parallel slots and (.)intercepting routes aren't routes of their own.
+            if segments.contains(where: { $0.hasPrefix("_") || $0.hasPrefix("@") || $0.hasPrefix("(.") }) { continue }
             if segments.contains(where: { $0.hasPrefix("[") }) { dynamic += 1; continue }
             let route = "/" + segments.filter { !($0.hasPrefix("(") && $0.hasSuffix(")")) }.joined(separator: "/")
-            let relative = String(file.path.dropFirst(folder.path.count + 1))
-            pages.append(Page(route: route, file: relative))
+            pages.append(Page(route: route, file: "\(app.path.dropFirst(folder.path.count + 1))/\(file)"))
         }
         self.folder = folder
         self.pages = pages.sorted { ($0.route == "/" ? "" : $0.route) < ($1.route == "/" ? "" : $1.route) }

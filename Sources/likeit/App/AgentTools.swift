@@ -57,11 +57,20 @@ enum AgentTools {
         let fm = FileManager.default
         let target = command.path
         if (try? fm.destinationOfSymbolicLink(atPath: commandLink.path)) == target { return }
-        // Only our own link is replaced, never a file someone put there.
-        if fm.fileExists(atPath: commandLink.path), (try? fm.destinationOfSymbolicLink(atPath: commandLink.path)) == nil { return }
+        guard mayLink(at: commandLink) else { return }
         try? fm.createDirectory(at: commandLink.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? fm.removeItem(at: commandLink)
         try? fm.createSymbolicLink(atPath: commandLink.path, withDestinationPath: target)
+    }
+
+    /// Only nothing, or a link to some likeit's script (that app may be gone), is replaced,
+    /// never a file or another link someone put there.
+    static func mayLink(at link: URL) -> Bool {
+        let fm = FileManager.default
+        if let destination = try? fm.destinationOfSymbolicLink(atPath: link.path) {
+            return destination.hasSuffix("/Templates/bin/likeit")
+        }
+        return !fm.fileExists(atPath: link.path)
     }
 
     /// Settings › About: the command links to this app's script.

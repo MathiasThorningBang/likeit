@@ -80,12 +80,11 @@ This is what makes a frame editable in the app. Follow it exactly.
   `--font-body`, …) that the app injects into every frame. They follow the user's
   app settings, not the project.
 
-The panel can edit these inline properties: `display`, `flex-direction`,
-`flex-wrap`, `align-items`, `justify-content`, `align-self`, `gap`, `padding*`,
-`margin*`, `flex`, `width`, `height`, `min-*`, `max-*`, `background`, `color`,
-`border*`, `border-radius`, `box-shadow`, `opacity`, `font-family`, `font-size`,
-`font-weight`, `line-height`, `letter-spacing`, `text-align`, `text-decoration`.
-Anything else (and anything in a `<style>` block) shows as read-only.
+The panel has controls for these inline properties: `flex-direction`, `flex-wrap`, `gap`,
+`padding` (the shorthand), `align-items`, `justify-content`, width and height as Hug, Fill
+or Fixed, `min-*`, `max-*`, `font-family`, `font-size`, `font-weight`, `line-height`,
+`letter-spacing`, `text-align`, `color`, `background`, border color, width and radius,
+`box-shadow` and `opacity`. It doesn't show other properties or a `<style>` block's rules.
 Percentages are fine where they carry meaning, such as a progress bar's `width: 72%`.
 
 Inline styles can't express states. Put hover, focus and active states in one
