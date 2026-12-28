@@ -250,8 +250,7 @@ final class SessionModel: ObservableObject {
     /// An empty or unchanged title gives the tab its file name back.
     func setTabTitle(_ title: String, for url: URL) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let fileName = url.deletingPathExtension().lastPathComponent
-        tabTitles[url.path] = trimmed.isEmpty || trimmed == fileName ? nil : trimmed
+        tabTitles[url.path] = trimmed.isEmpty || trimmed == url.namedAfter.prettyName ? nil : trimmed
         UserDefaults.standard.set(tabTitles, forKey: "tabTitles")
     }
 
