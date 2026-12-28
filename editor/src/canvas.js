@@ -1057,8 +1057,7 @@ function endConnect(done) {
       delete done.edge.fromElement
     }
     commit()
-    selectEdge(done.edge.id)
-    return
+    return renderEdges() // still selected, so selectEdge wouldn't draw it
   }
   const edge = { id: newId(), fromNode: done.fromNode, toNode: done.over.id }
   if (done.fromElement) {
