@@ -1731,7 +1731,7 @@ function enterFrame(node) {
   selected = null
   select([node.id])
   updateStill() // its page, if it had none: frameLoaded sends mdEdit then
-  frameSend(enteredFrame(), { mdEdit: true })
+  frameSend(enteredFrame(), { mdEdit: !interactive })
   renderHint()
   renderPanel()
   reportSelection()
