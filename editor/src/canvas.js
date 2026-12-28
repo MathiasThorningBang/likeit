@@ -702,7 +702,7 @@ addEventListener('message', (e) => {
     elements.delete(node.id)
     render()
   } else if (data.mdLocated) {
-    for (const [id, spot] of Object.entries(data.mdLocated)) pinSpots.set(id, spot)
+    for (const [id, spot] of Object.entries(data.mdLocated)) pinSpots.set(spotKey(node.id, id), spot)
     renderPins()
     renderEdges()
   } else if (data.mdAnnotatePick) {
@@ -865,7 +865,7 @@ let editingEdge = null // id of the edge whose label is being typed
 const attr = (value) => String(value).replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)
 
 function elementAnchor(node, key, towardX) {
-  const spot = pinSpots.get(key)
+  const spot = pinSpots.get(spotKey(node.id, key))
   const b = box(node)
   if (!spot || spot[0] < 0 || spot[1] < 0 || spot[0] > b.width || spot[1] > b.height) return null
   const x = b.x + spot[0]
@@ -1070,7 +1070,7 @@ function endConnect(done) {
   const edge = { id: newId(), fromNode: done.fromNode, toNode: done.over.id }
   if (done.fromElement) {
     edge.fromElement = done.fromElement
-    pinSpots.set(`edge:${edge.id}`, pinSpots.get('selected'))
+    pinSpots.set(spotKey(done.fromNode, `edge:${edge.id}`), pinSpots.get(spotKey(done.fromNode, 'selected')))
   }
   canvas.edges.push(edge)
   commit()
@@ -1828,7 +1828,7 @@ function setSelected(data) {
   }
   selected = data ?? null
   // The dot to draw an edge from it goes where the frame says the element is.
-  pinSpots.delete('selected')
+  pinSpots.delete(spotKey(entered, 'selected'))
   if (entered) syncFrame(nodeById(entered))
   renderEdges()
   renderPanel()
@@ -2665,7 +2665,9 @@ function setPageViewport(url, key, on) {
 // Notes pinned to elements in frames, written to .design/annotations.json so the
 // agent can find them in the code (Swift adds the page file) and resolve them.
 const commentButton = document.getElementById('comment-button')
-const pinSpots = new Map() // annotation id -> [x, y] in its frame, null when its element is gone
+// Per frame: a page's viewports lay it out differently.
+const pinSpots = new Map() // spotKey -> [x, y] in that frame, null when its element is gone
+const spotKey = (nodeId, id) => `${nodeId} ${id}`
 let draft = null // { node, x, y, element, el }: a pin waiting for its note
 let activeNote = null
 let showResolved = false
@@ -2754,7 +2756,7 @@ function renderPins() {
     const size = box(node)
     for (const a of notesOf(node)) {
       if (a.status === 'resolved' && !showResolved) continue
-      const spot = pinSpots.get(a.id)
+      const spot = pinSpots.get(spotKey(node.id, a.id))
       const at = spot ?? a.element.point
       if (!at || at[0] < 0 || at[1] < 0 || at[0] > size.width || at[1] > size.height) continue
       el.append(h('div', {
@@ -2819,7 +2821,7 @@ function saveDraft(value) {
   if (isLive(node)) a.route = new URL(node.url).pathname
   // Shown at once; Swift writes it and sends the file's list back.
   annotations.push(a)
-  pinSpots.set(a.id, [x, y])
+  pinSpots.set(spotKey(node.id, a.id), [x, y])
   activeNote = a.id
   closeDraft()
   post('annotation', { action: 'add', id: a.id, annotation: { frame: a.frame, route: a.route, element: a.element, note } })
@@ -2873,7 +2875,7 @@ function flowOf(list) {
 function goToComment(a) {
   activeNote = a.id
   const node = canvas.nodes.find((n) => (n.type === 'file' || isLive(n)) && frameKey(n) === a.frame)
-  const at = pinSpots.get(a.id) ?? a.element.point
+  const at = (node && pinSpots.get(spotKey(node.id, a.id))) ?? a.element.point
   if (node && at && view) {
     if (isHidden(node)) { hiddenViewports.delete(viewportOf(node)); renderViewportButtons(); relayout() }
     const b = box(node) // where the frame is drawn, not where the file has it
