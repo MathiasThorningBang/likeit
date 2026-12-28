@@ -86,7 +86,14 @@ final class EditorController: NSObject, WKNavigationDelegate, WKScriptMessageHan
         webView.reload()
     }
 
-    private func baseHref(_ folder: URL) -> String { "mdfile://\(folder.path)/" }
+    /// Percent-encoded: a "#" or "?" in a folder's name would end the path.
+    private func baseHref(_ folder: URL) -> String {
+        var components = URLComponents()
+        components.scheme = "mdfile"
+        components.host = ""
+        components.path = folder.path + "/"
+        return components.string!
+    }
 
     private func applyBase(_ url: URL?) {
         guard let folder = url?.deletingLastPathComponent() else { return }
