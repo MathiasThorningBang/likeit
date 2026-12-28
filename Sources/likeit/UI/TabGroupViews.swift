@@ -110,7 +110,7 @@ struct GroupLabel: View {
                 .onChange(of: geo.size.width) { _, width in record(width) }
         })
         .help(group.isFolded ? "" : "Hide \(group.name)'s tabs. Right-click to edit the group")
-        .accessibilityLabel("\(group.name) group, \(group.docs.count) tabs")
+        .accessibilityLabel("\(group.name) group, \(group.docs.count) \(group.docs.count == 1 ? "tab" : "tabs")")
         .accessibilityHint(group.isFolded ? "Shows its tabs" : "Hides its tabs")
         .popover(isPresented: Binding(get: { isEditing }, set: { if !$0 && isEditing { ui.editing = nil } }), arrowEdge: .bottom) {
             GroupEditor(session: session, folder: group.folder, ui: ui)
