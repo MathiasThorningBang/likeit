@@ -266,7 +266,7 @@ final class PreviewNotes {
         return (text, sorted.count)
     }
 
-    /// The panel's accent and fonts come from Settings, as everywhere in the app.
+    /// The panel's accent and fonts come from Brand, as everywhere in the app.
     func script(theme: [String: String]) -> String {
         let config: [String: Any] = ["frame": frame, "folder": folder.path, "theme": theme]
         let json = String(data: try! JSONSerialization.data(withJSONObject: config), encoding: .utf8)!
