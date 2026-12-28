@@ -46,7 +46,7 @@ assets/             fonts, paintings from SMK, app screenshots, icons
   `@media (max-width: 720px)`. It contains `data-id` selectors too, so when you search a
   page by `data-id="…"` to insert markup, skip the `<style>` block.
 
-* Header and footer are copied into all four pages. Change them in every page.
+* Header and footer are copied into every page with a nav (six). Change them in every one.
 
 * Panels toggled with `hidden` need `[hidden] { display: none !important }`, because the
   inline `display: flex` wins otherwise.
@@ -58,8 +58,8 @@ assets/             fonts, paintings from SMK, app screenshots, icons
 * Write `likeit.canvas` with tabs, the whole file at once. Keep the user's `x`, `y`,
   `width` and `height`; put new frames in free space inside the right group.
 
-* A frame's height must fit its page at 1440 px. When a page grows, raise the node and
-  its group.
+* Nodes are viewport size (1440 × 900, 768 × 1024, 390 × 844). The board shows the whole
+  page, so never make a node taller to fit it.
 
 * A page or visual that is replaced moves to `screens/archive/` and its node leaves the
   board. Never delete screens.
@@ -81,8 +81,6 @@ Headless Chrome won't go narrower than about 500 px. For 390 px, load the page i
 * [ ] Body text at 16px or more, nothing below 12px
 
 * [ ] Every new animation has its `prefers-reduced-motion` rule
-
-* [ ] The frame on the board is tall enough for the page
 
 ## Annotations
 
