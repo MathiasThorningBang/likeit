@@ -2591,7 +2591,10 @@ function viewportMenuButton(url) {
 
 const samePage = (a, b) => pagePath(a) === pagePath(b)
 const pageFrames = (url) => canvas.nodes.filter((n) => isLive(n) && samePage(n.url, url))
-const groupOf = (frames) => canvas.nodes.find((g) => g.type === 'group' && frames.every((f) => contained(g).includes(f)))
+const groupsAround = (frames) => canvas.nodes.filter((g) => g.type === 'group' && frames.every((f) => contained(g).includes(f)))
+// The group made for a page, not one of the user's own that happens to hold its frames.
+const isPageGroup = (g, url) => g.label === new URL(url).pathname &&
+  contained(g).every((n) => n.type === 'group' || (isLive(n) && samePage(n.url, url)))
 
 function openViewportMenu(anchor, url) {
   closePicker()
@@ -2620,18 +2623,19 @@ function shiftRight(x, rect, dx, except) {
 function setPageViewport(url, key, on) {
   if (broken) return
   const frames = pageFrames(url)
-  const group = groupOf(frames)
-  const band = group ?? frames[0]
+  const groups = groupsAround(frames)
+  const band = groups[0] ?? frames[0]
   if (!on) {
     const gone = frames.find((n) => viewportOf(n) === key)
     if (!gone || frames.length === 1) return // the page's last frame stays
     const dx = gone.width + VIEWPORT_GAP
     canvas.nodes = canvas.nodes.filter((n) => n !== gone)
     canvas.edges = canvas.edges.filter((e) => e.fromNode !== gone.id && e.toNode !== gone.id)
-    if (group) group.width -= dx
-    shiftRight(gone.x + gone.width, band, -dx, group ? [group] : [])
-    // A group only when the page has more than one frame.
-    if (group && frames.length - 1 <= 1) canvas.nodes = canvas.nodes.filter((n) => n !== group)
+    const own = groups.find((g) => isPageGroup(g, url))
+    for (const g of groups) g.width -= dx
+    shiftRight(gone.x + gone.width, band, -dx, groups)
+    // A page group only when the page has more than one frame.
+    if (own && frames.length - 1 <= 1) canvas.nodes = canvas.nodes.filter((n) => n !== own)
   } else {
     if (frames.some((n) => viewportOf(n) === key)) return
     const order = VIEWPORTS.map(([k]) => k)
@@ -2639,11 +2643,11 @@ function setPageViewport(url, key, on) {
     const x = before.length ? Math.max(...before.map((n) => n.x + n.width)) + VIEWPORT_GAP : Math.min(...frames.map((n) => n.x))
     const [width, height] = VIEWPORT_SIZE[key]
     const dx = width + VIEWPORT_GAP
-    shiftRight(x, band, dx, group ? [group] : [])
+    shiftRight(x, band, dx, groups)
     const frame = { id: newId(), type: 'link', url: frames[0].url, x, y: Math.min(...frames.map((n) => n.y)), width, height }
     canvas.nodes.push(frame)
-    if (group) group.width += dx
-    else {
+    for (const g of groups) g.width += dx
+    if (!groups.length) {
       const all = [...frames, frame]
       const gx = Math.min(...all.map((n) => n.x)) - GROUP_PAD
       const gy = Math.min(...all.map((n) => n.y)) - GROUP_PAD
