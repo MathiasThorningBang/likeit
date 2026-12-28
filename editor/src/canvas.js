@@ -1736,7 +1736,7 @@ function restore(from, to) {
   cancelGesture()
   to.push(text)
   text = from.pop()
-  canvas = JSON.parse(text)
+  canvas = JSON.parse(text.trim() ? text : '{}')
   canvas.nodes ??= []
   canvas.edges ??= []
   select([...selection].filter((id) => nodeById(id)))
