@@ -100,7 +100,7 @@ export function notesList({
   // Gone, or taken by the agent while being edited: the note can't change any more.
   if (editing && !list.some((a) => a.id === editing.id && a.status !== 'working')) editing = null
   // Drawn again while typing: focus the textarea once it's back on the page.
-  if (editing && document.activeElement === editing.input) queueMicrotask(() => editing?.input.focus())
+  if (editing && editing.input.getRootNode().activeElement === editing.input) queueMicrotask(() => editing?.input.focus())
   if (!list.length) return h('section', { class: 'notes-list' }, h('p', { class: 'note' }, empty))
   const open = list.filter((a) => a.status !== 'resolved')
   const resolved = list.length - open.length
