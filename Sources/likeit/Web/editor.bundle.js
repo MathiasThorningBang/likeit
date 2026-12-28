@@ -1105,9 +1105,10 @@ l0,-`+(n+144)+`c-2,-159.3,-10,-310.7,-24,-454c-53.3,-528,-210,-949.7,
 //# sourceMappingURL=chart.umd.min.js.map
 
 };
-<\/script><script>// Theme runtime shared by \`\`\`html previews (sandboxed iframes, via the editor
-// bundle) and opened .html files (WKUserScript from Swift). Runs before any
-// page content; expects window.__mdTheme = { primary, fontBody, fontMono, fontFaces, fragment, canvas }.
+<\/script><script>// Theme runtime shared by \`\`\`html previews (sandboxed iframes, via the editor bundle) and
+// injected by Swift (PreviewRuntime) into .html files, the board and its frames, the board's
+// pictures and the image viewer. Runs before any page content; expects window.__mdTheme =
+// { primary, fontBody, fontMono, fontFaces, fragment, canvas, appTheme }.
 (() => {
   const theme = window.__mdTheme || {}
 
@@ -1123,9 +1124,7 @@ l0,-`+(n+144)+`c-2,-159.3,-10,-310.7,-24,-454c-53.3,-528,-210,-949.7,
     border: '#2e2e2e', blue: '#5b9bd5',
   }
 
-  const primary = theme.primary || '#2f6bff'
-  const fontBody = theme.fontBody || 'system-ui, sans-serif'
-  const fontMono = theme.fontMono || 'ui-monospace, monospace'
+  const { primary, fontBody, fontMono } = theme
   const vars = (t) => Object.entries(t).map(([k, v]) => \`--color-\${k}:\${v};\`).join('')
 
   // A live frame: a dev server's page (a Next.js app) on a board. Its own styles
@@ -1177,7 +1176,7 @@ l0,-`+(n+144)+`c-2,-159.3,-10,-310.7,-24,-454c-53.3,-528,-210,-949.7,
   const dark = matchMedia('(prefers-color-scheme: dark)')
   const tokens = dark.matches ? DARK : LIGHT
 
-  // Series colors: the accent first, then the other accent presets.
+  // Series colors: the accent first, then fixed hues.
   const palette = [...new Set([primary, tokens.blue, '#2f9e6b', '#e07a2e', '#7c5cd6',
     tokens['secondary-foreground']].map((c) => c.toLowerCase()))]
 
