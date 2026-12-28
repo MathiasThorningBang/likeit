@@ -163,14 +163,9 @@
     const fixed = new WeakSet() // style sheets done; a changed <style> gets a new one
     const fixRules = (rules) => {
       for (const rule of rules) {
+        // The whole text: a shorthand holding var() reads as '' property by property.
         const style = rule.style
-        if (style) {
-          for (let i = 0; i < style.length; i++) {
-            const prop = style[i]
-            const value = style.getPropertyValue(prop)
-            if (hasVh(value)) style.setProperty(prop, viewportValue(value), style.getPropertyPriority(prop))
-          }
-        }
+        if (style && hasVh(style.cssText)) style.cssText = viewportValue(style.cssText)
         if (rule.cssRules) fixRules(rule.cssRules)
       }
     }
