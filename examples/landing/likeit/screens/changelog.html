@@ -128,21 +128,6 @@
     </div>
   </footer>
 </div>
-<script>
-  // The toggle sets data-theme on <html>, which tokens.css prefers over the system's choice.
-  const root = document.documentElement
-  const dark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
-  const sync = () => {
-    root.dataset.theme = dark() ? 'dark' : 'light'
-    document.querySelector('[data-id="nav-theme"]').setAttribute('aria-pressed', String(dark()))
-  }
-  try { if (localStorage.theme) root.dataset.theme = localStorage.theme } catch {}
-  sync()
-  document.querySelector('[data-id="nav-theme"]').addEventListener('click', () => {
-    root.dataset.theme = dark() ? 'light' : 'dark'
-    try { localStorage.theme = root.dataset.theme } catch {}
-    sync()
-  })
-</script>
+<script src="../theme.js"></script>
 </body>
 </html>

@@ -505,17 +505,33 @@ Work through these steps and tell me briefly what you did after each one.
         <a data-id="footer-changelog" href="changelog.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Changelog</a>
         <a data-id="footer-privacy" href="privacy.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Privacy</a>
         <a data-id="footer-contact" href="contact.html" style="font-size: var(--text-sm); color: var(--color-text-muted); text-decoration: none">Contact</a>
+<script src="../theme.js"></script>
       </nav>
     </div>
   </footer>
 </div>
 <script>
-  // The toggle sets data-theme on <html>, which tokens.css prefers over the system's choice.
-  const root = document.documentElement
-  const dark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
-  const sync = () => {
-    root.dataset.theme = dark() ? 'dark' : 'light'
-    document.querySelector('[data-id="nav-theme"]').setAttribute('aria-pressed', String(dark()))
+  // A tab list: click or arrow keys select a tab. after() runs after each selection.
+  const tabList = (tabs, after) => {
+    const show = (tab, user) => {
+      tabs.forEach(t => {
+        const on = t === tab
+        t.setAttribute('aria-selected', on)
+        t.tabIndex = on ? 0 : -1
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on
+      })
+      after?.(tab, user)
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => show(t, true))
+      t.addEventListener('keydown', e => {
+        const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+        if (!d) return
+        const next = tabs[(i + d + tabs.length) % tabs.length]
+        show(next, true); next.focus()
+      })
+    })
+    return show
   }
   try { if (localStorage.theme) root.dataset.theme = localStorage.theme } catch {}
   sync()

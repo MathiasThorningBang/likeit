@@ -26,6 +26,7 @@ this file.
 likeit.canvas       the board: a welcome note and the group "Landing pages"
 tokens.css          every color, size, font, easing and duration
 motion.js           scroll entrances via data-motion attributes (MOTION.md)
+theme.js            the light/dark toggle in the nav
 screens/            one page per file; landing.html is the home page
 screens/archive/    earlier versions and variants (name, brand, manifesto visuals); not on the board
 assets/             fonts, paintings from SMK, app screenshots, icons
