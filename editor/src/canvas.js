@@ -133,6 +133,13 @@ window.setCanvas = ({ text: newText, path: newPath, folder: newFolder, files: ne
 // empty (its skeleton) or now is.
 window.reloadFile = (abs, info) => {
   files[abs] = info
+  // An .html file's text comes along only when it was changed outside the app: undo must
+  // not write old values over that. (Structure edits are checked by Swift.)
+  if (info.text) {
+    for (let i = editStack.length - 1; i >= 0; i--) {
+      if (editStack[i].path === abs && !editStack[i].structure) editStack.splice(i, 1)
+    }
+  }
   forgetPictures(abs)
   let rebuild = false
   for (const node of canvas.nodes) {
