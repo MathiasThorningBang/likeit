@@ -104,18 +104,7 @@ final class SessionModel: ObservableObject {
 
         let stored = UserDefaults.standard.data(forKey: Self.recentsDefaultsKey)
             .flatMap { try? JSONDecoder().decode([RecentFile].self, from: $0) } ?? []
-        // Folders were renamed from local-canvas to likeit: follow the rename, drop what's gone.
-        let revived = stored.compactMap { recent -> RecentFile? in
-            if FileManager.default.fileExists(atPath: recent.url.path) { return recent }
-            let components = recent.url.pathComponents.map { $0 == "local-canvas" ? "likeit" : $0 }
-            let moved = URL(fileURLWithPath: NSString.path(withComponents: components))
-            guard FileManager.default.fileExists(atPath: moved.path) else { return nil }
-            return RecentFile(url: moved, date: recent.date)
-        }
-        // A moved file can also have a newer entry under its new path; keep the first (newest).
-        recents = revived.reduce(into: [RecentFile]()) { result, recent in
-            if !result.contains(where: { $0.url == recent.url }) { result.append(recent) }
-        }
+        recents = stored.filter { FileManager.default.fileExists(atPath: $0.url.path) }
         persistRecents()
 
         // Agents edit open files on disk: one cheap modification-date check per file per second.
