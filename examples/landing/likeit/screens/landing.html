@@ -168,19 +168,15 @@ Work through these steps and tell me briefly what you did after each one.
    - Clone https://github.com/MathiasThorningBang/likeit into ~/Developer/likeit, or git pull if it&#x27;s already there.
    - Run ./build.sh in the clone. It builds and installs /Applications/likeit.app.
 
-2. Install the skill
-   - Copy skills/likeit-canvas from the clone to the folder you load skills from (~/.claude/skills/ for Claude Code).
-   - Read its SKILL.md. It explains the board, what I select and how to resolve my annotations.
+2. Install the skills and the command
+   - Run open -a likeit once. The app installs its skills (likeit-setup, likeit-canvas and more) and the likeit command (~/.local/bin/likeit).
+   - If you load skills from another folder, copy them there from ~/.agents/skills.
 
 3. Ask me where the designs should live
-   - In this repo (design/, committed next to the code), or in a separate folder of their own. Don&#x27;t decide for me.
+   - In this repo (likeit/, committed next to the code), or in a separate folder of their own. Don&#x27;t decide for me.
 
 4. Create the board
-   design/&lt;name&gt;/
-     &lt;name&gt;.canvas    the board (JSON Canvas)
-     tokens.css       copy of the skill&#x27;s tokens.css, adjusted to this project&#x27;s colors, fonts and radius
-     screens/         one HTML file per screen
-     assets/          images and local fonts
+   - Follow the likeit-setup skill in the folder I chose. It runs likeit init, which makes likeit/ with a board, tokens.css, DESIGN.md, MOTION.md, AGENTS.md and screens/, and fits them to this project.
 
 5. Write DESIGN.md and MOTION.md next to the board
    - DESIGN.md: the visual system as rules. Concept, colors and type with token names, spacing, layout, components, imagery, do&#x27;s and don&#x27;ts.
@@ -191,8 +187,8 @@ Work through these steps and tell me briefly what you did after each one.
    - Add a short Design section to AGENTS.md (and CLAUDE.md if there is one): new UI is explored on the likeit board before it goes into production code, read DESIGN.md and MOTION.md before any UI work, and resolve open annotations in .design/annotations.json.
 
 7. Show me
-   - Put one first screen on the board and open it with open -a likeit design/&lt;name&gt;/&lt;name&gt;.canvas.
-   - If this is a Next.js project, also read localhost.md in the skill. The board can show the running dev server&#x27;s pages as live frames.</pre>
+   - Put one first screen on the board and open it with likeit open.
+   - If this is a Next.js project, also read localhost.md in the likeit-canvas skill. The board can show the running dev server&#x27;s pages as live frames.</pre>
         </div>
       </div>
       <p data-id="mock-credit" style="padding-top: var(--space-3); font-size: var(--text-xs); color: var(--color-text-subtle); text-align: right">Behind it: C.W. Eckersberg, <a data-id="mock-credit-link" href="https://open.smk.dk/artwork/image/KMS8579" style="color: inherit">Study of Clouds over the Sound</a>, 1826. SMK, public domain.</p>
