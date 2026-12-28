@@ -365,6 +365,7 @@
         id: el.getAttribute('data-id'),
         tag: el.tagName.toLowerCase(),
         ancestors,
+        display: cs.display,
         style: parseStyle(el.lkStyle ?? el.getAttribute('style') ?? ''),
         inherited: {
           color: cs.color, fontFamily: cs.fontFamily, fontSize: cs.fontSize,

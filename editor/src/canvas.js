@@ -136,7 +136,7 @@ window.reloadFile = (abs, info) => {
   files[abs] = info
   // An .html file's text comes along only when it was changed outside the app: undo must
   // not write old values over that. (Structure edits are checked by Swift.)
-  if (info.text) {
+  if (info.text && !info.own) {
     for (let i = editStack.length - 1; i >= 0; i--) {
       if (editStack[i].path === abs && !editStack[i].structure) editStack.splice(i, 1)
     }
@@ -1780,6 +1780,14 @@ function frameOf(node) {
   return { node, iframe, live, path: live || !node.file ? null : resolve(node.file) }
 }
 
+// Other frames of the same page show an edit too: the file they'd reload from is likeit's own.
+function sendToOthers(frame, message) {
+  for (const node of canvas.nodes) {
+    if (node.type !== 'file' || node.id === frame.node.id || resolve(node.file) !== frame.path) continue
+    frameSend(frameOf(node), message)
+  }
+}
+
 function enteredFrame() {
   const node = entered && nodeById(entered)
   const frame = node ? frameOf(node) : null
@@ -1886,8 +1894,8 @@ const BORDER_LONGHANDS = ['border-color', 'border-width']
 
 // Shows one style on an element in the frame. Removing a border longhand there also takes
 // what the `border` shorthand in `style` gave it, so that is set again.
-function showStyle(frame, id, prop, value, style) {
-  const send = (p, v) => frameSend(frame, { mdApplyStyle: { id, prop: p, value: v } })
+function showStyle(frame, id, prop, value, style, to = (message) => frameSend(frame, message)) {
+  const send = (p, v) => to({ mdApplyStyle: { id, prop: p, value: v } })
   send(prop, value)
   if (value != null || !BORDER_LONGHANDS.includes(prop) || !style?.border) return
   send('border', style.border)
@@ -1899,7 +1907,7 @@ function showStyle(frame, id, prop, value, style) {
 function applyStyle(frame, id, changes) {
   const style = selected?.id === id && entered === frame.node.id ? selected.style : null
   for (const [prop, value] of Object.entries(changes)) {
-    showStyle(frame, id, prop, value, style)
+    showStyle(frame, id, prop, value, style, (message) => { frameSend(frame, message); sendToOthers(frame, message) })
     if (!style) continue
     if (value == null) delete style[prop]
     else style[prop] = value
@@ -1925,6 +1933,7 @@ function textEdited({ id, text, before }) {
   const frame = enteredFrame()
   if (!frame || text === before) return
   pushEdit({ path: frame.path, id, text: before })
+  sendToOthers(frame, { mdApplyText: { id, text } })
   if (selected?.id === id) selected.text = text
   post('editFrame', { path: frame.path, id, text })
   pictureEdited(frame.path)
@@ -1950,6 +1959,7 @@ function undoEdit(frame, edit) {
   if (edit.structure) { post('editStructure', { path: edit.path, action: 'undo' }); return }
   if ('text' in edit) {
     frameSend(frame, { mdApplyText: { id: edit.id, text: edit.text } })
+    sendToOthers(frame, { mdApplyText: { id: edit.id, text: edit.text } })
     if (selected?.id === edit.id) selected.text = edit.text
     post('editFrame', { path: edit.path, id: edit.id, text: edit.text })
     pictureEdited(edit.path)
@@ -2722,7 +2732,7 @@ const toCopy = () => notesToCopy(annotations, picked)
 // ⇧⌘C, and plain ⌘C while annotating; selected text stays the system's to copy.
 const textSelected = () => !!String(getSelection() ?? '')
 function copyNotes() {
-  if (toCopy().length) copyForAgent(toCopy(), document.querySelector('#props .copy'))
+  if (toCopy().length) copyForAgent(toCopy(), document.querySelector('#props .notes-list .copy'))
 }
 
 // Open notes on markdown files in the same annotations.json, for Copy all: { count, files }.
