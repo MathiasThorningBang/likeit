@@ -1450,11 +1450,12 @@ function rectFrom(a, b) {
   return { x: Math.round(x), y: Math.round(y), width: Math.round(Math.abs(b.x - a.x)), height: Math.round(Math.abs(b.y - a.y)) }
 }
 
-// Marquee: nodes it touches, but groups only when they're fully inside.
+// Marquee: nodes it touches, but groups only when they're fully inside. As drawn: a hidden
+// node can't be selected.
 function inRect(r) {
-  return canvas.nodes.filter((n) => n.type === 'group'
-    ? n.x >= r.x && n.y >= r.y && n.x + n.width <= r.x + r.width && n.y + n.height <= r.y + r.height
-    : ((b) => b.x < r.x + r.width && b.x + b.width > r.x && b.y < r.y + r.height && b.y + b.height > r.y)(box(n)))
+  return canvas.nodes.filter((n) => boxes.has(n.id) && ((b) => n.type === 'group'
+    ? b.x >= r.x && b.y >= r.y && b.x + b.width <= r.x + r.width && b.y + b.height <= r.y + r.height
+    : b.x < r.x + r.width && b.x + b.width > r.x && b.y < r.y + r.height && b.y + b.height > r.y)(box(n)))
 }
 
 // MARK: Groups
