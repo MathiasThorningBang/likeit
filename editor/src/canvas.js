@@ -76,6 +76,8 @@ const prettyName = (p) => {
 }
 const dirname = (p) => p.slice(0, p.lastIndexOf('/')) || '/'
 const basename = (p) => p.slice(p.lastIndexOf('/') + 1)
+// A link's %20 and the like decoded; a lone % (`50%-off.png`) is part of the name.
+const decodePath = (p) => p.replace(/(?:%[\da-f]{2})+/gi, (run) => { try { return decodeURI(run) } catch { return run } })
 
 function fileURL(abs) {
   const version = files[abs]?.version ?? 0
@@ -739,7 +741,7 @@ function markdown(source, base, file = null) {
   }
   for (const img of el.querySelectorAll('img[src]')) {
     const src = img.getAttribute('src')
-    if (!/^[a-z]+:/i.test(src)) img.src = fileURL(resolve(decodeURI(src), base))
+    if (!/^[a-z]+:/i.test(src)) img.src = fileURL(resolve(decodePath(src), base))
   }
   for (const a of el.querySelectorAll('a[href]')) a.dataset.base = base
   // ```mermaid becomes its diagram, as in the tab. Other fenced code stays code.
@@ -2891,7 +2893,7 @@ viewport.addEventListener('click', (e) => {
   const href = a.getAttribute('href')
   if (/^(https?|mailto):/i.test(href)) post('openLink', href)
   else if (!/^[a-z]+:/i.test(href) && !href.startsWith('#')) {
-    post('openFile', resolve(decodeURI(href.split('#')[0]), a.dataset.base))
+    post('openFile', resolve(decodePath(href.split('#')[0]), a.dataset.base))
   }
 })
 
