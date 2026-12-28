@@ -126,7 +126,8 @@ enum BoardProjects {
             recents.first { $0.url.standardizedFileURL == url.standardizedFileURL }?.date
         }
         let inside = recents.filter { $0.url.path.hasPrefix(root.path + "/") }.map(\.date)
-        let boards = files.filter { $0.deletingLastPathComponent().standardizedFileURL == root && FolderScanner.isCanvas($0) }
+        // isCanvas first: standardizing a URL is slow, and only the boards need it.
+        let boards = files.filter { FolderScanner.isCanvas($0) && $0.deletingLastPathComponent().standardizedFileURL == root }
             .sorted { (used($0) ?? .distantPast) > (used($1) ?? .distantPast) }
         let lastUsed = inside.max() ?? boards.compactMap {
             try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
