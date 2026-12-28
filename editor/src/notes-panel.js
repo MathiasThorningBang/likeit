@@ -192,6 +192,30 @@ export function showButton(count, onShow, title = 'Show annotations') {
   return button
 }
 
+// Notes as a prompt: where each one is, and how to mark it done, so the next copy skips it.
+export function agentPrompt(list, folder) {
+  const lines = list.map((a) => {
+    const parts = [a.route ?? a.frame]
+    if (a.file && a.file !== a.frame) parts.push(a.file) // an .html frame is its own file
+    if (a.element?.dataId) parts.push(`[data-id="${a.element.dataId}"]`)
+    if (a.element?.components?.length) parts.push(a.element.components.join(' › '))
+    if (a.element?.text) parts.push(`"${shorten(a.element.text)}"`)
+    return `${a.n}. ${parts.join(' · ')}\n   ${a.note}`
+  })
+  // Say only what the lines carry: React components come from live frames.
+  const where = list.some((a) => a.element?.components?.length)
+    ? 'the page, its file, the React components around the element and its text'
+    : 'the file, the element\'s data-id and its text'
+  const one = list.length === 1
+  return {
+    text: `Fix ${one ? `annotation ${list[0].n}` : 'these annotations'} from ${folder}/.design/annotations.json ` +
+      `(id: ${list.map((a) => a.id).join(', ')}). Each has ${where}. ` +
+      'When one is done, set its "status" to "resolved", "resolvedBy" to "agent" and add a short "reply" ' +
+      'saying what you changed.\n\n' + lines.join('\n'),
+    toast: one ? `Annotation ${list[0].n} copied for your agent` : `${list.length} annotations copied for your agent`,
+  }
+}
+
 // The copy button says it worked for a moment, keeping its width.
 export function flashCopied(button) {
   if (!button) return

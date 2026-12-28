@@ -1,6 +1,6 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { h, notesList, panelTabs, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase } from './notes-panel.js'
+import { h, notesList, panelTabs, agentPrompt, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase } from './notes-panel.js'
 import './notes-panel.css'
 
 // likeit design tokens: fonts, bundled offline via esbuild dataurl loader
@@ -2851,27 +2851,10 @@ function saveDraft(value) {
 const whereOf = (a) => [a.route ?? a.frame, a.element?.components?.filter((c) => c !== 'LinkComponent').at(-1)]
   .filter(Boolean).join(' · ')
 
-// Comments as a prompt: where each one is, and how to mark it done, so the next copy skips it.
+// The board also says how its annotated frames connect.
 function copyForAgent(list, button) {
-  const short = (text) => (text.length > 80 ? `${text.slice(0, 79)}…` : text)
-  const lines = list.map((a) => {
-    const parts = [a.route ?? a.frame]
-    if (a.file && a.file !== a.frame) parts.push(a.file) // an .html frame is its own file
-    if (a.element?.dataId) parts.push(`[data-id="${a.element.dataId}"]`)
-    if (a.element?.components?.length) parts.push(a.element.components.join(' › '))
-    if (a.element?.text) parts.push(`"${short(a.element.text)}"`)
-    return `${a.n}. ${parts.join(' · ')}\n   ${a.note}`
-  })
-  // Say only what the lines carry: React components come from live frames.
-  const where = list.some((a) => a.element?.components?.length)
-    ? 'the page, its file, the React components around the element and its text'
-    : 'the file, the element\'s data-id and its text'
-  const what = list.length === 1 ? `annotation ${list[0].n}` : 'these annotations'
-  const text = `Fix ${what} from ${folder}/.design/annotations.json (id: ${list.map((a) => a.id).join(', ')}). ` +
-    `Each has ${where}. ` +
-    'When one is done, set its "status" to "resolved", "resolvedBy" to "agent" and add a short "reply" ' +
-    'saying what you changed.\n\n' + lines.join('\n') + flowOf(list)
-  post('copyText', { text, agent: true, toast: list.length === 1 ? `Annotation ${list[0].n} copied for your agent` : `${list.length} annotations copied for your agent` })
+  const { text, toast } = agentPrompt(list, folder)
+  post('copyText', { text: text + flowOf(list), agent: true, toast })
   flashCopied(button)
 }
 

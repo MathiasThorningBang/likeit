@@ -7,7 +7,7 @@
 // then annotated. Reload (⌘R) sits beside Annotate.
 // Expects window.__likeitNotes = { frame, folder, theme } and gets the list through
 // likeitNotes.set(list). Swift assigns id, n and dates and writes the file.
-import { h, notesList, notesPanel, showButton, draftCard, pick, toCopy, shorten, flashCopied, copyable, pulsePhase } from './notes-panel.js'
+import { h, notesList, notesPanel, showButton, draftCard, pick, toCopy, shorten, agentPrompt, flashCopied, copyable, pulsePhase } from './notes-panel.js'
 import panelCSS from './notes-panel.css'
 
 (() => {
@@ -176,18 +176,7 @@ import panelCSS from './notes-panel.css'
   // The board's Copy for agent, for the picked or open notes of this page.
   function copyForAgent(list, button) {
     if (!list.length) return
-    const lines = list.map((note) => {
-      const parts = [note.frame]
-      if (note.element?.dataId) parts.push(`[data-id="${note.element.dataId}"]`)
-      if (note.element?.text) parts.push(`"${shorten(note.element.text)}"`)
-      return `${note.n}. ${parts.join(' · ')}\n   ${note.note}`
-    })
-    const what = list.length === 1 ? `annotation ${list[0].n}` : 'these annotations'
-    const text = `Fix ${what} from ${config.folder}/.design/annotations.json (id: ${list.map((n) => n.id).join(', ')}). ` +
-      'Each has the file, the element\'s data-id and its text. ' +
-      'When one is done, set its "status" to "resolved", "resolvedBy" to "agent" and add a short "reply" ' +
-      'saying what you changed.\n\n' + lines.join('\n')
-    post({ action: 'copy', text, toast: list.length === 1 ? `Annotation ${list[0].n} copied for your agent` : `${list.length} annotations copied for your agent` })
+    post({ action: 'copy', ...agentPrompt(list, config.folder) })
     flashCopied(button)
   }
 
