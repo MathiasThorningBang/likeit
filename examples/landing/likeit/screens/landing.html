@@ -22,6 +22,7 @@
   [data-id="hero-github"], [data-id="nav-github"] { transition: transform 160ms var(--ease-out); }
   [data-id="hero-github"]:active, [data-id="nav-github"]:active { transform: scale(0.97); }
   [data-id="nav-theme-knob"] { transition: transform 240ms var(--ease-out); }
+  @media (prefers-reduced-motion: reduce) { [data-id="nav-theme-knob"] { transition: none; } }
   [data-id="nav-theme-moon"] { display: none; }
   :root[data-theme="dark"] [data-id="nav-theme-knob"] { transform: translateX(22px); }
   :root[data-theme="dark"] [data-id="nav-theme-sun"] { display: none; }
@@ -78,6 +79,7 @@
     [data-id^="next-tab-"] { flex-shrink: 0; padding: 0 var(--space-3) !important; white-space: nowrap; }
     [data-id^="next-stage-"] { padding: var(--space-6) var(--space-4) 0 !important; }
     [data-id="mock-terminal"] { position: static !important; width: auto !important; margin-top: var(--space-4); }
+    [data-id="footer-links"] { flex-wrap: wrap; row-gap: var(--space-2) !important; }
     [data-id="mock-stage"] { padding: var(--space-4) !important; }
     [data-id="nav-inner"] { display: flex !important; justify-content: space-between; }
   }

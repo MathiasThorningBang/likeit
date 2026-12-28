@@ -11,6 +11,7 @@
   [data-id="nav-github"], [data-id="skill-install-copy"] { transition: transform 160ms var(--ease-out); }
   [data-id="nav-github"]:active, [data-id="skill-install-copy"]:active { transform: scale(0.97); }
   [data-id="nav-theme-knob"] { transition: transform 240ms var(--ease-out); }
+  @media (prefers-reduced-motion: reduce) { [data-id="nav-theme-knob"] { transition: none; } }
   [data-id="nav-theme-moon"] { display: none; }
   :root[data-theme="dark"] [data-id="nav-theme-knob"] { transform: translateX(22px); }
   :root[data-theme="dark"] [data-id="nav-theme-sun"] { display: none; }
@@ -29,6 +30,7 @@
   @media (max-width: 720px) {
     [data-id="nav-links"], [data-id="nav-github-text"] { display: none !important; }
     [data-id="nav-inner"] { display: flex !important; justify-content: space-between; }
+    [data-id="footer-links"] { flex-wrap: wrap; row-gap: var(--space-2) !important; }
     [data-id="log-title"] { font-size: var(--text-5xl) !important; }
     [data-id^="log-"][data-id$="-body"] { gap: var(--space-3) !important; }
     article[data-id^="log-"] { grid-template-columns: 1fr !important; gap: var(--space-3) !important; padding: var(--space-8) 0 !important; }
