@@ -58,7 +58,8 @@ const LABEL = 28 // room above frames for their label
 
 // MARK: Paths
 
-function resolve(file, base = folder) {
+// A file node an agent wrote without `file` must not stop the board from drawing.
+function resolve(file = '', base = folder) {
   const parts = (file.startsWith('/') ? file : `${base}/${file}`).split('/')
   const out = []
   for (const part of parts) {
