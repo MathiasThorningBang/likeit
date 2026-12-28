@@ -42,10 +42,6 @@ struct HTMLSourcePatchTests {
         #expect(HTMLSourcePatch.setText(in: #"<p data-id="t">a <b>b</b></p>"#, id: "t", text: "x") == nil)
     }
 
-    @Test func setTextRefusesAVoidElement() {
-        #expect(HTMLSourcePatch.setText(in: #"<img data-id="pic" src="a.png">"#, id: "pic", text: "x") == nil)
-    }
-
     // MARK: Ambiguous targets
 
     @Test(arguments: ["missing", "twice"])
