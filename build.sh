@@ -129,8 +129,7 @@ IDENTITY="likeit Local Signing"
 security find-identity -p codesigning | grep -q "\"$IDENTITY\"" || IDENTITY=-
 codesign --force --deep --sign "$IDENTITY" "$APP"
 
-# The app was called LocalCanvas before it became likeit.
-rm -rf /Applications/LocalCanvas.app /Applications/likeit.app
+rm -rf /Applications/likeit.app
 mv "$APP" /Applications/
 
 # Refresh LaunchServices so Finder picks up the document types. The build copy is moved,

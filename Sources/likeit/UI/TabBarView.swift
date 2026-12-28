@@ -233,24 +233,6 @@ private struct Clickable: ViewModifier {
     }
 }
 
-/// The active tab takes the content color and merges with the page below it;
-/// the others sit on the bar with a 1 px separator on their leading edge.
-private struct TabChrome: ViewModifier {
-    let isActive: Bool
-    let isHovered: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .frame(maxHeight: .infinity)
-            .background(isActive ? Theme.background : (isHovered ? Theme.foreground.opacity(0.04) : .clear))
-            .overlay(alignment: .leading) {
-                if !isActive {
-                    Rectangle().fill(Theme.border).frame(width: 1)
-                }
-            }
-    }
-}
-
 private struct HomeTab: View {
     let isActive: Bool
     let action: () -> Void
@@ -265,7 +247,13 @@ private struct HomeTab: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .modifier(TabChrome(isActive: isActive, isHovered: hover.isHovered))
+        // Active, it merges with the page below; otherwise a 1 px separator on its leading edge.
+        .background(isActive ? Theme.background : (hover.isHovered ? Theme.foreground.opacity(0.04) : .clear))
+        .overlay(alignment: .leading) {
+            if !isActive {
+                Rectangle().fill(Theme.border).frame(width: 1)
+            }
+        }
         .onHover { hover.isHovered = $0 }
         .help("Home (⌘⇧H)")
         .accessibilityLabel("Home")

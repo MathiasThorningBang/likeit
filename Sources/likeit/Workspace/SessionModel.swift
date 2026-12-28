@@ -104,18 +104,7 @@ final class SessionModel: ObservableObject {
 
         let stored = UserDefaults.standard.data(forKey: Self.recentsDefaultsKey)
             .flatMap { try? JSONDecoder().decode([RecentFile].self, from: $0) } ?? []
-        // Folders were renamed from local-canvas to likeit: follow the rename, drop what's gone.
-        let revived = stored.compactMap { recent -> RecentFile? in
-            if FileManager.default.fileExists(atPath: recent.url.path) { return recent }
-            let components = recent.url.pathComponents.map { $0 == "local-canvas" ? "likeit" : $0 }
-            let moved = URL(fileURLWithPath: NSString.path(withComponents: components))
-            guard FileManager.default.fileExists(atPath: moved.path) else { return nil }
-            return RecentFile(url: moved, date: recent.date)
-        }
-        // A moved file can also have a newer entry under its new path; keep the first (newest).
-        recents = revived.reduce(into: [RecentFile]()) { result, recent in
-            if !result.contains(where: { $0.url == recent.url }) { result.append(recent) }
-        }
+        recents = stored.filter { FileManager.default.fileExists(atPath: $0.url.path) }
         persistRecents()
 
         // Agents edit open files on disk: one cheap modification-date check per file per second.
@@ -135,9 +124,7 @@ final class SessionModel: ObservableObject {
         persistProjects()
     }
 
-    /// Most-recently-opened project goes to the top. Called for opens from
-    /// outside the app (Finder, ⌘O, drag) — clicks on the home tab deliberately don't
-    /// reorder, so groups stay put while you browse them.
+    /// The most recently opened project goes first; the first is the save panel's default folder.
     func bumpProject(_ folder: URL) {
         let key = canonical(folder)
         guard let index = projects.firstIndex(where: { $0.folderURL == key }), index != 0 else { return }
@@ -237,7 +224,6 @@ final class SessionModel: ObservableObject {
     /// Flushes the current document, then shows `doc` in its tab.
     func focus(_ doc: OpenDocument) {
         activeDoc?.flush()
-        showSettings = false
         activate(doc)
     }
 

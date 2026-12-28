@@ -1,6 +1,6 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { h, notesList, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase } from './notes-panel.js'
+import { h, notesList, panelTabs, agentPrompt, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase } from './notes-panel.js'
 import './notes-panel.css'
 
 // likeit design tokens: fonts, bundled offline via esbuild dataurl loader
@@ -12,7 +12,7 @@ import '@fontsource/geist-mono/400.css'
 
 // A JSON Canvas (jsoncanvas.org) on a pan/zoom surface. Swift owns the file:
 // it sends the text with setCanvas and gets the new JSON back (contentChanged)
-// when a node is moved or resized. Unknown fields survive, since the parsed
+// after a change on the board. Unknown fields survive, since the parsed
 // object is edited in place.
 
 const viewport = document.getElementById('viewport')
@@ -32,7 +32,7 @@ let canvas = { nodes: [], edges: [] }
 let text = '' // the file as last received or sent, so nothing is echoed back
 let path = ''
 let folder = ''
-let files = {} // absolute path -> { version, text? }
+let files = {} // absolute path -> { version, text?, empty? }
 let view = null // { x, y, z }: screen = world * z + (x, y)
 let selection = new Set() // node ids; a single selected card is live (it scrolls)
 let entered = null // id of the frame in edit mode (double-clicked), or null
@@ -194,7 +194,6 @@ function showSnapshot(node, img) {
 // (the image keeps its file).
 const SMALL_PIXELS = 500_000 // smallPixels in FrameSnapshotter
 function showPicture(node, img, near = view && placement(node).near) {
-  if (!img) return
   const file = snapshots.get(img.dataset.key) ?? img.dataset.file
   if (!file) return
   img.dataset.file = file
@@ -298,7 +297,7 @@ window.addFiles = (dropped, px, py) => {
       const scale = Math.min(1, 480 / width) // images: natural size, at most 480 wide
       size = [Math.round(width * scale), Math.round(height * scale)]
     }
-    const id = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+    const id = newId()
     canvas.nodes.push({ id, type: 'file', file, x, y, width: size[0], height: size[1] })
     x += size[0] + 40
   }
@@ -321,7 +320,7 @@ const colorVar = (color) =>
 function nodeKey(node) {
   const file = node.type === 'file' ? resolve(node.file) : null
   return JSON.stringify([node.type, file, file && files[file]?.version, node.text, node.url,
-    node.label, node.color, node.subpath])
+    node.label, node.color])
 }
 
 function render() {
@@ -532,20 +531,19 @@ function createNode(node) {
   el.append(body)
 
   if (node.type === 'group') {
-    el.classList.add('has-label')
     el.append(label(node.label || 'Group'), palette())
   } else if (node.type === 'file') {
     const abs = resolve(node.file)
     if (/\.html?$/i.test(abs) && files[abs]?.empty) {
       // Not written yet: the agent puts the node on the board first.
-      el.classList.add('frame', 'has-label', 'building')
+      el.classList.add('frame', 'building')
       body.innerHTML = '<div class="skeleton"><div class="sk-bar"><i></i><i></i></div>' +
         '<div class="sk-hero"><i></i><i></i></div><div class="sk-cards"><i></i><i></i><i></i></div></div>' +
         '<p class="sk-note">Agent is building…</p>'
       el.append(label(prettyName(abs), true, 'Page'))
     } else if (/\.html?$/i.test(abs)) {
       // A picture of the page until it's live: then it gets the page itself (ensurePage).
-      el.classList.add('frame', 'has-label', 'still')
+      el.classList.add('frame', 'still')
       const still = document.createElement('img')
       still.className = 'still-image'
       still.decoding = 'async'
@@ -564,16 +562,16 @@ function createNode(node) {
       img.draggable = false
       body.append(img)
     } else if (/\.md$/i.test(abs)) {
-      el.classList.add('card', 'has-label')
+      el.classList.add('card')
       body.append(markdown(files[abs]?.text ?? '', dirname(abs), abs))
       el.append(label(prettyName(abs), false, 'MD'))
     } else {
-      el.classList.add('card', 'has-label')
+      el.classList.add('card')
       body.textContent = basename(abs)
       el.append(label(basename(abs)))
     }
   } else if (isLive(node)) {
-    el.classList.add('frame', 'has-label')
+    el.classList.add('frame')
     const frame = document.createElement('iframe')
     // Same origin as the dev server, not the canvas page: the app gets its storage
     // and cookies, and still can't reach the board or Swift.
@@ -631,7 +629,7 @@ let browsing = new Set() // origin + path, without a trailing slash
 const pagePath = (url) => {
   try {
     const u = new URL(url)
-    return u.origin + (u.pathname.replace(/\/+$/, '') || '')
+    return u.origin + u.pathname.replace(/\/+$/, '')
   } catch { return null }
 }
 window.setBrowsing = (urls) => {
@@ -699,7 +697,7 @@ addEventListener('message', (e) => {
     iframe.contentWindow.postMessage({ mdViewport: Math.round(node.height) }, '*')
     syncFrame(node)
   } else if (data.mdLiveHeight) {
-    if (isLive(node) || node.type === 'file') setLiveHeight(node, data.mdLiveHeight)
+    setLiveHeight(node, data.mdLiveHeight)
   } else if (data.mdStale) {
     elements.get(node.id).el.remove()
     elements.delete(node.id)
@@ -770,7 +768,7 @@ function markdown(source, base, file = null) {
   const el = document.createElement('div')
   el.className = 'markdown'
   // YAML front matter isn't shown on the card (marked would make a heading of it)
-  const html = (md) => DOMPurify.sanitize(marked.parse(md.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '')))
+  const html = (md) => DOMPurify.sanitize(marked.parse(md.replace(FRONT_MATTER, '')))
   el.innerHTML = html(source)
   if (file) {
     el.dataset.file = file
@@ -996,7 +994,6 @@ function removeEdge() {
   selectedEdge = null
   renderEdges()
   commit()
-  reportSelection()
 }
 
 function editEdgeLabel(edge) {
@@ -1013,7 +1010,6 @@ function editEdgeLabel(edge) {
       if (value) current.label = value
       else delete current.label
       commit()
-      reportSelection()
     }
     renderEdges()
   })
@@ -1186,7 +1182,7 @@ function placement(node) {
 // view change, relayout and render.
 function updateStill() {
   if (!view) return
-  const pages = [] // .html frames: { node, el, near, distance }
+  const pages = [] // .html frames: { node, el, ...placement(node) }
   for (const node of canvas.nodes) {
     const el = elements.get(node.id)?.el
     if (!el?.classList.contains('frame') || el.classList.contains('building')) continue
@@ -1403,7 +1399,7 @@ addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase()
   if (key === 'c' && (e.shiftKey || (annotating && !textSelected()))) copyNotes()
   else if (key === 'z') history(e.shiftKey)
-  else if (key === 'g' && e.shiftKey) removeGroups()
+  else if (key === 'g' && e.shiftKey) removeNodes((n) => n.type === 'group')
   else if (key === 'g') groupSelection()
   else if (!zoomKey(key)) return
   e.preventDefault()
@@ -1451,11 +1447,11 @@ function updateSelection() {
 
 const nodeById = (id) => canvas.nodes.find((n) => n.id === id)
 
+const within = (n, r) => n.x >= r.x && n.y >= r.y && n.x + n.width <= r.x + r.width && n.y + n.height <= r.y + r.height
+
 // Groups take the nodes inside them along.
 function contained(group) {
-  return canvas.nodes.filter((n) => n !== group &&
-    n.x >= group.x && n.y >= group.y &&
-    n.x + n.width <= group.x + group.width && n.y + n.height <= group.y + group.height)
+  return canvas.nodes.filter((n) => n !== group && within(n, group))
 }
 
 // Screen to board: where the board starts on screen.
@@ -1471,7 +1467,7 @@ function rectFrom(a, b) {
 // node can't be selected.
 function inRect(r) {
   return canvas.nodes.filter((n) => boxes.has(n.id) && ((b) => n.type === 'group'
-    ? b.x >= r.x && b.y >= r.y && b.x + b.width <= r.x + r.width && b.y + b.height <= r.y + r.height
+    ? within(b, r)
     : b.x < r.x + r.width && b.x + b.width > r.x && b.y < r.y + r.height && b.y + b.height > r.y)(box(n)))
 }
 
@@ -1484,11 +1480,15 @@ const GROUP_PAD = 40
 function groupSelection() {
   const nodes = canvas.nodes.filter((n) => selection.has(n.id))
   if (!nodes.length || broken) return
+  addGroup(groupAround(nodes))
+}
+
+function groupAround(nodes) {
   const x = Math.min(...nodes.map((n) => n.x)) - GROUP_PAD
   const y = Math.min(...nodes.map((n) => n.y)) - GROUP_PAD
   const width = Math.max(...nodes.map((n) => n.x + n.width)) + GROUP_PAD - x
   const height = Math.max(...nodes.map((n) => n.y + n.height)) + GROUP_PAD - y
-  addGroup({ x, y, width, height })
+  return { x, y, width, height }
 }
 
 function addGroup(rect) {
@@ -1500,22 +1500,11 @@ function addGroup(rect) {
   rename(group)
 }
 
-// Delete / ⌘⇧G: removes the selected groups' frames, never what's inside.
-function removeGroups() {
-  const ids = new Set(canvas.nodes.filter((n) => n.type === 'group' && selection.has(n.id)).map((n) => n.id))
-  if (!ids.size || broken) return false
-  canvas.nodes = canvas.nodes.filter((n) => !ids.has(n.id))
-  canvas.edges = canvas.edges.filter((e) => !ids.has(e.fromNode) && !ids.has(e.toNode))
-  select([])
-  render()
-  commit()
-  return true
-}
-
 // ⌫ on the board: the selected frames, cards and groups leave the board, with their
-// edges. Files stay on disk, and ⌘Z brings the nodes back. A group's nodes stay.
-function removeNodes() {
-  const ids = new Set(canvas.nodes.filter((n) => selection.has(n.id)).map((n) => n.id))
+// edges. Files stay on disk, and ⌘Z brings the nodes back. A group's nodes stay. ⌘⇧G
+// takes only the selected groups.
+function removeNodes(only = () => true) {
+  const ids = new Set(canvas.nodes.filter((n) => selection.has(n.id) && only(n)).map((n) => n.id))
   if (!ids.size || broken) return false
   canvas.nodes = canvas.nodes.filter((n) => !ids.has(n.id))
   canvas.edges = canvas.edges.filter((e) => !ids.has(e.fromNode) && !ids.has(e.toNode))
@@ -1986,14 +1975,6 @@ const swatch = (color) => {
 const section = (title, ...children) => h('section', {}, h('h4', {}, title), children)
 const row = (label, control) => h('div', { class: 'row-label' }, h('span', {}, label), control)
 
-// The token family a property takes its values from.
-const FAMILY = {
-  gap: 'space', padding: 'space', width: 'space', height: 'space',
-  'min-width': 'space', 'max-width': 'space', 'min-height': 'space', 'max-height': 'space',
-  color: 'color', background: 'color', 'background-color': 'color', 'border-color': 'color',
-  'font-family': 'font', 'font-size': 'text', 'font-weight': 'weight', 'line-height': 'leading',
-  'border-radius': 'radius', 'box-shadow': 'shadow',
-}
 // Changing these on an element with no display makes it a flex container.
 const NEEDS_FLEX = ['flex-direction', 'flex-wrap', 'align-items', 'justify-content', 'gap']
 
@@ -2049,12 +2030,12 @@ function previewProp(prop) {
 }
 
 // The token picker beside the panel: the family's tokens, unset, and a custom value.
-// With `prop`, hovering an option or typing a value previews it in the frame.
-function openPicker(anchor, family, current, onPick, prop) {
+// Hovering an option or typing a value previews it in the frame.
+function openPicker(anchor, family, current, prop) {
   closePicker()
-  const preview = prop ? previewProp(prop) : null
-  pickerRestore = preview ? () => preview.restore() : null
-  const choose = (value) => { pickerRestore = null; closePicker(); onPick(value) }
+  const preview = previewProp(prop)
+  pickerRestore = preview?.restore ?? null
+  const choose = (value) => { pickerRestore = null; closePicker(); writeProp(prop, value) }
   const hover = (value) => (preview ? () => preview.show(value) : null)
   const list = family ? familyTokens(family) : []
   const el = h('div', { class: 'picker', onmouseleave: () => preview?.restore() },
@@ -2109,7 +2090,7 @@ function field(prop, value, { family, inherited } = {}) {
   const color = value ?? inherited
   const el = h('div', { class: cls }, family === 'color' && color != null
     ? swatch(name ? tokenValue(name) ?? value : color) : null, text)
-  el.addEventListener('click', () => openPicker(el, family, value, (v) => writeProp(prop, v), prop))
+  el.addEventListener('click', () => openPicker(el, family, value, prop))
   return el
 }
 
@@ -2158,7 +2139,7 @@ function sizeRow(axis) {
     h('span', {
       class: (fixed ? 'on' : '') + (fixed && !token ? ' off-token' : ''),
       onclick: (e) => (fixed
-        ? openPicker(e.currentTarget, 'space', value, (v) => writeProp(axis, v), axis)
+        ? openPicker(e.currentTarget, 'space', value, axis)
         : sizeMode(axis, 'fixed')),
     }, fixed ? (token ? token.slice(2) : value) : 'Fixed')))
 }
@@ -2281,9 +2262,8 @@ function setPanelTab(tab) {
 
 function renderPanelTabs() {
   const open = annotations.filter((a) => a.status !== 'resolved').length
-  document.getElementById('panel-tabs').replaceChildren(...PANEL_TABS.map(([id, name]) => h('button', {
-    type: 'button', class: 'panel-tab' + (panelTab === id ? ' on' : ''), onclick: () => setPanelTab(id),
-  }, name, id === 'annotations' && open ? h('span', { class: 'panel-count' }, String(open)) : null)))
+  const tabs = PANEL_TABS.map(([id, name]) => [id, name, id === 'annotations' ? open : 0])
+  document.getElementById('panel-tabs').replaceChildren(...panelTabs(tabs, panelTab, setPanelTab).childNodes)
 }
 
 // MARK: Design and motion files
@@ -2292,7 +2272,7 @@ function renderPanelTabs() {
 function fileHead(name, abs) {
   const ext = name.split('.').pop().toLowerCase()
   return h('div', { class: 'file-head' },
-    h('span', { class: `ftag ftag-${ext}` }, ext === 'md' ? 'MD' : ext.toUpperCase()),
+    h('span', { class: `ftag ftag-${ext}` }, ext.toUpperCase()),
     h('span', { class: 'file-name' }, name.replace(/\.[^.]+$/, '')),
     h('button', { type: 'button', class: 'file-open', title: `Open ${name} in a tab`, onclick: () => post('openFile', abs) }, 'Open'))
 }
@@ -2689,14 +2669,9 @@ function setPageViewport(url, key, on) {
     canvas.nodes.push(frame)
     for (const g of groups) g.width += dx
     if (!groups.length) {
-      const all = [...frames, frame]
-      const gx = Math.min(...all.map((n) => n.x)) - GROUP_PAD
-      const gy = Math.min(...all.map((n) => n.y)) - GROUP_PAD
       canvas.nodes.unshift({
         id: newId(), type: 'group', label: new URL(frames[0].url).pathname,
-        x: gx, y: gy,
-        width: Math.max(...all.map((n) => n.x + n.width)) + GROUP_PAD - gx,
-        height: Math.max(...all.map((n) => n.y + n.height)) + GROUP_PAD - gy,
+        ...groupAround([...frames, frame]),
       })
     }
   }
@@ -2735,7 +2710,7 @@ function copyNotes() {
   if (toCopy().length) copyForAgent(toCopy(), document.querySelector('#props .notes-list .copy'))
 }
 
-// Open notes on markdown files in the same annotations.json, for Copy all: { count, files }.
+// Open notes on markdown files in the same annotations.json, for Copy all: { count, files, maxN }.
 let otherNotes = null
 window.setOtherNotes = (others) => {
   otherNotes = others
@@ -2785,10 +2760,7 @@ function setAnnotating(on) {
   }
   document.body.classList.toggle('annotating', on)
   commentButton.classList.toggle('on', on)
-  for (const node of canvas.nodes) {
-    const frame = frameOf(node)
-    if (frame.iframe) frameSend(frame, { mdAnnotate: on })
-  }
+  for (const node of canvas.nodes) frameSend(frameOf(node), { mdAnnotate: on })
 }
 commentButton.addEventListener('click', () => setAnnotating(!annotating))
 
@@ -2879,29 +2851,10 @@ function saveDraft(value) {
 const whereOf = (a) => [a.route ?? a.frame, a.element?.components?.filter((c) => c !== 'LinkComponent').at(-1)]
   .filter(Boolean).join(' · ')
 
-// A copy button says it copied for a moment, at its own width so the row doesn't jump.
-
-// Comments as a prompt: where each one is, and how to mark it done, so the next copy skips it.
+// The board also says how its annotated frames connect.
 function copyForAgent(list, button) {
-  const short = (text) => (text.length > 80 ? `${text.slice(0, 79)}…` : text)
-  const lines = list.map((a) => {
-    const parts = [a.route ?? a.frame]
-    if (a.file && a.file !== a.frame) parts.push(a.file) // an .html frame is its own file
-    if (a.element?.dataId) parts.push(`[data-id="${a.element.dataId}"]`)
-    if (a.element?.components?.length) parts.push(a.element.components.join(' › '))
-    if (a.element?.text) parts.push(`"${short(a.element.text)}"`)
-    return `${a.n}. ${parts.join(' · ')}\n   ${a.note}`
-  })
-  // Say only what the lines carry: React components come from live frames.
-  const where = list.some((a) => a.element?.components?.length)
-    ? 'the page, its file, the React components around the element and its text'
-    : 'the file, the element\'s data-id and its text'
-  const what = list.length === 1 ? `annotation ${list[0].n}` : 'these annotations'
-  const text = `Fix ${what} from ${folder}/.design/annotations.json (id: ${list.map((a) => a.id).join(', ')}). ` +
-    `Each has ${where}. ` +
-    'When one is done, set its "status" to "resolved", "resolvedBy" to "agent" and add a short "reply" ' +
-    'saying what you changed.\n\n' + lines.join('\n') + flowOf(list)
-  post('copyText', { text, agent: true, toast: list.length === 1 ? `Annotation ${list[0].n} copied for your agent` : `${list.length} annotations copied for your agent` })
+  const { text, toast } = agentPrompt(list, folder)
+  post('copyText', { text: text + flowOf(list), agent: true, toast })
   flashCopied(button)
 }
 
@@ -2946,7 +2899,7 @@ function renderComments() {
     onStatus: (a, value) => post('annotation', { action: value === 'resolved' ? 'resolve' : 'reopen', id: a.id }),
     onDelete: (a) => post('annotation', { action: 'delete', id: a.id }),
     onEdit: (a, note) => post('annotation', { action: 'edit', id: a.id, note }),
-    onCopy: (list, button) => copyForAgent(list, button),
+    onCopy: copyForAgent,
     others: otherNotes,
     onCopyAll: () => post('copyAll', null),
   })]

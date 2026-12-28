@@ -1,7 +1,7 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// One open markdown file: in-memory text with silent debounced autosave.
+/// One open file: in-memory text with silent debounced autosave.
 /// Untitled documents (url == nil) are only written once the user picks a
 /// location via the save panel.
 @MainActor
@@ -99,7 +99,7 @@ final class OpenDocument: ObservableObject, Identifiable {
         return (start + 1, end + 1)
     }
 
-    /// "1,240 words · ≈ 1.7k tokens" for the window subtitle. Words skip code
+    /// "1,240 words · ≈ 1.7k tokens" for the Contents panel. Words skip code
     /// blocks (charts and diagrams show as visuals); tokens cover the whole file,
     /// as an agent reads it, at a rough four characters per token.
     static func stats(for text: String) -> String {

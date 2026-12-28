@@ -2,8 +2,7 @@ import AppKit
 import CryptoKit
 import WebKit
 
-/// What the editor pool hosts per document: a Crepe editor for markdown, or a
-/// read-only viewer for .html files.
+/// What the editor pool hosts per document.
 @MainActor
 protocol DocumentViewController: AnyObject {
     var webView: EditorWebView { get }
@@ -87,7 +86,7 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
         controller.addUserScript(WKUserScript(
-            source: PreviewRuntime.script(fragment: false),
+            source: PreviewRuntime.script(),
             injectionTime: .atDocumentStart,
             forMainFrameOnly: false
         ))
@@ -107,15 +106,7 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
             webView.reload()
             return
         }
-        if body["action"] as? String == "copy" {
-            guard let text = body["text"] as? String else { return }
-            AppModel.shared.copy(AgentModels.shared.appendModelLine(to: text), toast: body["toast"] as? String ?? "Copied for your agent")
-            return
-        }
-        if body["action"] as? String == "copyAll" {
-            PreviewNotes.copyAll(folder: notes.folder)
-            return
-        }
+        if PreviewNotes.handleCopy(body, folder: notes.folder) { return }
         if body["action"] as? String == "openLink" {
             // A link in the agent's reply: the browser, as on the board.
             if let href = body["href"] as? String, let target = URL(string: href), target.scheme != nil { NSWorkspace.shared.open(target) }
@@ -169,8 +160,8 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
 @MainActor
 final class PreviewNotes {
     static let world = WKContentWorld.world(name: "likeit-comments")
-    private static let source = (try? String(contentsOf: Bundle.module.url(forResource: "Web", withExtension: nil)!
-        .appendingPathComponent("preview-comments.js"), encoding: .utf8)) ?? ""
+    private static let source = try! String(contentsOf: Bundle.module.url(forResource: "Web", withExtension: nil)!
+        .appendingPathComponent("preview-comments.js"), encoding: .utf8)
 
     /// The board's folder, and the page's path from it, as the board's frames name it.
     let folder: URL
@@ -215,8 +206,24 @@ final class PreviewNotes {
 
     // MARK: Copy all
 
+    /// The panel's Copy and Copy all; false for any other message. An untitled file has no
+    /// folder to copy all from.
+    static func handleCopy(_ body: [String: Any], folder: URL?) -> Bool {
+        switch body["action"] as? String {
+        case "copy":
+            if let text = body["text"] as? String {
+                AppModel.shared.copy(AgentModels.shared.appendModelLine(to: text), toast: body["toast"] as? String ?? "Copied for your agent")
+            }
+        case "copyAll":
+            if let folder { copyAll(folder: folder) }
+        default:
+            return false
+        }
+        return true
+    }
+
     /// What Copy all adds to a panel: the open notes in the file it doesn't show, and
-    /// which files they're on. Sent as `others` ({count, files}).
+    /// which files they're on. Sent as `others` ({count, files, maxN}).
     static func others(in entries: [[String: Any]], shown: ([String: Any]) -> Bool) -> [String: Any] {
         let open = entries.filter { AnnotationsFile.isOpen($0) && !shown($0) }
         let files = open.compactMap { ($0["file"] ?? $0["frame"]) as? String }
@@ -266,7 +273,7 @@ final class PreviewNotes {
         return (text, sorted.count)
     }
 
-    /// The panel's accent and fonts come from Settings, as everywhere in the app.
+    /// The panel's accent and fonts come from Brand, as everywhere in the app.
     func script(theme: [String: String]) -> String {
         let config: [String: Any] = ["frame": frame, "folder": folder.path, "theme": theme]
         let json = String(data: try! JSONSerialization.data(withJSONObject: config), encoding: .utf8)!
@@ -309,8 +316,8 @@ final class PreviewNotes {
 @MainActor
 enum PreviewRuntime {
     private static let webDir = Bundle.module.url(forResource: "Web", withExtension: nil)!
-    private static let chart = (try? String(contentsOf: webDir.appendingPathComponent("vendor/chart.lazy.js"), encoding: .utf8)) ?? ""
-    private static let runtime = (try? String(contentsOf: webDir.appendingPathComponent("preview-runtime.js"), encoding: .utf8)) ?? ""
+    private static let chart = try! String(contentsOf: webDir.appendingPathComponent("vendor/chart.lazy.js"), encoding: .utf8)
+    private static let runtime = try! String(contentsOf: webDir.appendingPathComponent("preview-runtime.js"), encoding: .utf8)
     /// Changes when a build changes what pages are drawn with: kept pictures of them are old then.
     static let version = SHA256.hash(data: Data((chart + runtime + fontFaces).utf8))
         .prefix(8).map { String(format: "%02x", $0) }.joined()
@@ -334,14 +341,13 @@ enum PreviewRuntime {
 
     /// `canvas`: the board's web view. Its appearance is the frames' theme, so the
     /// canvas page gets the app's theme as `appTheme` instead.
-    static func script(fragment: Bool, canvas: Bool = false) -> String {
+    static func script(canvas: Bool = false) -> String {
         let vars = ThemeSettings.shared.cssVariables
         let theme: [String: Any] = [
             "primary": vars["--color-primary"] ?? "",
             "fontBody": vars["--font-body"] ?? "",
             "fontMono": vars["--font-mono"] ?? "",
             "fontFaces": fontFaces,
-            "fragment": fragment,
             "canvas": canvas,
             "appTheme": appTheme,
         ]

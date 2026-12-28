@@ -1,8 +1,8 @@
 import Foundation
 
-/// A project on the home tab: the folder of a board (the nearest folder with a
-/// .canvas above anything opened), with its boards, what's in it per kind and when
-/// it was last used. A folder without a board is a project too (a folder of notes).
+/// A project on the home tab: the folder `FileTreeModel.root(for:)` gives for what was
+/// opened, with its boards, what's in it per kind and when it was last used. A folder
+/// without a board is a project too (a folder of notes).
 struct BoardProject: Identifiable, Equatable {
     let folder: URL
     /// The folder's .canvas files, last used first.
