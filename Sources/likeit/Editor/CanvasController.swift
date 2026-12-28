@@ -580,7 +580,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
                 if let route = input["route"] as? String { entry["route"] = route }
                 if !frame.hasPrefix("http") {
                     entry["file"] = frame
-                } else if let file = NextProject(folderURL)?.file(for: frame) {
+                } else if let file = Self.pageFile(for: frame, from: folderURL) {
                     entry["file"] = file
                 }
                 return entry
@@ -612,18 +612,30 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     private func devServer(from boardFolder: URL) -> [String: Any]? {
         let fm = FileManager.default
         let has = { (folder: URL, name: String) in fm.fileExists(atPath: folder.appendingPathComponent(name).path) }
-        // The folder and its parents, short of the home folder.
-        let upFrom = { (start: URL) in
-            sequence(first: start) { folder in
-                let parent = folder.deletingLastPathComponent()
-                return parent.path == folder.path || parent.path == NSHomeDirectory() ? nil : parent
-            }
-        }
-        guard let folder = upFrom(boardFolder).first(where: { has($0, "package.json") }) else { return nil }
+        guard let folder = Self.upFrom(boardFolder).first(where: { has($0, "package.json") }) else { return nil }
         let lockfiles = [("pnpm-lock.yaml", "pnpm dev"), ("bun.lock", "bun dev"), ("bun.lockb", "bun dev"), ("yarn.lock", "yarn dev"), ("package-lock.json", "npm run dev")]
-        let command = upFrom(folder).lazy.compactMap { dir in lockfiles.first { has(dir, $0.0) }?.1 }.first ?? "npm run dev"
+        let command = Self.upFrom(folder).lazy.compactMap { dir in lockfiles.first { has(dir, $0.0) }?.1 }.first ?? "npm run dev"
         let quoted = "'" + folder.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
         return ["command": command, "folder": folder.lastPathComponent, "copy": "cd \(quoted) && \(command)"]
+    }
+
+    /// The folder and its parents, short of the home folder.
+    private static func upFrom(_ start: URL) -> some Sequence<URL> {
+        sequence(first: start) { folder in
+            let parent = folder.deletingLastPathComponent()
+            return parent.path == folder.path || parent.path == NSHomeDirectory() ? nil : parent
+        }
+    }
+
+    /// The page file behind a dev server URL, from the board's folder. The Next.js project
+    /// is that folder or one above it (a board can sit in the project's likeit/ folder).
+    static func pageFile(for url: String, from boardFolder: URL) -> String? {
+        for (depth, folder) in upFrom(boardFolder).enumerated() {
+            if let project = NextProject(folder) {
+                return project.file(for: url).map { String(repeating: "../", count: depth) + $0 }
+            }
+        }
+        return nil
     }
 
     private static func isLocalhost(_ url: URL) -> Bool {
