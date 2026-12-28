@@ -181,6 +181,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         webView.evaluateJavaScript("window.setCanvas(\(json))") { [weak self] _, _ in
             guard let self else { return }
             markReady()
+            sendOtherNotes()
             if let pending = pendingShow {
                 pendingShow = nil
                 show(pending.url, node: pending.node)
