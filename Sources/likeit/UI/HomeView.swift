@@ -350,14 +350,14 @@ private struct BoardCard: View {
                     Text(contents(of: project))
                         .lineLimit(1)
                     Spacer(minLength: 8)
-                    if let running {
+                    if let running, let port = project.nextPort {
                         HStack(spacing: 6) {
                             Circle().fill(running ? Theme.fileType("css") : Theme.mutedForeground).frame(width: 6, height: 6)
                             Text(running ? "Running" : "Not running")
                         }
                         .foregroundStyle(running ? Theme.secondaryForeground : Theme.mutedForeground)
                         .fixedSize()
-                        .help(running ? "The dev server answers on localhost:\(project.nextPort ?? 3000)" : "The dev server isn't running")
+                        .help(running ? "The dev server answers on localhost:\(String(port))" : "The dev server isn't running")
                     }
                 }
                 .font(.app(size: 13))
