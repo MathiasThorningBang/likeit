@@ -320,7 +320,7 @@ function render() {
   // The file's order, later nodes on top, but groups always behind the rest: one an agent
   // appended after its frames would cover them. Placed back to front, so a node moves only
   // when it's out of place: moving an iframe in the DOM reloads its page.
-  let next = world.querySelector('.edge-label, .edge-origin')
+  let next = world.querySelector('.edge-label, .edge-origin, .edge-dot')
   const isGroup = (n) => n.type === 'group'
   for (const node of [...canvas.nodes].reverse().sort((a, b) => isGroup(a) - isGroup(b))) {
     const key = nodeKey(node)
