@@ -1,6 +1,6 @@
 ---
 name: likeit-landing-motion
-description: How motion works on the likeit website (landing, download, changelog, manifesto). Read before adding or changing any transition, animation or scroll effect in design/landing/. Builds on DESIGN.md.
+description: How motion works on the likeit website (landing, download, changelog, manifesto). Read before adding or changing any transition, animation or scroll effect. Builds on DESIGN.md.
 ---
 
 # likeit landing: motion

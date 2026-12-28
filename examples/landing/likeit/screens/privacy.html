@@ -6,8 +6,8 @@
 <title>likeit privacy</title>
 <link rel="stylesheet" href="../tokens.css">
 <style>
-  [data-id="nav-cta"], [data-id$="-cta"] { transition: transform 160ms var(--ease-out), opacity 160ms ease, background-color 160ms ease; }
-  [data-id="nav-cta"]:active, [data-id$="-cta"]:active { transform: scale(0.97); }
+  [data-id$="-cta"] { transition: transform 160ms var(--ease-out), opacity 160ms ease, background-color 160ms ease; }
+  [data-id$="-cta"]:active { transform: scale(0.97); }
   [data-id="nav-github"]{ transition: transform 160ms var(--ease-out); }
   [data-id="nav-github"]:active { transform: scale(0.97); }
   [data-id="nav-theme-knob"] { transition: transform 240ms var(--ease-out); }
@@ -16,10 +16,9 @@
   :root[data-theme="dark"] [data-id="nav-theme-sun"] { display: none; }
   :root[data-theme="dark"] [data-id="nav-theme-moon"] { display: block; }
   @media (hover: hover) and (pointer: fine) {
-    [data-id="nav-cta"]:hover, [data-id="card-mail-cta"]:hover { opacity: 0.86; }
+    [data-id="nav-cta"]:hover { opacity: 0.86; }
     [data-id^="nav-link"]:hover, [data-id="nav-theme"]:hover, [data-id^="footer-"]:hover { color: var(--color-text) !important; }
-    [data-id="nav-github"]:hover, [data-id="owner-cta"]:hover, [data-id="card-github-cta"]:hover, [data-id="mail-copy"]:hover { background: var(--color-surface) !important; }
-    [data-id="card-github-open"]:hover { color: var(--color-text) !important; }
+    [data-id="nav-github"]:hover, [data-id="owner-cta"]:hover { background: var(--color-surface) !important; }
   }
   a:focus-visible, button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { [data-id$="-cta"], [data-id="nav-github"], [data-id="nav-theme-knob"] { transition: none; } }
@@ -28,7 +27,7 @@
     [data-id="nav-inner"] { display: flex !important; justify-content: space-between; }
     [data-id="intro-title"] { font-size: var(--text-5xl) !important; }
     [data-id="intro"] { padding-top: var(--space-16) !important; }
-    h2[data-id$="-title"]:not([data-id^="card-"]) { font-size: var(--text-4xl) !important; }
+    h2[data-id$="-title"] { font-size: var(--text-4xl) !important; }
     [data-id="footer-links"] { flex-wrap: wrap; row-gap: var(--space-2) !important; }
   }
 </style>
@@ -59,16 +58,16 @@
 
   <main data-id="main" style="display: flex; flex-direction: column; align-items: center; flex: 1; width: 100%">
     <section data-id="intro" style="display: flex; flex-direction: column; gap: var(--space-6); width: 100%; max-width: 760px; padding: var(--space-24) var(--space-6) var(--space-16)">
-      <span data-id="intro-eyebrow" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">PRIVACY · UPDATED OCT 14, 2026</span>
+      <span data-id="intro-eyebrow" style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle)">PRIVACY · UPDATED DEC 28, 2026</span>
       <h1 data-id="intro-title" style="font-family: var(--font-display); font-size: var(--text-7xl); font-weight: var(--weight-regular); line-height: var(--leading-display); letter-spacing: var(--tracking-display)">Your designs stay on <em>your</em> Mac.</h1>
-      <p data-id="intro-lede" style="font-size: var(--text-xl); line-height: var(--leading-snug); color: var(--color-text-muted)">likeit has no account, no cloud and no analytics. This page explains the few places where data does move, and what you can ask me to do about it.</p>
+      <p data-id="intro-lede" style="font-size: var(--text-xl); line-height: var(--leading-snug); color: var(--color-text-muted)">likeit has no account and no cloud, and it counts how you use it only if you say yes. This page explains the few places where data does move, and what you can ask me to do about it.</p>
     </section>
 
     <section data-id="app" style="display: flex; flex-direction: column; gap: var(--space-5); width: 100%; max-width: 760px; padding: var(--space-12) var(--space-6); border-top: 1px solid var(--color-line)">
       <span data-id="app-num" style="font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-text-subtle)">01</span>
       <h2 data-id="app-title" style="font-family: var(--font-display); font-size: var(--text-5xl); font-weight: var(--weight-regular); line-height: var(--leading-tight); letter-spacing: var(--tracking-display)">The app</h2>
-      <p data-id="app-p1" style="font-size: var(--text-lg); color: var(--color-text-muted)">Boards, screens, comments and selections are files in folders you pick. likeit reads and writes them on your disk and sends them nowhere. There is no telemetry, no crash reporting and no usage tracking.</p>
-      <p data-id="app-p2" style="font-size: var(--text-lg); color: var(--color-text-muted)">Frames on a board run offline. The only address they can reach is localhost, so a board can show your own dev server. The app's one request of its own is a check of whether that dev server is running.</p>
+      <p data-id="app-p1" style="font-size: var(--text-lg); color: var(--color-text-muted)">Boards, screens, comments and selections are files in folders you pick. likeit reads and writes them on your disk and sends them nowhere. There is no crash reporting. Usage data is off until you say yes. Then the app sends PostHog, in the EU, a random ID and counts of what you do, such as which kinds of file you open, never their names or contents. You can turn it off in Settings.</p>
+      <p data-id="app-p2" style="font-size: var(--text-lg); color: var(--color-text-muted)">Frames on a board run offline. The only address they can reach is localhost, so a board can show your own dev server. On its own, the app checks whether that dev server is running, and asks likeit.website at launch and once a day whether there's a newer version.</p>
       <div data-id="net" aria-label="What a frame on a board can reach" style="display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) 0; padding: var(--space-5); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised); font-family: var(--font-mono); font-size: var(--text-sm)">
         <span data-id="net-label" style="padding-bottom: var(--space-2); font-size: var(--text-xs); color: var(--color-text-subtle)">A FRAME ON YOUR BOARD · NETWORK</span>
         <p data-id="net-row-1" style="display: flex; justify-content: space-between; gap: var(--space-4)"><span data-id="net-host-1">localhost:3000</span><span data-id="net-state-1" style="color: var(--color-accent)">allowed</span></p>
@@ -126,21 +125,6 @@
     </div>
   </footer>
 </div>
-<script>
-  // The toggle sets data-theme on <html>, which tokens.css prefers over the system's choice.
-  const root = document.documentElement
-  const dark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
-  const sync = () => {
-    root.dataset.theme = dark() ? 'dark' : 'light'
-    document.querySelector('[data-id="nav-theme"]').setAttribute('aria-pressed', String(dark()))
-  }
-  try { if (localStorage.theme) root.dataset.theme = localStorage.theme } catch {}
-  sync()
-  document.querySelector('[data-id="nav-theme"]').addEventListener('click', () => {
-    root.dataset.theme = dark() ? 'light' : 'dark'
-    try { localStorage.theme = root.dataset.theme } catch {}
-    sync()
-  })
-</script>
+<script src="../theme.js"></script>
 </body>
 </html>
