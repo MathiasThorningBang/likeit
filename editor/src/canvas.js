@@ -1934,6 +1934,7 @@ function textEdited({ id, text, before }) {
 function editStructure(action, kind) {
   const frame = enteredFrame()
   if (!frame?.path || !selected) return
+  if (action === 'remove' && !selected.ancestors.length) return // the page's outermost element stays
   post('editStructure', { path: frame.path, id: selected.id, action, kind, select: selected.ancestors.at(-1) ?? null })
 }
 
