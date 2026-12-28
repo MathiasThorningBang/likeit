@@ -50,12 +50,7 @@ import panelCSS from './notes-panel.css'
     ${panelCSS}
     .likeit-notes, .notes-show, .tools, .pin, .note-draft { pointer-events: auto; }
     .box { position: fixed; box-sizing: border-box; border: 1px solid var(--color-primary); pointer-events: none; }
-    .pin { position: fixed; width: 26px; height: 26px; margin-top: -26px; display: grid; place-items: center;
-      box-sizing: border-box; border: 2px solid var(--color-background); border-radius: 50% 50% 50% 0;
-      background: var(--color-primary); color: var(--color-on-primary); font: 600 12px var(--font-body);
-      box-shadow: 0 2px 6px rgb(0 0 0 / .25); cursor: pointer; }
-    .pin.lost { outline: 2px dashed var(--color-primary); outline-offset: 2px; }
-    .pin.draft { opacity: .7; cursor: default; }
+    .pin { position: fixed; margin-top: -26px; }
     .pin.active { box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-primary); }
     .pin.picked { box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-primary), 0 2px 6px rgb(0 0 0 / .25); }
     .tools { position: fixed; right: 16px; bottom: 16px; display: flex; gap: 6px; }

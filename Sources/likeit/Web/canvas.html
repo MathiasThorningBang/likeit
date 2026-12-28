@@ -141,29 +141,16 @@
     }
     /* Comment mode: frames take the click; pins keep their screen size */
     .annotating .frame .shield { display: none; }
+    /* The pin itself is in notes-panel.css, shared with pages in their own tab */
     .pin {
       position: absolute;
-      width: 26px;
-      height: 26px;
       margin: -26px 0 0 0;
       transform: scale(calc(1 / var(--z, 1)));
       transform-origin: 0 100%;
-      display: grid;
-      place-items: center;
-      box-sizing: border-box;
-      border: 2px solid var(--color-background);
-      border-radius: 50% 50% 50% 0;
-      background: var(--color-primary);
-      color: var(--color-on-primary);
-      font: 600 12px var(--font-body);
-      box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
-      cursor: pointer;
       z-index: 2;
     }
     .pin.resolved { background: var(--color-muted-foreground); }
-    .pin.lost { outline: 2px dashed var(--color-primary); outline-offset: 2px; }
     .pin.active { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 35%, transparent), 0 2px 6px rgb(0 0 0 / 0.25); }
-    .pin.draft { opacity: 0.7; cursor: default; }
     /* ⇧-clicked into a group to copy together */
     .pin.picked { box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-primary), 0 2px 6px rgb(0 0 0 / 0.25); }
 
