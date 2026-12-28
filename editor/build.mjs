@@ -62,7 +62,8 @@ await build({
   loader: { '.woff': 'dataurl', '.woff2': 'dataurl' },
 })
 
-// Mermaid for the board's cards, apart: canvas.js loads it the first time a card has a diagram.
+// Mermaid, apart from the editor and canvas bundles: canvas.js (a card) and preview.js (the
+// markdown tab) load it the first time there's a diagram.
 await build({
   entryPoints: ['src/mermaid-cards.js'],
   bundle: true,

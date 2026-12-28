@@ -1,7 +1,7 @@
 import mermaid from 'mermaid'
 
 // ```mermaid → SVG in `slot`, themed from the page's tokens. Used by the markdown tab
-// (preview.js) and by cards on a board (mermaid-cards.js). `dark`: the tab follows the
+// (preview.js) and by cards on a board (canvas.js). `dark`: the tab follows the
 // system, the board follows the app. `container`: where Mermaid measures and draws it
 // first; the page's body if left out. A gantt chart is as wide as it.
 
