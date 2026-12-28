@@ -16,8 +16,8 @@ because they live in HTML and Swift, not in a CSS file a frame could import:
 | Motion | `HomeView.motion` and the transitions in `screens/` (see MOTION.md) |
 
 To sync: compare those files with `tokens.css` and copy what changed. When a token
-changes in the app, it changes in `editor.html`, `Theme.swift` and
-`preview-runtime.js`; this folder is the fourth copy.
+changes in the app, it changes in `editor.html`, `Theme.swift`,
+`preview-runtime.js`, `code.html` and `editor/src/page-notes.js`, and then here.
 
 The screens on the board predate `tokens.css`. They use the runtime's names
 (`--color-background`, `--color-foreground`, `--color-card`, `--color-muted`,
@@ -35,15 +35,15 @@ per screen.
 
 ## Colors
 
-- `--color-bg` is the window and the document. `--color-surface` is the sidebar and
-  quiet fills (light); in dark the sidebar is `--color-surface-raised` (#212121).
+- `--color-bg` is the window, the sidebar and the document. `--color-surface` is for
+  quiet fills.
 - Text in three levels: `--color-text`, `--color-text-muted` for labels and section
   headers, `--color-text-subtle` for counts, hints and placeholders.
 - `--color-line` for every divider and border; 1px.
-- `--color-accent` is the signal blue. Use it for the primary action, focus, the
-  unsaved dot and links. Not for selection: a selected row is a neutral tint
+- `--color-accent` is the signal blue. Use it for the primary action, focus and
+  links. Not for selection: a selected row is a neutral tint
   (`color-mix` of the text color at 9 %, 11 % in dark), because blue fought the tags.
-- `--color-type-*` only for file types: the tag next to a name and the dot on a tab.
+- `--color-type-*` only for file types: the tag next to a name.
   md is blue (#2e7ab5), html orange, canvas purple, code files green.
 - Window controls keep their system colors (#ff5f57, #febc2e, #28c840) in both modes.
 
@@ -66,7 +66,7 @@ per screen.
 
 ## Layout
 
-- A macOS window: sidebar 230px (180–340), a tab bar, the document. Screens are drawn
+- A macOS window: sidebar 240px (200–400), a tab bar, the document. Screens are drawn
   at the window size they show, usually 1440 × 900.
 - The properties panel sits on the right of a board.
 - There is no mobile layout. 390px does not apply to this folder.
@@ -80,12 +80,12 @@ All chrome is drawn by `screens/window/chrome.js` from attributes on `<body>`
 
 | Part | Mirrors | Notes |
 |---|---|---|
-| Sidebar with project sections and rows | `UI/FileSidebar.swift` | Header is name plus the two nearest parent folders (`twoline`, chosen). Rows: name without extension, type tag, open dot |
-| Tab bar | `UI/TabBarView.swift` | Home tab first, then documents; unsaved shows the accent dot |
+| Sidebar | `UI/FileSidebar.swift` | Two levels: Projects, or one project's folder with a back arrow and Kind/Name sort. Rows: type tag, name, gray dot when open in another tab |
+| Tab bar | `UI/TabBarView.swift` | Home tab first, then documents. A tab shows a one-color type icon, blue when active |
 | Home: boards as cards, folders as a list | `UI/HomeView.swift`, `UI/HomeCovers.swift`, `screens/home/redesign.*` | A board's card shows its first page as a sheet on a gray ground (a minimap for localhost boards); hover lifts 2px in 200ms. A folder without a board is a row |
-| Properties panel: Comments, Design, Motion | `editor/src/canvas.js` | `screens/panel/` |
+| Properties panel: Annotations, Agents, Design, Motion | `editor/src/canvas.js` | `screens/panel/` |
 | Settings | `UI/SettingsView.swift` | A page in the editor area, not a window |
-| Update states | `screens/home/home-update-*` | Bar or pill on Home, updating, failed, toast |
+| Update states | `App/UpdateChecker.swift`, `UI/SettingsView.swift` | Toast bottom right, updating, failed; Update in Settings › About |
 
 Because the chrome is generated, its elements have no `data-id` in the source and can't
 be edited in the properties panel. Change them in `chrome.js` and `app.css`.
