@@ -161,7 +161,7 @@ final class OpenDocument: ObservableObject, Identifiable {
     @discardableResult
     func saveAs(defaultDirectory: URL?) -> Bool {
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.markdown]
+        panel.allowedContentTypes = [url.flatMap { UTType(filenameExtension: $0.pathExtension) } ?? .markdown]
         panel.directoryURL = defaultDirectory ?? url?.deletingLastPathComponent()
         panel.nameFieldStringValue = url?.lastPathComponent ?? "Untitled.md"
         guard panel.runModal() == .OK, let destination = panel.url else { return false }
