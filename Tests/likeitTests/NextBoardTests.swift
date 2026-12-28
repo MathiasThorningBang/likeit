@@ -30,4 +30,15 @@ struct NextBoardTests {
         }
         #expect(NextProject(folder)?.pages.map(\.route) == ["/", "/pricing"])
     }
+
+    @Test func aProjectBehindASymlinkKeepsItsPagePaths() throws {
+        let link = URL(fileURLWithPath: folder.path + "-link")
+        defer { for url in [folder, link] { try? FileManager.default.removeItem(at: url) } }
+        try write("", to: "next.config.js")
+        try write("", to: "src/app/(site)/pricing/page.tsx")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
+        let page = NextProject(link)?.pages.first
+        #expect(page?.route == "/pricing")
+        #expect(page?.file == "src/app/(site)/pricing/page.tsx")
+    }
 }

@@ -116,7 +116,7 @@ final class UsageData: ObservableObject {
         count(.fileOpened(kind))
         guard kind == .board else { return }
         count(.boardOpened(size: Self.sizeRange(Self.nodeCount(text))))
-        if text.contains("\"http://localhost:") || text.contains("\"http://127.0.0.1:") {
+        if text.contains(#/"https?://(localhost|127\.0\.0\.1):/#) {
             count(.featureUsed(.liveFrames))
         }
     }
