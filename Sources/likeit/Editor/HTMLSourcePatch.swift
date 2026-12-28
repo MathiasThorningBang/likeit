@@ -119,7 +119,7 @@ enum HTMLSourcePatch {
         }
         let text = String(decoding: copy, as: UTF8.self)
         if let lines = wholeLines(bytes, range) {
-            return (splice(bytes, lines.upperBound..<lines.upperBound, indent(bytes, range.lowerBound) + text + "\n"), copyId)
+            return (lineAfter(bytes, lines, indent(bytes, range.lowerBound) + text), copyId)
         }
         return (splice(bytes, range.upperBound..<range.upperBound, text), copyId)
     }
@@ -136,7 +136,7 @@ enum HTMLSourcePatch {
         let name = tag.name
         guard containers.contains(name), range != tag.range else {
             if let lines = wholeLines(bytes, range) {
-                return (splice(bytes, lines.upperBound..<lines.upperBound, indent(bytes, range.lowerBound) + element + "\n"), newId)
+                return (lineAfter(bytes, lines, indent(bytes, range.lowerBound) + element), newId)
             }
             return (splice(bytes, range.upperBound..<range.upperBound, element), newId)
         }
@@ -208,6 +208,13 @@ enum HTMLSourcePatch {
         return start..<min(end + 1, b.count)
     }
 
+    /// `bytes` with `line` as a line of its own after `lines`. The file's last line may
+    /// have no newline, and then the new one gets none either.
+    private static func lineAfter(_ bytes: [UInt8], _ lines: Range<Int>, _ line: String) -> String {
+        let end = lines.upperBound
+        return splice(bytes, end..<end, bytes[end - 1] == newline ? line + "\n" : "\n" + line)
+    }
+
     /// The whitespace the line holding `index` starts with.
     private static func indent(_ b: [UInt8], _ index: Int) -> String {
         var start = index
@@ -217,8 +224,9 @@ enum HTMLSourcePatch {
         return String(decoding: b[start..<end], as: UTF8.self)
     }
 
+    /// By the lines tags start on: a tab inside <pre> or a script says nothing.
     private static func indentUsesTabs(_ b: [UInt8]) -> Bool {
-        b.indices.dropLast().contains { b[$0] == newline && b[$0 + 1] == 9 }
+        openingTags(in: b).contains { indent(b, $0.range.lowerBound).hasPrefix("\t") }
     }
 
     private static func dataIds(in b: [UInt8]) -> Set<String> {

@@ -74,6 +74,7 @@ struct HTMLSourcePatchTests {
     @Test func removeInlineLeavesTheRestOfTheLine() {
         let source = #"<p>One <span data-id="s">two</span> three</p>"#
         #expect(HTMLSourcePatch.remove(in: source, id: "s") == "<p>One  three</p>")
+        #expect(HTMLSourcePatch.remove(in: #"<p>One <span data-id="s">two</span>"#, id: "s") == "<p>One ")
     }
 
     @Test func removeTakesNestedElements() {
@@ -179,5 +180,18 @@ struct HTMLSourcePatchTests {
 
     @Test func aTagInsideAnAttributeValueIsNotATag() {
         #expect(HTMLSourcePatch.remove(in: #"<div data-id="box"><div data-tip="<br/>">x</div></div>"#, id: "box") == "")
+    }
+
+    @Test func aCopyOfTheLastLineGoesOnItsOwnLine() {
+        let source = #"  <p data-id="a">A</p>"#
+        #expect(HTMLSourcePatch.duplicate(in: source, id: "a")?.source == "  <p data-id=\"a\">A</p>\n  <p data-id=\"a-2\">A</p>")
+        #expect(HTMLSourcePatch.insert(in: source, id: "a", html: #"<p data-id="{id}">b</p>"#, base: "text")?.source
+            == "  <p data-id=\"a\">A</p>\n  <p data-id=\"text\">b</p>")
+    }
+
+    @Test func tabsInRawTextDontIndentWithTabs() {
+        let source = "<pre>\n\tcode\n</pre>\n<div data-id=\"d\">\n  <p>a</p>\n</div>\n"
+        #expect(HTMLSourcePatch.insert(in: source, id: "d", html: #"<p data-id="{id}">b</p>"#, base: "text")?.source
+            == "<pre>\n\tcode\n</pre>\n<div data-id=\"d\">\n  <p>a</p>\n  <p data-id=\"text\">b</p>\n</div>\n")
     }
 }
