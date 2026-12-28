@@ -169,4 +169,15 @@ struct HTMLSourcePatchTests {
             #expect(HTMLSourcePatch.setStyle(in: changed, id: "t", prop: "padding", value: "8px") == source)
         }
     }
+
+    @Test func aBareLessThanIsText() throws {
+        let source = "<div class=\"wrap\">\n  <div data-id=\"a\">1 < 2</div>\n  <div>keep me</div>\n</div>\n<p>after</p>\n"
+        #expect(HTMLSourcePatch.remove(in: source, id: "a") == "<div class=\"wrap\">\n  <div>keep me</div>\n</div>\n<p>after</p>\n")
+        #expect(HTMLSourcePatch.remove(in: #"<p data-id="a">under < 5 min</p>"#, id: "a") == "")
+        #expect(HTMLSourcePatch.setText(in: #"<p data-id="a">1 < 2</p>"#, id: "a", text: "2 < 3") == #"<p data-id="a">2 &lt; 3</p>"#)
+    }
+
+    @Test func aTagInsideAnAttributeValueIsNotATag() {
+        #expect(HTMLSourcePatch.remove(in: #"<div data-id="box"><div data-tip="<br/>">x</div></div>"#, id: "box") == "")
+    }
 }

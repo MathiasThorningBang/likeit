@@ -68,9 +68,10 @@ enum HTMLSourcePatch {
         guard let tag = uniqueTag(in: bytes, id: id) else { return nil }
         let name = tag.name
         guard !voidElements.contains(name) else { return nil }
-        // The content runs to the next "<", which must close this same element.
-        guard let close = bytes[tag.range.upperBound...].firstIndex(of: lt),
-              close + 1 < bytes.count, bytes[close + 1] == slash,
+        // The content runs to the next "<" that starts markup, which must close this same element.
+        guard let close = bytes.indices[tag.range.upperBound...].first(where: { i in
+            bytes[i] == lt && i + 1 < bytes.count && (isLetter(bytes[i + 1]) || bytes[i + 1] == slash || bytes[i + 1] == UInt8(ascii: "!"))
+        }), bytes[close + 1] == slash,
               String(decoding: bytes[(close + 2)...].prefix(name.utf8.count), as: UTF8.self).lowercased() == name else {
             return nil
         }
@@ -170,20 +171,23 @@ enum HTMLSourcePatch {
             }
             let closing = i + 1 < b.count && b[i + 1] == slash
             let start = closing ? i + 2 : i + 1
-            var j = start
-            while j < b.count, !isSpace(b[j]), b[j] != gt, b[j] != slash { j += 1 }
-            let other = String(decoding: b[start..<j], as: UTF8.self).lowercased()
-            guard let end = b[j...].firstIndex(of: gt) else { return nil }
-            if other == name {
-                if closing {
+            // A "<" no name follows is text, as in "1 < 2".
+            guard start < b.count, isLetter(b[start]) else { i += 1; continue }
+            if closing {
+                var j = start
+                while j < b.count, !isSpace(b[j]), b[j] != gt, b[j] != slash { j += 1 }
+                guard let end = b[j...].firstIndex(of: gt) else { return nil }
+                if String(decoding: b[start..<j], as: UTF8.self).lowercased() == name {
                     depth -= 1
                     if depth == 0 { return tag.range.lowerBound..<(end + 1) }
-                } else if b[end - 1] != slash {
-                    depth += 1
                 }
+                i = end + 1
+            } else {
+                guard let other = openingTag(in: b, at: i) else { return nil }
+                if other.name == name, b[other.range.upperBound - 2] != slash { depth += 1 }
+                i = other.range.upperBound
+                if other.name == "script" || other.name == "style" { i = find(b, "</\(other.name)", from: i) ?? b.count }
             }
-            i = end + 1
-            if !closing, other == "script" || other == "style" { i = find(b, "</\(other)", from: i) ?? b.count }
         }
         return nil
     }
@@ -291,45 +295,51 @@ enum HTMLSourcePatch {
             }
             // Closing tags, doctype and text like "a < b" aren't opening tags.
             guard i + 1 < n, isLetter(b[i + 1]) else { i += 1; continue }
-            var j = i + 1
-            while j < n, !isSpace(b[j]), b[j] != gt, b[j] != slash { j += 1 }
-            let name = String(decoding: b[(i + 1)..<j], as: UTF8.self).lowercased()
-            var attributes: [Attribute] = []
-            var end: Int?
-            while j < n {
-                if b[j] == gt { end = j + 1; break }
-                if isSpace(b[j]) || b[j] == slash { j += 1; continue }
-                let nameStart = j
-                while j < n, !isSpace(b[j]), b[j] != eq, b[j] != gt, b[j] != slash { j += 1 }
-                let attributeName = String(decoding: b[nameStart..<j], as: UTF8.self).lowercased()
-                var k = j
-                while k < n, isSpace(b[k]) { k += 1 }
-                guard k < n, b[k] == eq else {
-                    attributes.append(Attribute(name: attributeName, range: nameStart..<j, value: nil))
-                    continue
-                }
-                k += 1
-                while k < n, isSpace(b[k]) { k += 1 }
-                if k < n, b[k] == dq || b[k] == sq {
-                    guard let close = b[(k + 1)...].firstIndex(of: b[k]) else { return tags }
-                    attributes.append(Attribute(name: attributeName, range: nameStart..<(close + 1), value: (k + 1)..<close))
-                    j = close + 1
-                } else {
-                    var close = k
-                    while close < n, !isSpace(b[close]), b[close] != gt { close += 1 }
-                    attributes.append(Attribute(name: attributeName, range: nameStart..<close, value: k..<close))
-                    j = close
-                }
-            }
-            guard let end else { return tags }
-            tags.append(OpeningTag(name: name, range: i..<end, attributes: attributes))
-            i = end
-            if name == "script" || name == "style" {
+            guard let tag = openingTag(in: b, at: i) else { return tags }
+            tags.append(tag)
+            i = tag.range.upperBound
+            if tag.name == "script" || tag.name == "style" {
                 // Raw text: skip to the closing tag, so markup inside it isn't read as tags.
-                i = find(b, "</\(name)", from: i) ?? n
+                i = find(b, "</\(tag.name)", from: i) ?? n
             }
         }
         return tags
+    }
+
+    /// The opening tag starting at the "<" at `i`, or nil when it never ends.
+    private static func openingTag(in b: [UInt8], at i: Int) -> OpeningTag? {
+        let n = b.count
+        var j = i + 1
+        while j < n, !isSpace(b[j]), b[j] != gt, b[j] != slash { j += 1 }
+        let name = String(decoding: b[(i + 1)..<j], as: UTF8.self).lowercased()
+        var attributes: [Attribute] = []
+        var end: Int?
+        while j < n {
+            if b[j] == gt { end = j + 1; break }
+            if isSpace(b[j]) || b[j] == slash { j += 1; continue }
+            let nameStart = j
+            while j < n, !isSpace(b[j]), b[j] != eq, b[j] != gt, b[j] != slash { j += 1 }
+            let attributeName = String(decoding: b[nameStart..<j], as: UTF8.self).lowercased()
+            var k = j
+            while k < n, isSpace(b[k]) { k += 1 }
+            guard k < n, b[k] == eq else {
+                attributes.append(Attribute(name: attributeName, range: nameStart..<j, value: nil))
+                continue
+            }
+            k += 1
+            while k < n, isSpace(b[k]) { k += 1 }
+            if k < n, b[k] == dq || b[k] == sq {
+                guard let close = b[(k + 1)...].firstIndex(of: b[k]) else { return nil }
+                attributes.append(Attribute(name: attributeName, range: nameStart..<(close + 1), value: (k + 1)..<close))
+                j = close + 1
+            } else {
+                var close = k
+                while close < n, !isSpace(b[close]), b[close] != gt { close += 1 }
+                attributes.append(Attribute(name: attributeName, range: nameStart..<close, value: k..<close))
+                j = close
+            }
+        }
+        return end.map { OpeningTag(name: name, range: i..<$0, attributes: attributes) }
     }
 
     /// The declarations of a style attribute's raw value: split at semicolons outside
