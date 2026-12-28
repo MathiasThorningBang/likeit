@@ -55,6 +55,10 @@ struct HTMLSourcePatchTests {
         #expect(HTMLSourcePatch.setText(in: broken, id: "t", text: "One\ntwo <3\nthree")
             == #"<p data-id="t">One<br>two &lt;3<br>three</p>"#)
         #expect(HTMLSourcePatch.setText(in: broken, id: "t", text: "One two") == source)
+        // A trailing ⇧Return is two breaks; an emptied element can be typed in again.
+        #expect(HTMLSourcePatch.setText(in: source, id: "t", text: "One\n\n") == #"<p data-id="t">One<br><br></p>"#)
+        #expect(HTMLSourcePatch.setText(in: broken, id: "t", text: "") == #"<p data-id="t"></p>"#)
+        #expect(HTMLSourcePatch.setText(in: #"<p data-id="t"></p>"#, id: "t", text: "One two") == source)
         #expect(HTMLSourcePatch.setText(in: #"<p data-id="t">a<BR />b</p>"#, id: "t", text: "ab") == #"<p data-id="t">ab</p>"#)
         #expect(HTMLSourcePatch.setText(in: #"<p data-id="t">a<br><b>b</b></p>"#, id: "t", text: "x") == nil)
     }
