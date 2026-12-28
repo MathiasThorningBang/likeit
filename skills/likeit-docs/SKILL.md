@@ -140,8 +140,8 @@ When a document the user should read is done, open it in the app:
 likeit show "/path/to/report.md"
 ```
 
-The app comes forward with the file selected; an .html or image that is a frame on a
-board opens on that board instead. If `likeit` isn't found, use `open -a likeit` with
+The app comes forward with the file selected; a file that is on a board (a `.md` card
+too) opens on that board instead. If `likeit` isn't found, use `open -a likeit` with
 the same path. Images and SVGs open the same way, as a
 picture that reloads when you write the file. Do it once when the document is done,
 not after every edit: the app reloads open files by itself. If the command fails because
@@ -154,11 +154,11 @@ place from the quote.
 
 ## Comments on a document
 
-The user can comment on passages of a `.md` file (select text → Comment, or A and click a
+The user can comment on passages of a `.md` file (select text → Annotate, or A and click a
 paragraph). The comments live in `.design/annotations.json` in the nearest folder up with
 a `.canvas` board (else the file's own folder), beside the board's annotations, but
-without a `frame`. A pasted "Handle … comments on <file> from …/annotations.json" means:
-work through them.
+without a `frame`. A pasted "Handle … on <file> from …/annotations.json" means: work
+through them.
 
 ```json
 { "id": "amvb2k1", "n": 3, "status": "open", "file": "docs/web-components.md",
