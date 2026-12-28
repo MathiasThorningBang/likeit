@@ -32,9 +32,9 @@ since the app has no green or yellow (leave them unused until a screen needs the
 Radius follows the Tailwind scale: `--radius-sm` 6px, `--radius-md` 8px, `--radius-lg`
 10px, `--radius-xl` 14px.
 
-Fonts: Geist and Geist Mono load through `next/font/google` in `app/layout.tsx`. In
-tokens.css they are named "Geist" and "Geist Mono" with system fallbacks. No font files
-are in `assets/` yet.
+Fonts: Geist loads through `next/font/google` in `app/layout.tsx`. In tokens.css the
+fonts are named "Geist" and "Geist Mono" with system fallbacks. No font files are in
+`assets/` yet.
 
 ## Priority order
 
@@ -73,8 +73,8 @@ Neutral scale, no brand hue. Values from `app/globals.css`, oklch.
 
 ## Typography
 
-- Font: Geist (`--font-sans`) for all text. `--font-heading` points to it too. Geist Mono
-  is loaded, but no `font-mono` class appears in the pages or components.
+- Font: Geist (`--font-sans`) for all text. `--font-heading` points to it too. No mono
+  font is loaded, and no `font-mono` class appears in the pages or components.
 - Sizes in use (Tailwind classes):
   - Marketing title `text-4xl` (36px), `md:text-5xl` (48px). Lede `text-lg` (18px).
     Price `text-3xl` (30px).
@@ -118,7 +118,8 @@ Neutral scale, no brand hue. Values from `app/globals.css`, oklch.
 - Marketing: content `max-w-5xl` (1024px), centered, `px-4`. Sections `py-16`, `md:py-24`.
   Feature cards `md:grid-cols-3`. CTA buttons stack below `sm`.
 - Login: one card, `max-w-sm` (384px), centered.
-- Settings: one card, `max-w-2xl` (672px). Profile fields `sm:grid-cols-2`.
+- Settings: three stacked cards (Profil, Bureau, Notifikationer), `max-w-2xl` (672px).
+  Profile and agency fields `sm:grid-cols-2`.
 - Tables: the wrapper in `components/ui/table.tsx` scrolls sideways (`overflow-x-auto`)
   rather than breaking the layout.
 - At 1440px: 240px sidebar, four stat cards in a row. At 390px: one column, sidebar on top.

@@ -27,7 +27,9 @@ for SKILL in likeit-canvas likeit-setup likeit-docs likeit-watch; do
 done
 # The example board Home opens (AppModel.openExample), without its snapshots and notes.
 rsync -a --exclude .design examples/landing/likeit/ "$APP/Contents/Resources/example/"
-chmod +x "$APP/Contents/Resources/likeit_likeit.bundle/Contents/Resources/Templates/bin/likeit" 2>/dev/null || true
+# SwiftPM copies Templates as it is on disk, git-ignored files too: notes made by opening
+# the template in likeit would go into every new project.
+find "$APP/Contents/Resources/likeit_likeit.bundle" -name .design -prune -exec rm -rf {} +
 cp Info.plist "$APP/Contents/Info.plist"
 # The clone this app is built from, so it can update itself there (UpdateChecker). A
 # release build goes to other people's Macs, where that path means nothing.

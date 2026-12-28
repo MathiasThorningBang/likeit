@@ -21,7 +21,7 @@ const notifications = [
 export default function SettingsPage() {
   return (
     <div className="flex min-h-screen flex-1 flex-col md:flex-row">
-      <AppSidebar />
+      <AppSidebar current="Indstillinger" />
 
       <main className="flex flex-1 flex-col gap-6 p-4 md:p-8">
         <header className="flex flex-col gap-1">

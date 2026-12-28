@@ -62,7 +62,7 @@ export default function PricingPage() {
       <section className="flex flex-col gap-4">
         <h1 className="text-4xl font-semibold tracking-tight">Priser</h1>
         <p className="max-w-2xl text-lg text-muted-foreground">
-          Prisen følger antallet af brugere. Alle planer har de samme funktioner,
+          Prisen følger antallet af brugere. De større planer har flere funktioner,
           og du kan skifte plan, når bureauet vokser.
         </p>
       </section>
