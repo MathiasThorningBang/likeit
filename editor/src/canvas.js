@@ -1738,8 +1738,10 @@ const redo = () => restore(redoStack, undoStack)
 
 // ⌘Z while a frame is entered undoes its last panel or text edit; otherwise the board's own history.
 function history(shift) {
+  const frame = !shift && enteredFrame()
+  const last = frame ? editStack.findLastIndex((edit) => edit.path === frame.path) : -1
   if (shift) redo()
-  else if (entered && editStack.length) undoEdit()
+  else if (last >= 0) undoEdit(frame, editStack.splice(last, 1)[0])
   else undo()
 }
 
@@ -1909,15 +1911,11 @@ window.structureEdited = (abs, id, undone) => {
   if (frame?.path === abs && id) frameSend(frame, { mdSelectId: id })
 }
 
-function undoEdit() {
-  const edit = editStack.pop()
+function undoEdit(frame, edit) {
   if (edit.structure) { post('editStructure', { path: edit.path, action: 'undo' }); return }
-  const node = canvas.nodes.find((n) => n.type === 'file' && resolve(n.file) === edit.path)
-  if (!node) return
-  const frame = frameOf(node)
   if ('text' in edit) {
     frameSend(frame, { mdApplyText: { id: edit.id, text: edit.text } })
-    if (selected?.id === edit.id && entered === node.id) selected.text = edit.text
+    if (selected?.id === edit.id) selected.text = edit.text
     post('editFrame', { path: edit.path, id: edit.id, text: edit.text })
     pictureEdited(edit.path)
   } else {
