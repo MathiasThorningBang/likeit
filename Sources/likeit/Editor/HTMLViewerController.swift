@@ -231,7 +231,7 @@ final class PreviewNotes {
         let file = AnnotationsFile(folder: folder)
         guard let prompt = allPrompt(file.read(), file: file.url) else { return }
         AppModel.shared.copy(AgentModels.shared.appendModelLine(to: prompt.text),
-                             toast: "\(prompt.count) annotations copied for your agent")
+                             toast: "\(prompt.count) annotation\(prompt.count == 1 ? "" : "s") copied for your agent")
     }
 
     /// Copy all's prompt for the open entries of `file`, and how many it holds; nil when none are open.
