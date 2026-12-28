@@ -137,7 +137,7 @@
   // follows the app through data-app-theme and keeps its pan/zoom.)
   if (!theme.fragment && !canvasPage) dark.addEventListener('change', () => location.reload())
   if (theme.canvas && !canvasPage) setupCanvasFrame()
-  if (boardViewport()) fixViewportUnits()
+  if (boardViewport()) fixViewportUnits(boardViewport())
 
   // An .html frame on a board shows its whole page, so it's taller than the screen it
   // stands for. vh still means that screen: the board passes its height (?lkvh=900 in the
@@ -152,10 +152,10 @@
   function viewportValue(css) {
     return css.replace(/(-?(?:\d+\.?\d*|\.\d+))[sld]?vh\b/g, 'calc($1 * var(--lk-vh))')
   }
-  function fixViewportUnits() {
+  function fixViewportUnits(screenHeight) {
     const root = document.createElement('style')
     const setHeight = (height) => { root.textContent = `:root{--lk-vh:${height / 100}px}` }
-    setHeight(boardViewport())
+    setHeight(screenHeight)
     document.documentElement.append(root)
     addEventListener('message', (e) => {
       if (e.source === parent && e.data?.mdViewport > 0) setHeight(e.data.mdViewport)
@@ -181,7 +181,7 @@
       el.lkStyle = css
       el.setAttribute('style', viewportValue(css))
     }
-    addEventListener('DOMContentLoaded', () => {
+    const start = () => {
       fixSheets()
       document.querySelectorAll('[style]').forEach(fixInline)
       new MutationObserver((records) => {
@@ -195,9 +195,12 @@
         }
         fixSheets()
       }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] })
-    })
+    }
+    if (document.readyState === 'loading') addEventListener('DOMContentLoaded', start)
+    else start()
     document.addEventListener('load', fixSheets, true) // a <link> stylesheet that came in
     addEventListener('load', fixSheets)
+    return setHeight
   }
 
   // The page's own height, so the board can show all of it. Measured from the body's
@@ -254,18 +257,45 @@
     // The page's height for the board: a live page's, and an .html frame's (vh fixed).
     if (live || boardViewport()) {
       let heightTimer = 0
+      let reported = 0
+      let reportedAt = 0 // the frame's height then
+      let added = false // elements or files that came in since
       const reportHeight = () => {
         clearTimeout(heightTimer)
         heightTimer = setTimeout(() => {
           const height = pageHeight()
-          if (height) parent.postMessage({ mdLiveHeight: height }, '*')
+          if (!height) return
+          // The frame grew to the last report and the page grew as much again with nothing new
+          // on it: it's sized by the frame (vh in a style sheet we can't read), without end.
+          if (!added && innerHeight === reported && innerHeight > reportedAt &&
+              height - reported >= innerHeight - reportedAt - 2) return
+          added = false
+          reported = height
+          reportedAt = innerHeight
+          parent.postMessage({ mdLiveHeight: height }, '*')
         }, 150)
       }
+      document.addEventListener('load', () => { added = true }, true)
       addEventListener('load', () => {
         reportHeight()
         // The body is swapped when the file changes (update): watch the whole document.
-        new MutationObserver(reportHeight).observe(document.documentElement, { subtree: true, childList: true, characterData: true })
+        new MutationObserver((records) => {
+          if (records.some((r) => [...r.addedNodes].some((n) => n.nodeType === Node.ELEMENT_NODE))) added = true
+          reportHeight()
+        }).observe(document.documentElement, { subtree: true, childList: true, characterData: true })
         new ResizeObserver(reportHeight).observe(document.documentElement)
+        if (!live) return
+        // A live page's vh, as an .html frame's. The board doesn't pass the screen's height:
+        // it's the one the frame started at, or a later one that isn't our own report (the
+        // board grows a frame to at most 12000, MAX_PAGE). window.name keeps it over reloads.
+        const keep = (height) => {
+          if (!window.name || window.name.startsWith('lkvh=')) window.name = `lkvh=${height}`
+          return height
+        }
+        const setHeight = fixViewportUnits(keep(Number(window.name.match(/^lkvh=(\d+)/)?.[1]) || innerHeight))
+        addEventListener('resize', () => {
+          if (innerHeight && innerHeight !== Math.min(reported, 12000)) setHeight(keep(innerHeight))
+        })
       })
     }
 
