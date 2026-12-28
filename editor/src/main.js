@@ -3,7 +3,7 @@ import { replaceAll } from '@milkdown/utils'
 import { EditorView } from '@codemirror/view'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
-import { renderPreview, startPreviews } from './preview.js'
+import { renderPreview, startPreviews, preloadMermaid } from './preview.js'
 import { commentsPlugin } from './comments.js'
 import { contentsPlugin } from './toc.js'
 import '@milkdown/crepe/theme/common/style.css'
@@ -87,6 +87,7 @@ window.initEditor = async (markdown, baseHref) => {
     base.href = baseHref
     document.head.appendChild(base)
   }
+  const mermaid = preloadMermaid(markdown)
 
   crepe = new Crepe({
     root: document.getElementById('editor'),
@@ -118,6 +119,7 @@ window.initEditor = async (markdown, baseHref) => {
   await created
   settleQuietly()
   retagPathCode()
+  await mermaid
   // Swift keeps this web view hidden until the editor has rendered.
   window.webkit.messageHandlers.editorReady.postMessage(true)
 }
