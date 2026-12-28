@@ -48,6 +48,17 @@ struct HTMLSourcePatchTests {
         #expect(HTMLSourcePatch.setText(in: #"<img data-id="pic" src="a.png">"#, id: "pic", text: "x") == nil)
     }
 
+    @Test func setTextWritesLineBreaksAndTakesThemAway() throws {
+        let source = #"<p data-id="t">One two</p>"#
+        let broken = try #require(HTMLSourcePatch.setText(in: source, id: "t", text: "One\ntwo"))
+        #expect(broken == #"<p data-id="t">One<br>two</p>"#)
+        #expect(HTMLSourcePatch.setText(in: broken, id: "t", text: "One\ntwo <3\nthree")
+            == #"<p data-id="t">One<br>two &lt;3<br>three</p>"#)
+        #expect(HTMLSourcePatch.setText(in: broken, id: "t", text: "One two") == source)
+        #expect(HTMLSourcePatch.setText(in: #"<p data-id="t">a<BR />b</p>"#, id: "t", text: "ab") == #"<p data-id="t">ab</p>"#)
+        #expect(HTMLSourcePatch.setText(in: #"<p data-id="t">a<br><b>b</b></p>"#, id: "t", text: "x") == nil)
+    }
+
     // MARK: Ambiguous targets
 
     @Test(arguments: ["missing", "twice"])

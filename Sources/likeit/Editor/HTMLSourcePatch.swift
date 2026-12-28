@@ -61,24 +61,32 @@ enum HTMLSourcePatch {
         return splice(bytes, last.range.upperBound..<last.range.upperBound, " style=\"\(text)\"")
     }
 
-    /// Replaces the text of the element `id`. Only text leaves qualify: the
-    /// element's content must hold no child elements. `text` is escaped.
+    /// Replaces the text of the element `id`. Only text leaves qualify: the element's
+    /// content must hold no child elements but <br>. `text` is escaped, and its line
+    /// breaks become <br>.
     static func setText(in source: String, id: String, text: String) -> String? {
         let bytes = Array(source.utf8)
         guard let tag = uniqueTag(in: bytes, id: id) else { return nil }
         let name = tag.name
         guard !voidElements.contains(name) else { return nil }
-        // The content runs to the next "<" that starts markup, which must close this same element.
-        guard let close = bytes.indices[tag.range.upperBound...].first(where: { i in
-            bytes[i] == lt && i + 1 < bytes.count && (isLetter(bytes[i + 1]) || bytes[i + 1] == slash || bytes[i + 1] == UInt8(ascii: "!"))
-        }), bytes[close + 1] == slash,
-              String(decoding: bytes[(close + 2)...].prefix(name.utf8.count), as: UTF8.self).lowercased() == name else {
+        // The content runs to the next "<" that starts markup other than a <br>,
+        // which must close this same element.
+        var i = tag.range.upperBound
+        while i + 1 < bytes.count {
+            let next = bytes[i + 1]
+            guard bytes[i] == lt, isLetter(next) || next == slash || next == UInt8(ascii: "!") else { i += 1; continue }
+            guard isLetter(next), let child = openingTag(in: bytes, at: i), child.name == "br" else { break }
+            i = child.range.upperBound
+        }
+        guard i + 1 < bytes.count, bytes[i + 1] == slash,
+              String(decoding: bytes[(i + 2)...].prefix(name.utf8.count), as: UTF8.self).lowercased() == name else {
             return nil
         }
         let escaped = text.replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
-        return splice(bytes, tag.range.upperBound..<close, escaped)
+            .replacingOccurrences(of: "\n", with: "<br>")
+        return splice(bytes, tag.range.upperBound..<i, escaped)
     }
 
     /// The line(s) holding the opening tag of the element `id`, for the agent.
