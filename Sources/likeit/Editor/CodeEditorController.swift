@@ -22,6 +22,7 @@ final class CodeEditorController: NSObject, DocumentViewController, WKNavigation
         messageProxy.target = self
         webView.navigationDelegate = self
         webView.fileURL = { [document] in document.url }
+        webView.copyReference = { [document] selection in document.copyReference(to: selection) }
         document.onReload = { [weak self] in
             guard let self else { return }
             webView.evaluateJavaScript("window.setCode(\(jsonString(document.text)))")

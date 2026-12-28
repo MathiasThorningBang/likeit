@@ -42,7 +42,7 @@ final class EditorController: NSObject, WKNavigationDelegate, WKScriptMessageHan
         messageProxy.target = self
         webView.navigationDelegate = self
         webView.fileURL = { [document] in document.url }
-        webView.copyReference = { [weak self] selection in self?.copyReference(selection) }
+        webView.copyReference = { [document] selection in document.copyReference(to: selection) }
         webView.comment = { [weak self] in self?.webView.evaluateJavaScript("window.commentOnSelection?.()") }
         notes = document.url.map { PreviewNotes(file: $0, anyBoard: true) }
         // "Save As" moves the document: point relative paths at the new folder.
@@ -106,17 +106,6 @@ final class EditorController: NSObject, WKNavigationDelegate, WKScriptMessageHan
     /// The file changed on disk and the document took the new text.
     private func showDiskVersion() {
         webView.evaluateJavaScript("window.setMarkdown(\(jsonString(document.text)))")
-    }
-
-    /// Saved first, so the agent that reads the file finds the same lines.
-    private func copyReference(_ selection: String) {
-        guard !selection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            AppModel.shared.session.showToast("Select some text first")
-            return
-        }
-        document.flush()
-        guard let reference = document.reference(to: selection) else { return }
-        AppModel.shared.copy(reference, toast: "Reference copied")
     }
 
     private func applyTheme() {
@@ -234,6 +223,20 @@ final class EditorController: NSObject, WKNavigationDelegate, WKScriptMessageHan
     }
 }
 
+extension OpenDocument {
+    /// Copy as Reference for a text view. Saved first, so the agent that reads the file
+    /// finds the same lines.
+    func copyReference(to selection: String) {
+        guard !selection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            AppModel.shared.session.showToast("Select some text first")
+            return
+        }
+        flush()
+        guard let reference = reference(to: selection) else { return }
+        AppModel.shared.copy(reference, toast: "Reference copied")
+    }
+}
+
 /// A string as a JavaScript string literal, for evaluateJavaScript.
 func jsonString(_ string: String) -> String {
     let data = try! JSONSerialization.data(withJSONObject: [string])
@@ -245,7 +248,8 @@ func jsonString(_ string: String) -> String {
 /// for saved documents — the quickest way to point an AI agent at the file.
 final class EditorWebView: WKWebView {
     var fileURL: () -> URL? = { nil }
-    var copyReference: (String) -> Void = { _ in }
+    /// "Copy as Reference"; the menu has it only where this is set.
+    var copyReference: ((String) -> Void)?
     /// Comment on the selection; set for markdown documents only.
     var comment: (() -> Void)?
     /// Takes over file drops from Finder (the canvas), with the drop point in
@@ -282,9 +286,12 @@ final class EditorWebView: WKWebView {
         item.representedObject = url
         // WebKit offers Copy whether or not text is selected, so there's no way
         // to tell here; the selection is read on click.
-        let reference = NSMenuItem(title: "Copy as Reference", action: #selector(copySelectionAsReference(_:)), keyEquivalent: "")
-        reference.target = self
-        var items = [item, reference]
+        var items = [item]
+        if copyReference != nil {
+            let reference = NSMenuItem(title: "Copy as Reference", action: #selector(copySelectionAsReference(_:)), keyEquivalent: "")
+            reference.target = self
+            items.append(reference)
+        }
         if comment != nil {
             let add = NSMenuItem(title: "Annotate", action: #selector(commentOnSelection(_:)), keyEquivalent: "c")
             add.keyEquivalentModifierMask = [.command, .option]
@@ -305,7 +312,7 @@ final class EditorWebView: WKWebView {
 
     @objc private func copySelectionAsReference(_ sender: NSMenuItem) {
         evaluateJavaScript("getSelection().toString()") { [weak self] result, _ in
-            self?.copyReference(result as? String ?? "")
+            self?.copyReference?(result as? String ?? "")
         }
     }
 }
