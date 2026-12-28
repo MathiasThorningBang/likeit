@@ -196,7 +196,10 @@ final class SessionModel: ObservableObject {
     func select(_ url: URL) {
         addProject(url.deletingLastPathComponent())
         if let existing = document(for: url) {
-            guard existing !== activeDoc else { return }
+            guard existing !== activeDoc else {
+                showSettings = false
+                return
+            }
             activeDoc?.flush()
             activate(existing)
             return
