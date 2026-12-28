@@ -1871,15 +1871,27 @@ function pushEdit(edit) {
   if (editStack.length > 200) editStack.shift()
 }
 
+const BORDER_LONGHANDS = ['border-color', 'border-width']
+
+// Shows one style on an element in the frame. Removing a border longhand there also takes
+// what the `border` shorthand in `style` gave it, so that is set again.
+function showStyle(frame, id, prop, value, style) {
+  const send = (p, v) => frameSend(frame, { mdApplyStyle: { id, prop: p, value: v } })
+  send(prop, value)
+  if (value != null || !BORDER_LONGHANDS.includes(prop) || !style?.border) return
+  send('border', style.border)
+  for (const p of BORDER_LONGHANDS) if (p !== prop && style[p] != null) send(p, style[p])
+}
+
 // Changes one frame's inline styles: the live frame, the selected copy and the file.
 // Swift writes the file and doesn't reload the frame, which already shows the change.
 function applyStyle(frame, id, changes) {
-  for (const [prop, value] of Object.entries(changes)) frameSend(frame, { mdApplyStyle: { id, prop, value } })
-  if (selected?.id === id && entered === frame.node.id) {
-    for (const [prop, value] of Object.entries(changes)) {
-      if (value == null) delete selected.style[prop]
-      else selected.style[prop] = value
-    }
+  const style = selected?.id === id && entered === frame.node.id ? selected.style : null
+  for (const [prop, value] of Object.entries(changes)) {
+    showStyle(frame, id, prop, value, style)
+    if (!style) continue
+    if (value == null) delete style[prop]
+    else style[prop] = value
   }
   post('editFrame', { path: frame.path, id, style: changes })
   pictureEdited(frame.path)
@@ -1994,7 +2006,7 @@ function previewProp(prop) {
   const frame = enteredFrame()
   const id = selected?.id
   if (!frame || !id) return null
-  const send = (p, value) => frameSend(frame, { mdApplyStyle: { id, prop: p, value } })
+  const send = (p, value) => showStyle(frame, id, p, value, selected.style)
   const display = selected.style.display ?? null
   const before = selected.style[prop] ?? null
   const flex = NEEDS_FLEX.includes(prop) && needsFlex()
