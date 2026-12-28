@@ -1004,9 +1004,11 @@ function editEdgeLabel(edge) {
   editText(el, (value) => {
     el.remove()
     editingEdge = null
-    if (value !== null && value !== (edge.label ?? '')) {
-      if (value) edge.label = value
-      else delete edge.label
+    // The file may have changed while typing: the name goes on the edge as it is now.
+    const current = edgeById(edge.id)
+    if (current && value !== null && value !== (edge.label ?? '')) {
+      if (value) current.label = value
+      else delete current.label
       commit()
       reportSelection()
     }
@@ -1524,12 +1526,14 @@ function rename(group) {
   const name = elements.get(group.id)?.el.querySelector('.label .name')
   if (!name) return
   editText(name, (value) => {
-    if (value && value !== group.label) {
-      group.label = value
+    // The file may have changed while typing: the name goes on the group as it is now.
+    const current = nodeById(group.id)
+    if (current && value && value !== group.label) {
+      current.label = value
       render()
       commit()
     } else {
-      name.textContent = group.label || 'Group'
+      name.textContent = current?.label || 'Group'
     }
   })
 }
