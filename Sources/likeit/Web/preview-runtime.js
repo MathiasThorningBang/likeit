@@ -299,7 +299,32 @@
     const byId = (id) => document.querySelector(`[data-id="${id.replace(/["\\]/g, '\\$&')}"]`)
     const closestId = (target) => (target instanceof Element ? target.closest('[data-id]') : null)
     const parentOf = (el) => el.parentElement?.closest('[data-id]') ?? null
-    const isTextLeaf = (el) => !NO_TEXT.test(el.tagName) && [...el.childNodes].every((n) => n.nodeType === Node.TEXT_NODE)
+    const isTextLeaf = (el) => !NO_TEXT.test(el.tagName) &&
+      [...el.childNodes].every((n) => n.nodeType === Node.TEXT_NODE || n.nodeName === 'BR')
+
+    // A text leaf's text, where a newline is always a <br> (the file gets it back as one):
+    // those in the source only separate words, unless the element keeps them.
+    function leafText(el) {
+      const keeps = /^(pre|break)/.test(getComputedStyle(el).whiteSpace)
+      const text = [...el.childNodes].map((n) => {
+        if (n.nodeName === 'BR') return '\n'
+        return keeps ? n.textContent : n.textContent.replace(/[ \t\r\n\f]*[\r\n][ \t\r\n\f]*/g, ' ')
+      }).join('')
+      return text === '\n' ? '' : text // a lone <br> is what WebKit leaves in an emptied element
+    }
+    function setLeafText(el, text) {
+      el.replaceChildren(...text.split('\n').flatMap((line, i) => (i ? [document.createElement('br'), line] : [line])))
+    }
+
+    // Typing makes WebKit turn spaces into U+00A0. Those in the changed part become spaces
+    // again; the ones around it were there before.
+    function unpadded(text, before) {
+      let start = 0
+      while (start < text.length && text[start] === before[start]) start++
+      let end = 0
+      while (end < Math.min(text.length, before.length) - start && text.at(-1 - end) === before.at(-1 - end)) end++
+      return text.slice(0, start) + text.slice(start, text.length - end).replaceAll('\u00a0', ' ') + text.slice(text.length - end)
+    }
 
     function draw() {
       const boxes = []
@@ -346,7 +371,7 @@
           fontWeight: cs.fontWeight, lineHeight: cs.lineHeight, textAlign: cs.textAlign,
         },
         isTextLeaf: leaf,
-        text: leaf ? el.textContent : null,
+        text: leaf ? leafText(el) : null,
         parent: { direction: up && up.display.includes('flex') ? (up.flexDirection.startsWith('column') ? 'column' : 'row') : null },
         size: { width: Math.round(rect.width), height: Math.round(rect.height) },
       }
@@ -437,7 +462,7 @@
     function startEdit(el) {
       if (el !== selected) select(el)
       editing = el
-      editBefore = el.textContent
+      editBefore = leafText(el)
       el.setAttribute('contenteditable', 'plaintext-only')
       el.addEventListener('blur', endEdit)
       el.addEventListener('keydown', editKey)
@@ -467,8 +492,9 @@
       el.removeEventListener('blur', endEdit)
       el.removeEventListener('keydown', editKey)
       el.removeAttribute('contenteditable')
-      const text = el.textContent
+      const text = unpadded(leafText(el), editBefore)
       if (text !== editBefore) {
+        setLeafText(el, text) // as the file will have it
         parent.postMessage({ mdText: { id: el.getAttribute('data-id'), text, before: editBefore } }, '*')
       }
       draw()
@@ -542,7 +568,7 @@
       }
       if (data.mdApplyText) {
         const el = byId(data.mdApplyText.id)
-        if (el && el !== editing) { el.textContent = data.mdApplyText.text; draw() }
+        if (el && el !== editing) { setLeafText(el, data.mdApplyText.text); draw() }
       }
     })
 
