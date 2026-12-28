@@ -54,7 +54,7 @@ const redoStack = []
 let undidInFrame = false // the last ⌘Z took back a frame edit, which has no redo
 const elements = new Map() // node id -> { el, key }
 
-const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif)$/i
+const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif|heic)$/i
 const GRID = 24
 const LABEL = 28 // room above frames for their label
 
