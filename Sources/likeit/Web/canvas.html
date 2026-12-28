@@ -44,7 +44,7 @@
       user-select: none;
     }
     #viewport img { -webkit-user-drag: none; }
-    body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
+    body.dragging, body.dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
     body.dragging iframe { pointer-events: none; }
 
     #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
@@ -378,7 +378,7 @@
       background: var(--color-background);
       box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
       font-size: 13px;
-      user-select: none;
+      -webkit-user-select: none;
     }
     #help dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
     #help dt { font-weight: 500; color: var(--color-secondary-foreground); white-space: nowrap; }
@@ -391,11 +391,11 @@
       color: var(--color-secondary-foreground);
       font: 13px var(--font-mono);
       cursor: pointer;
-      user-select: none;
+      -webkit-user-select: none;
     }
     #panel-button, #comment-button { font-family: var(--font-body); }
     #viewports { display: flex; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-background); }
-    #viewports span { padding: 3px 8px; border-radius: 6px; font: 13px var(--font-body); color: var(--color-muted-foreground); cursor: pointer; user-select: none; text-decoration: line-through; }
+    #viewports span { padding: 3px 8px; border-radius: 6px; font: 13px var(--font-body); color: var(--color-muted-foreground); cursor: pointer; -webkit-user-select: none; text-decoration: line-through; }
     #viewports span.on { background: var(--color-muted); color: var(--color-foreground); text-decoration: none; }
     .label .vp-menu { margin-left: calc(6px / var(--z, 1)); padding: 0 calc(4px / var(--z, 1)); border-radius: calc(4px / var(--z, 1)); color: var(--color-muted-foreground); cursor: pointer; }
     .label .vp-menu:hover { background: var(--color-muted); color: var(--color-foreground); }
