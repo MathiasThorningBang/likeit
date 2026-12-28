@@ -30,7 +30,7 @@ import panelCSS from './notes-panel.css'
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647'
   const shadow = host.attachShadow({ mode: 'open' })
   // The panel uses the app's tokens, not the page's: a page may name its own the same.
-  // Light and dark as in editor.html; accent and fonts from Settings.
+  // Light and dark as in editor.html; accent and fonts from Brand.
   const theme = Object.entries(config.theme ?? {}).map(([k, v]) => `${k}: ${v};`).join(' ')
   const sheet = document.createElement('style')
   sheet.textContent = `
@@ -308,7 +308,7 @@ import panelCSS from './notes-panel.css'
   addEventListener('scroll', queue, true)
   addEventListener('resize', queue)
   new MutationObserver((records) => {
-    if (records.some((r) => !host.contains(r.target) && r.target !== host)) queue()
+    if (records.some((r) => !host.contains(r.target))) queue()
   }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true })
   setInterval(() => { if (notes.length) queue() }, 500)
 
