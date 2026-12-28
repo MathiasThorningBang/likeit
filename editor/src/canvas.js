@@ -51,6 +51,7 @@ let broken = false // the file on disk isn't valid JSON: never write over it
 // so undo never writes an old version over an agent's edit.
 const undoStack = []
 const redoStack = []
+let undidInFrame = false // the last ⌘Z took back a frame edit, which has no redo
 const elements = new Map() // node id -> { el, key }
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif)$/i
@@ -1727,6 +1728,7 @@ function commit() {
   undoStack.push(text)
   if (undoStack.length > 200) undoStack.shift()
   redoStack.length = 0
+  undidInFrame = false
   text = newText
   post('contentChanged', newText)
 }
@@ -1744,16 +1746,22 @@ function restore(from, to) {
   canvas.nodes.forEach(syncFrame)
   post('contentChanged', text)
 }
-const undo = () => restore(undoStack, redoStack)
+const undo = () => {
+  undidInFrame = false
+  restore(undoStack, redoStack)
+}
 const redo = () => restore(redoStack, undoStack)
 
 // ⌘Z while a frame is entered undoes its last panel or text edit; otherwise the board's own history.
 function history(shift) {
   const frame = !shift && enteredFrame()
   const last = frame ? editStack.findLastIndex((edit) => edit.path === frame.path) : -1
-  if (shift) redo()
-  else if (last >= 0) undoEdit(frame, editStack.splice(last, 1)[0])
-  else undo()
+  if (shift) {
+    if (!undidInFrame) redo() // not an older board change instead
+  } else if (last >= 0) {
+    undidInFrame = true
+    undoEdit(frame, editStack.splice(last, 1)[0])
+  } else undo()
 }
 
 // MARK: Editing a frame
@@ -1800,6 +1808,7 @@ function leaveFrame() {
   frameSend(frame, { mdEdit: false })
   if (frame?.path) post('frameSelection', { path: frame.path, selection: null })
   entered = null
+  undidInFrame = false
   interactive = false
   selected = null
   updateStill()
