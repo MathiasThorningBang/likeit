@@ -69,16 +69,19 @@ final class OpenDocument: ObservableObject, Identifiable {
         let source = text.components(separatedBy: "\n").map(Self.plain)
         let quoted = passage.split(separator: "\n").map { Self.plain(String($0)) }.filter { !$0.isEmpty }
         guard let first = quoted.first else { return nil }
-        let squash = { (text: String) in text.filter { !$0.isWhitespace } }
-        let before = squash(prefix.split(separator: "\n").map { Self.plain(String($0)) }.joined())
-        let after = squash(suffix.split(separator: "\n").map { Self.plain(String($0)) }.joined())
+        // The editor shows no list markers, and its line breaks aren't the file's.
+        let squash = { (lines: [String]) in
+            lines.map { $0.replacing(#/^(?:[-+]|\d+[.)])\s+/#, with: "") }.joined().filter { $0.isLetter || $0.isNumber }
+        }
+        let before = squash(prefix.components(separatedBy: "\n").map(Self.plain))
+        let after = squash(suffix.components(separatedBy: "\n").map(Self.plain))
         var best: (line: Int, score: Int)?
         for (index, line) in source.enumerated() {
             guard let range = line.range(of: first) else { continue }
-            let above = squash(source[max(0, index - 4)..<index].joined() + line[..<range.lowerBound])
+            let above = squash(source[max(0, index - 4)..<index] + [String(line[..<range.lowerBound])])
             var score = zip(above.reversed(), before.reversed()).prefix { $0 == $1 }.count
             if quoted.count == 1 {
-                let below = squash(line[range.upperBound...] + source[(index + 1)...].prefix(4).joined())
+                let below = squash([String(line[range.upperBound...])] + source[(index + 1)...].prefix(4))
                 score += zip(below, after).prefix { $0 == $1 }.count
             }
             if score > best?.score ?? -1 { best = (index + 1, score) }
