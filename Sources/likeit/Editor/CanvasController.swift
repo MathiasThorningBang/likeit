@@ -596,7 +596,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     private var hasLiveFrames: Bool {
         let text = document.text
         let answer = liveFrames.flatMap { $0.text == text ? $0.answer : nil }
-            ?? (text.contains("\"http://localhost:") || text.contains("\"http://127.0.0.1:"))
+            ?? (text.firstMatch(of: #/"https?://(localhost|127\.0\.0\.1):/#) != nil)
         // Also on a hit: an equal text in new storage would make every later comparison slow.
         liveFrames = (text, answer)
         return answer
