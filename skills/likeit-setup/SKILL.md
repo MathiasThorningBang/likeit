@@ -83,7 +83,7 @@ Choose how `tokens.css` gets the product's values, and write the choice in DESIG
 | Plain CSS custom properties in a file that works without a build | **Import** it: `@import "../path/to/theme.css";` at the top of `tokens.css`, and set likeit's names to their variables: `--color-accent: var(--primary);` |
 | Tailwind (`@theme`, a config), CSS-in-JS, Sass, or anything that needs a build | **Copy** the resolved values into `tokens.css`, and say in DESIGN.md which file they come from, so they can be synced again |
 
-Frames load over `file://` with no network, so an import must be a relative path to a
+Frames load over the app's local `mdfile://` scheme with no network, so an import must be a relative path to a
 local file, and that file must not import anything remote. When unsure, copy.
 
 Then:
