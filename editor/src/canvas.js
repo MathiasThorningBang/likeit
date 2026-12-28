@@ -2974,9 +2974,10 @@ viewport.addEventListener('change', (e) => {
   post('toggleTask', { path: file, index: Number(box.dataset.task), checked: box.checked })
 })
 
-addEventListener('resize', () => {
+// The board's size on screen: the window's, less the properties panel when it shows.
+new ResizeObserver(() => {
   viewportSize = null
   if (view) applyView()
-})
+}).observe(viewport)
 
 post('canvasReady')
