@@ -1954,9 +1954,12 @@ const tokenName = (value) => /^var\((--[\w-]+)\)$/.exec(value ?? '')?.[1] ?? nul
 const tokenValue = (name) => tokens.find((t) => t.name === name)?.value
 const familyTokens = (family) => tokens.filter((t) => t.name.startsWith(`--${family}-`))
 
+// Not where a stylesheet already lays the element out (`display`, computed).
+const needsFlex = () => selected.style.display == null && !/flex|grid/.test(selected.display)
+
 function writeProp(prop, value) {
   const changes = { [prop]: value }
-  if (NEEDS_FLEX.includes(prop) && selected && selected.style.display == null) changes.display = 'flex'
+  if (NEEDS_FLEX.includes(prop) && selected && needsFlex()) changes.display = 'flex'
   editStyle(changes)
 }
 
@@ -1981,7 +1984,7 @@ function previewProp(prop) {
   const send = (p, value) => frameSend(frame, { mdApplyStyle: { id, prop: p, value } })
   const display = selected.style.display ?? null
   const before = selected.style[prop] ?? null
-  const flex = NEEDS_FLEX.includes(prop) && display == null
+  const flex = NEEDS_FLEX.includes(prop) && needsFlex()
   let shown = false
   return {
     show(value) {
