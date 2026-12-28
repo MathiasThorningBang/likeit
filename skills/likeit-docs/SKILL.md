@@ -62,7 +62,7 @@ the content.
   `<script>` are fine, and ids can't clash with other blocks.
 - No network: CDN scripts, web fonts, remote images and `fetch` are blocked.
 - Chart.js 4 is built in as the global `Chart`. Text color, grid, font and series colors
-  are set for you: the first series get the user's accent, then a fixed palette.
+  are set for you: the first series get the accent, then a fixed palette.
   Animation is off.
 - Use the CSS variables for anything you style. They follow light and dark mode and the
   accent: `--color-background`, `--color-foreground`, `--color-card`, `--color-muted`,
