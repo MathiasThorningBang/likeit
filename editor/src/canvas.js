@@ -507,8 +507,8 @@ function place(node) {
     showSnapshot(node, still)
     wantPictures()
   }
-  // A resized .html frame: its page's vh follows the new height.
-  const iframe = !isLive(node) && el.querySelector('iframe')
+  // A resized .html or live frame: its page's vh follows the new height.
+  const iframe = el.querySelector('iframe')
   if (iframe && el.dataset.vh !== String(Math.round(node.height))) {
     el.dataset.vh = Math.round(node.height)
     iframe.contentWindow?.postMessage({ mdViewport: Math.round(node.height) }, '*')
@@ -695,6 +695,8 @@ addEventListener('message', (e) => {
     iframe.closest('.node').classList.remove('no-server')
     serversDown.delete(new URL(node.url).host)
     renderServerBanner()
+    // vh in the page is the screen's height, not the grown frame's (also after its own reload).
+    iframe.contentWindow.postMessage({ mdViewport: Math.round(node.height) }, '*')
     syncFrame(node)
   } else if (data.mdLiveHeight) {
     if (isLive(node) || node.type === 'file') setLiveHeight(node, data.mdLiveHeight)
