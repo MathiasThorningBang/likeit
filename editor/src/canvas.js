@@ -2484,7 +2484,8 @@ function motionValues(js) {
   const block = (key) => new RegExp(`\\b${key}\\s*[:=]\\s*\\{([^{}]*)\\}`).exec(js)?.[1] ?? ''
   const pairs = (src) => [...src.matchAll(/["']?([\w-]+)["']?\s*:\s*(?:(["'`])(.*?)\2|([\d.]+))/g)]
     .map((m) => [m[1], m[3] ?? m[4]])
-  const effects = /\beffects\s*[:=]\s*\{([\s\S]*?)\n\s*\}/.exec(js)?.[1] ?? ''
+  // Up to the brace indented like the `effects` line, past those of the keyframes.
+  const effects = /^([ \t]*).*\beffects\s*[:=]\s*\{([\s\S]*?)\n\1\}/m.exec(js)?.[2] ?? ''
   return {
     duration: pairs(block('duration')),
     ease: pairs(block('ease')),
