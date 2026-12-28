@@ -103,18 +103,22 @@ enum BoardProjects {
         func walk(_ dir: URL, depth: Int) {
             let items = (try? FileManager.default.contentsOfDirectory(
                 at: dir, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? []
+            // This folder's files before its subfolders: a big one would use up the budget
+            // before the board beside it was reached.
+            var folders: [URL] = []
             for url in items where budget > 0 {
                 budget -= 1
                 if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
                     let path = url.standardizedFileURL
                     guard depth < 5, !skipped.contains(url.lastPathComponent), !others.contains(path),
                           !hasBoard(url) else { continue }
-                    walk(url, depth: depth + 1)
+                    folders.append(url)
                 } else if let kind = FileKind.kind(url.pathExtension.lowercased()) {
                     counts[kind, default: 0] += 1
                     files.append(url)
                 }
             }
+            for folder in folders { walk(folder, depth: depth + 1) }
         }
         walk(root, depth: 1)
 
