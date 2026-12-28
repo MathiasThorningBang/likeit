@@ -353,7 +353,7 @@ private struct FileRow: View {
         .padding(.trailing, 8)
         .frame(height: 28)
         .background(RoundedRectangle(cornerRadius: 6).fill(
-            isCurrent ? Color.accentColor.opacity(0.14) : (hover.isHovered ? Theme.muted : .clear)))
+            isCurrent ? ThemeSettings.shared.accent.opacity(0.14) : (hover.isHovered ? Theme.muted : .clear)))
         .padding(.horizontal, 6)
         .contentShape(Rectangle())
         .clickable(hover)
