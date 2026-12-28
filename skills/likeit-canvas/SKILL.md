@@ -145,15 +145,22 @@ through a subagent when you can't switch your own. "Use <model> for this task…
 
 ## Checking your work
 
-Look at the result before you hand over. Headless Chrome renders a frame to a PNG:
+Look at the result before you hand over. Headless Chrome renders a page to a PNG. Take
+every viewport in one go: each Chrome gets a profile of its own, so they run side by side.
 
 ```sh
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
-  --hide-scrollbars --window-size=1440,2400 --screenshot="$TMPDIR/check.png" \
-  "<file:// path of the .html, or the localhost URL>"
+out=$(mktemp -d)
+for size in 1440,2400 768,2400 390,2400; do
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
+    --hide-scrollbars --window-size=$size --user-data-dir="$out/profile-$size" \
+    --screenshot="$out/$size.png" "<file:// path of the .html, or the localhost URL>" &
+done; wait; ls "$out"/*.png
 ```
 
-Read the image. The tall window shows the whole page; the node on the board stays at
+With several pages, loop over them the same way, at most eight at a time. A new `mktemp -d`
+each time needs no cleaning up: an `rm -rf` on a variable can stop at a permission prompt.
+
+Read the images. The tall window shows the whole page; the node on the board stays at
 viewport size. Check every viewport the board shows, not only desktop.
 
 ## Showing it
