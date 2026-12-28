@@ -216,7 +216,7 @@ final class PreviewNotes {
     // MARK: Copy all
 
     /// What Copy all adds to a panel: the open notes in the file it doesn't show, and
-    /// which files they're on. Sent as `others` ({count, files}).
+    /// which files they're on. Sent as `others` ({count, files, maxN}).
     static func others(in entries: [[String: Any]], shown: ([String: Any]) -> Bool) -> [String: Any] {
         let open = entries.filter { AnnotationsFile.isOpen($0) && !shown($0) }
         let files = open.compactMap { ($0["file"] ?? $0["frame"]) as? String }
