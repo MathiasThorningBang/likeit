@@ -58,9 +58,6 @@ await build({
     '.woff': 'dataurl',
     '.woff2': 'dataurl',
     '.ttf': 'dataurl',
-    '.otf': 'dataurl',
-    '.svg': 'dataurl',
-    '.png': 'dataurl',
   },
 })
 
