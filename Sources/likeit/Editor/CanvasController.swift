@@ -12,7 +12,6 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     let webView: EditorWebView
     private let document: OpenDocument
     private let messageProxy = WeakMessageHandler()
-    private var themeSubscription: AnyCancellable?
     private var shadeSubscription: AnyCancellable?
     private var appearanceObservation: NSKeyValueObservation?
     private(set) var isReady = false
@@ -91,8 +90,6 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         document.onReload = { [weak self] in self?.sendCanvas() }
         document.onDiskCheck = { [weak self] in self?.reloadChangedFiles() }
 
-        // Accent and fonts are baked into the injected script: rebuild and reload.
-        // The page keeps its pan/zoom across the reload.
         // The frames are light (the web view's appearance);
         // the canvas page around them follows the app, live.
         applyFrameTheme()
@@ -101,13 +98,6 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
                 self?.webView.evaluateJavaScript("document.documentElement.dataset.appTheme = '\(PreviewRuntime.appTheme)'")
             }
         }
-
-        themeSubscription = ThemeSettings.shared.objectWillChange
-            .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
-            .sink { [weak self] _ in
-                self?.snapshotter.reset()
-                self?.load()
-            }
 
         // The board's background changes in place: no reload, the frames keep their state.
         shadeSubscription = BoardDefaults.shared.$lightShade.combineLatest(BoardDefaults.shared.$darkShade)

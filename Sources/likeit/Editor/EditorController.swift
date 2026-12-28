@@ -45,13 +45,6 @@ final class EditorController: NSObject, WKNavigationDelegate, WKScriptMessageHan
         webView.copyReference = { [weak self] selection in self?.copyReference(selection) }
         webView.comment = { [weak self] in self?.webView.evaluateJavaScript("window.commentOnSelection?.()") }
         notes = document.url.map { PreviewNotes(file: $0, anyBoard: true) }
-        // Live accent and font changes from Settings, coalesced: a color-picker drag
-        // fires dozens. Dark mode needs nothing here — the web view follows the app
-        // appearance via prefers-color-scheme.
-        ThemeSettings.shared.objectWillChange
-            .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
-            .sink { [weak self] _ in self?.applyTheme() }
-            .store(in: &subscriptions)
         // "Save As" moves the document: point relative paths at the new folder.
         document.$url
             .dropFirst()

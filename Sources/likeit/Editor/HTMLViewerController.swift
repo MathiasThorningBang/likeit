@@ -1,6 +1,5 @@
 import AppKit
 import CryptoKit
-import Combine
 import WebKit
 
 /// What the editor pool hosts per document: a Crepe editor for markdown, or a
@@ -30,7 +29,6 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
 
     /// Nothing loads until the offline rules are installed.
     private var isOffline = false
-    private var themeSubscription: AnyCancellable?
 
     init(document: OpenDocument, url: URL) {
         self.url = url
@@ -48,12 +46,6 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
             guard let self, notes.changedOnDisk() else { return }
             sendNotes()
         }
-
-        // Accent and fonts are baked into the injected script: rebuild and reload,
-        // once per burst of changes.
-        themeSubscription = ThemeSettings.shared.objectWillChange
-            .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
-            .sink { [weak self] _ in self?.reload() }
 
         PreviewRuntime.blockNetwork(webView.configuration.userContentController) { [weak self] installed in
             guard let self else { return }
