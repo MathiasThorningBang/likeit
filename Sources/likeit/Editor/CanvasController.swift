@@ -222,10 +222,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         for path in referencedFiles() {
             let date = contentDate(path)
             guard date != fileDates[path] ?? nil else { continue }
-            fileDates[path] = date
             // Changed outside the app: an .html frame takes the new text in place.
-            let info = String(data: try! JSONSerialization.data(withJSONObject: fileInfo(path, date, html: true)), encoding: .utf8)!
-            webView.evaluateJavaScript("window.reloadFile(\(jsonString(path)), \(info))")
+            reloadFrame(path, inPlace: true)
         }
     }
 
@@ -451,7 +449,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
             structureEdits.append((path, source, result.source))
             if structureEdits.count > 100 { structureEdits.removeFirst() }
         }
-        reloadFrame(path)
+        reloadFrame(path, inPlace: true)
         let select = result.id.map(jsonString) ?? "null"
         webView.evaluateJavaScript("window.structureEdited(\(jsonString(path)), \(select), \(action == "undo"))")
     }
@@ -497,11 +495,12 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         return target
     }
 
-    /// Reloads one frame from disk, whatever its recorded date.
-    private func reloadFrame(_ path: String) {
+    /// Reloads one frame from disk, whatever its recorded date. `inPlace` sends an .html
+    /// frame its new text to take without loading; else it starts over.
+    private func reloadFrame(_ path: String, inPlace: Bool = false) {
         let date = contentDate(path)
         fileDates[path] = date
-        let info = String(data: try! JSONSerialization.data(withJSONObject: fileInfo(path, date)), encoding: .utf8)!
+        let info = String(data: try! JSONSerialization.data(withJSONObject: fileInfo(path, date, html: inPlace)), encoding: .utf8)!
         webView.evaluateJavaScript("window.reloadFile(\(jsonString(path)), \(info))")
     }
 
