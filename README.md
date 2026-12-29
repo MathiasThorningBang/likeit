@@ -64,14 +64,25 @@ The full argument is in the [manifesto](https://www.likeit.website/manifesto).
 
 Besides the files you open, this is everything likeit touches, and why.
 
-- **The update check.** At launch and every 24 hours, likeit fetches
-  `https://www.likeit.website/latest.json` to see if there's a newer version. It's a
-  plain GET with no body, no ID and no data about you or your files. The site sees what
-  any web request shows: your IP address and a User-Agent with likeit's and macOS's
-  version. If there's a newer version, a small notice links to the changelog, and a
-  downloaded app does no more than that. An app you built from a clone also offers Update.
-  Click it, and likeit fetches from the clone's origin, fast-forwards to the release tag,
-  runs `./build.sh` and relaunches. It only does that on `main` with no uncommitted changes.
+- **The update check.** It's a plain GET with no body. likeit adds no ID and no data
+  about you or your files. The server sees your IP address, your language and a
+  User-Agent, which differs by build (below). As a browser would, likeit sends back a
+  cookie the server has set; likeit.website and the download from GitHub set none when
+  this was checked.
+  - A downloaded app uses [Sparkle](https://sparkle-project.org). Once a day it fetches
+    `https://www.likeit.website/appcast.xml`. A newer version is downloaded from GitHub in
+    the background, checked against likeit's signing key and installed when you quit, and
+    a small notice says so. Turn off Settings › About › Update automatically, and nothing
+    is downloaded until you click Update. Sparkle's system profile is off. The
+    User-Agent, to likeit.website and to GitHub alike, holds likeit's and Sparkle's
+    version (`likeit/1.1 Sparkle/2.11.1`), not macOS's.
+  - An app you built from a clone fetches `https://www.likeit.website/latest.json` at
+    launch and every 24 hours. If there's a newer version, a small notice offers Update.
+    Click it, and likeit fetches from the clone's origin, fast-forwards to the release
+    tag, runs `./build.sh` and relaunches. It only does that on `main` with no
+    uncommitted changes. The User-Agent is macOS's default: likeit's build number and
+    the versions of CFNetwork and Darwin (`likeit/7 CFNetwork/… Darwin/…`), which give
+    away your macOS version.
 - **Usage data, if you say yes.** likeit asks once whether it may count how the app is
   used: that it was opened, which parts you use and what kinds of files you open. It's
   off until you say yes, and Settings › Usage data changes it. Events go to PostHog
@@ -185,7 +196,9 @@ plain documents.
 Changes in `editor/src/` need a bundle rebuild before `./build.sh`:
 `cd editor && node build.mjs` (install its dependencies once with `pnpm dlx npm@10 ci`).
 The built bundles, `Sources/likeit/Web/*.bundle.js`, are in the repo because `build.sh`
-doesn't run the JS build, so building the app needs only the Xcode tools.
+doesn't run the JS build, so building the app needs only the Xcode tools. On a fresh
+clone, run `swift build` once before `node build.mjs`: the script copies Sparkle's
+license from its checkout into `THIRD_PARTY_NOTICES.md`.
 
 `./build.sh --dev` is for trying a change: a debug build, which compiles three to five times faster,
 then it quits likeit, installs the new build and opens it. Judge a board's speed on a build

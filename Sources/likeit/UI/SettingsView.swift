@@ -133,7 +133,12 @@ struct SettingsView: View {
 
                 SettingsCard {
                     SettingsRow("likeit \(UpdateChecker.current)", detail: updateDetail) {
-                        if case .available = updates.status {
+                        if case .ready = updates.install {
+                            HStack(spacing: 8) {
+                                CardButton("What's new") { updates.openChangelog() }
+                                CardButton("Restart now") { updates.restartNow() }
+                            }
+                        } else if case .available = updates.status {
                             HStack(spacing: 8) {
                                 CardButton("What's new") { updates.openChangelog() }
                                 if updates.canUpdate {
@@ -143,7 +148,16 @@ struct SettingsView: View {
                             }
                         } else {
                             CardButton("Check for updates") { Task { await updates.checkNow() } }
-                                .disabled(updates.status == .checking)
+                                .disabled(updates.status == .checking || (updates.updatesItself && updates.isUpdating))
+                        }
+                    }
+                    if updates.updatesItself {
+                        Rectangle().fill(Theme.border).frame(height: 1)
+                        SettingsRow("Update automatically", detail: "Downloads new versions and installs them when you quit.") {
+                            Toggle("Update automatically", isOn: Binding(get: { updates.updatesAutomatically }, set: { updates.updatesAutomatically = $0 }))
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                                .labelsHidden()
                         }
                     }
                     Rectangle().fill(Theme.border).frame(height: 1)
@@ -179,7 +193,9 @@ struct SettingsView: View {
 
     private var updateDetail: String {
         switch updates.install {
-        case .running(let version): return "Updating to likeit \(version). This takes a few minutes."
+        case .running(let version):
+            return updates.updatesItself ? "Downloading likeit \(version)…" : "Updating to likeit \(version). This takes a few minutes."
+        case .ready(let version): return "likeit \(version) installs when you quit."
         case .failed(let message): return "Update failed: \(message)"
         case .idle: break
         }
@@ -188,7 +204,7 @@ struct SettingsView: View {
         case .checking: "Checking…"
         case .latest: "You have the latest version."
         case .available(let version): "likeit \(version) is out."
-        case .failed: "Couldn't reach likeit.website."
+        case .failed(let message): message
         }
     }
 }
