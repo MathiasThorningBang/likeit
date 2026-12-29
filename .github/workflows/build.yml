@@ -1,17 +1,32 @@
-# Builds the app and runs the tests on every pull request and push to main.
+# Builds the app and runs the tests when Swift code changes, on pull requests and main.
+# macOS runners are scarce: a run can wait minutes for one and fails after 15 without it, so
+# changes swift can't see (docs, the web bundles, the board) don't ask for one.
 name: Build
 
 on:
   pull_request:
+    paths: &swift
+      - "Sources/**/*.swift"
+      - "Tests/**"
+      - "Package.swift"
+      - "Package.resolved"
+      - ".github/workflows/build.yml"
   push:
     branches: [main]
+    paths: *swift
   workflow_dispatch:
+
+# A new push to a pull request replaces the run still waiting for the last one.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Intel builds slower than macos-latest (arm64) but gets a runner far more often.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - run: swift --version
-      - run: swift build
+      # Builds the app too: the tests import it.
       - run: swift test

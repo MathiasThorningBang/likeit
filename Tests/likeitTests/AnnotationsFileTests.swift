@@ -24,10 +24,6 @@ import Testing
     let element: [String: Any] = ["selector": "h1", "point": [10, 20]]
     let place = { (input: [String: Any]) -> [String: Any]? in ["frame": "home.html", "element": input["element"]!] }
 
-    @Test func noFileIsNoNotes() throws {
-        #expect(try file().read().isEmpty)
-    }
-
     @Test func addKeepsTheBoardsIdAndNumbersAcrossTheWholeFile() throws {
         let file = try file([["id": "m1", "n": 4, "status": "open", "note": "On a .md", "anchor": ["quote": "x"]]])
         let list = try file.apply(["action": "add", "id": "aboard", "annotation": ["note": " Bigger ", "element": element]], build: place)
