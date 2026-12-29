@@ -1,15 +1,15 @@
 // Annotations on an .html file opened in its own tab (HTMLViewerController). Built to
 // Web/preview-comments.js and run in its own content world, so the page's scripts can't
 // reach the message handler. Same .design/annotations.json and format as the board's:
-// A, click an element, write a note. Pins sit on the elements; the list is the board's
-// panel (notes-panel.js) on the right, which hides with its toggle. The page stays
-// interactive outside annotate mode, so a menu or an animation can be opened first and
-// then annotated. Reload (⌘R) sits beside Annotate.
+// A, click an element, write a note. The page has the pins and the box being written; the
+// list is beside it (page-panel.js), and the buttons are the app's (PageTabView). The page
+// stays interactive outside annotate mode, so a menu or an animation can be opened first
+// and then annotated.
 // Expects window.__likeitNotes = { frame, folder, theme } and gets the list through
 // likeitNotes.set(list). Swift assigns id, n and dates and writes the file. It also holds
-// the note being written and the one being edited, and hands them back through
-// likeitNotes.restore after a reload.
-import { h, notesList, notesPanel, showButton, draftCard, pick, toCopy, shorten, agentPrompt, flashCopied, copyable, pulsePhase, written, restoreEdit, replaceKeepingEdit } from './notes-panel.js'
+// the note being written, and hands it back through likeitNotes.restore after a reload.
+// What's on, active and picked is kept here; Swift passes it on to the panel and the buttons.
+import { h, draftCard, pick, toCopy, agentPrompt, pulsePhase, written, pageKey } from './notes-panel.js'
 import panelCSS from './notes-panel.css'
 
 (() => {
@@ -17,21 +17,18 @@ import panelCSS from './notes-panel.css'
   const post = (message) => window.webkit.messageHandlers.previewNotes.postMessage(message)
 
   let notes = [] // this page's annotations, resolved ones too
-  let others = null // open notes elsewhere in the file, for Copy all: { count, files }
   let on = false
   let hovered = null
   let draft = null // { pin, card, element }
   let copyNext = null // ⌘Enter: the note to copy for the agent once Swift has saved it
   let active = null
-  let showResolved = false
   const picked = new Set()
-  let hidden = false
-  try { hidden = !!localStorage.getItem('likeit-notes-hidden') } catch {}
+  let scale = 1 // how much larger than the page's own the pins and the box are drawn
 
   const host = document.createElement('div')
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647'
   const shadow = host.attachShadow({ mode: 'open' })
-  // The panel uses the app's tokens, not the page's: a page may name its own the same.
+  // The pins and the box use the app's tokens, not the page's: a page may name its own the same.
   // Light and dark as in editor.html; accent and fonts from Brand.
   const theme = Object.entries(config.theme ?? {}).map(([k, v]) => `${k}: ${v};`).join(' ')
   const sheet = document.createElement('style')
@@ -50,21 +47,18 @@ import panelCSS from './notes-panel.css'
       }
     }
     ${panelCSS}
-    .likeit-notes, .notes-show, .tools, .pin, .note-draft { pointer-events: auto; }
-    .box { position: fixed; box-sizing: border-box; border: 1px solid var(--color-primary); pointer-events: none; }
-    .pin { position: fixed; margin-top: -26px; }
+    .pin, .note-draft { pointer-events: auto; }
+    .box { position: fixed; box-sizing: border-box; border: calc(1px * var(--scale, 1)) solid var(--color-primary); pointer-events: none; }
+    .pin { position: fixed; margin-top: -26px; zoom: var(--scale, 1); }
+    .note-draft { zoom: var(--card-scale, 1); }
     .pin.active { box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-primary); }
     .pin.picked { box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-primary), 0 2px 6px rgb(0 0 0 / .25); }
-    .tools { position: fixed; right: 16px; bottom: 16px; display: flex; gap: 6px; }
-    .tools .notes-annotate { position: static; }
-    .with-notes .tools { right: 316px; }
   `
 
   const pinsLayer = h('div')
   // Apart from the pins: taking the card out to redraw them would drop its focus.
   const draftLayer = h('div')
-  const panelLayer = h('div')
-  shadow.append(sheet, pinsLayer, draftLayer, panelLayer)
+  shadow.append(sheet, pinsLayer, draftLayer)
 
   // Where a note's element is now: on the element when it's found, else where it was pinned.
   function spot(note) {
@@ -79,7 +73,14 @@ import panelCSS from './notes-panel.css'
     return point ? { x: point[0] - scrollX, y: point[1] - scrollY, lost: true } : null
   }
 
-  // Clicks in the panel and the cards stay there, also in annotate mode.
+  // A page drawn smaller than it is (Tablet, Mobile) has its pins at their usual size: they
+  // have a CSS zoom of their own, which counts for left and top too.
+  function putPin(pin, x, y) {
+    pin.style.left = `${x / scale}px`
+    pin.style.top = `${y / scale}px`
+  }
+
+  // Clicks on the pins and the card stay there, also in annotate mode.
   const keep = (el) => {
     for (const type of ['pointerdown', 'mousedown', 'click']) el.addEventListener(type, (e) => e.stopPropagation())
     return el
@@ -104,8 +105,7 @@ import panelCSS from './notes-panel.css'
         title: note.note,
         onclick: (e) => selectNote(note, e),
       }, String(note.n)))
-      pin.style.left = `${s.x}px`
-      pin.style.top = `${s.y}px`
+      putPin(pin, s.x, s.y)
       parts.push(pin)
     }
     pinsLayer.replaceChildren(...parts)
@@ -132,92 +132,27 @@ import panelCSS from './notes-panel.css'
       : null })
   }
 
-  // The same for a saved note being edited in the panel.
-  const keepEdit = (edit) => post({ action: 'editDraft', page, draft: edit })
-  const editNote = (note, text) => post({ action: 'edit', id: note.id, note: text })
-
-  function restoreEditing(saved) {
-    const note = notes.find((n) => n.id === saved.id && n.status !== 'working')
-    // Deleted, or the agent's now: the note can't change any more, as without a reload.
-    if (!note) return keepEdit(null)
-    const edit = restoreEdit(note, saved, editNote, keepEdit)
-    if (!edit) return
-    // A resolved note is behind Show resolved: its box mustn't come back out of sight.
-    if (note.status === 'resolved') showResolved = true
-    renderPanel()
-    if (saved.focused) {
-      edit.input.scrollIntoView({ block: 'nearest' })
-      edit.input.focus()
-    }
-    edit.keep()
-  }
-
-  const whereOf = (note) => {
-    const el = note.element ?? {}
-    return [el.dataId ? `[data-id="${el.dataId}"]` : el.tag, el.text ? `“${shorten(el.text, 40)}”` : null].filter(Boolean).join(' · ')
-  }
-
-  // The panel and the tools: redrawn when the notes or what's picked change.
-  function renderPanel() {
-    const open = notes.filter((n) => n.status !== 'resolved').length
-    const show = !hidden && notes.length > 0
-    panelLayer.className = show ? 'with-notes' : ''
-    const parts = [keep(h('div', { class: 'tools' },
-      // Mousedown: the box being written keeps focus, and has it again after the reload.
-      h('button', { class: 'notes-annotate', type: 'button', title: 'Reload (⌘R)', onmousedown: (e) => e.preventDefault(), onclick: () => post({ action: 'reload' }) },
-        'Reload', h('kbd', {}, '⌘R')),
-      h('button', { class: 'notes-annotate' + (on ? ' on' : ''), type: 'button', title: 'Annotate (A)', onclick: () => setOn(!on) },
-        'Annotate', h('kbd', {}, 'A'))))]
-    if (show) {
-      parts.push(keep(notesPanel({ open, onHide: () => setHidden(true) }, notesList({
-        list: notes, picked, showResolved, active, whereOf,
-        empty: 'Press A and click an element to leave a note for your agent.',
-        openLink: (href) => post({ action: 'openLink', href }),
-        onToggleResolved: () => { showResolved = !showResolved; renderPanel() },
-        onClearPicked: () => { picked.clear(); redraw() },
-        onClick: (note, e) => selectNote(note, e),
-        onStatus: (note, status) => post({ action: status === 'resolved' ? 'resolve' : 'reopen', id: note.id }),
-        onDelete: (note) => { picked.delete(note.id); post({ action: 'delete', id: note.id }) },
-        onEdit: editNote,
-        onKeepEdit: keepEdit,
-        others,
-        onCopyAll: () => post({ action: 'copyAll' }),
-        onCopy: copyForAgent,
-      }))))
-    } else if (hidden && notes.length) {
-      parts.push(keep(showButton(open, () => setHidden(false))))
-    }
-    const scroll = panelLayer.querySelector('.notes-body')?.scrollTop ?? 0
-    replaceKeepingEdit(panelLayer, ...parts)
-    const body = panelLayer.querySelector('.notes-body')
-    if (body) body.scrollTop = scroll
-  }
-
-  const redraw = () => { renderPins(); renderPanel() }
-
-  function setHidden(value) {
-    hidden = value
-    try { localStorage.setItem('likeit-notes-hidden', value ? '1' : '') } catch {}
-    renderPanel()
-  }
+  // For the buttons and the panel.
+  const sync = () => post({ action: 'state', page, on, active, picked: [...picked] })
+  const redraw = () => { renderPins(); sync() }
 
   // A pin or a row: ⇧-click picks it for Copy, a click shows it in both places.
   function selectNote(note, e) {
     active = note.id
     if (!pick(picked, note, e)) {
-      if (hidden) setHidden(false)
+      post({ action: 'showPanel' })
       const s = spot(note)
-      if (s && (s.y < 0 || s.y > innerHeight)) scrollBy({ top: s.y - innerHeight / 2, behavior: 'smooth' })
+      // Not scrollBy: on a page drawn smaller, WebKit's smooth one goes further than it's told.
+      if (s && (s.y < 0 || s.y > innerHeight)) scrollTo({ top: scrollY + s.y - innerHeight / 2, behavior: 'smooth' })
     }
     redraw()
-    panelLayer.querySelector(`[data-note="${note.id}"]`)?.scrollIntoView({ block: 'nearest' })
+    post({ action: 'reveal', id: note.id })
   }
 
-  // The board's Copy for agent, for the picked or open notes of this page.
-  function copyForAgent(list, button) {
-    if (!list.length) return
-    post({ action: 'copy', ...agentPrompt(list, config.folder) })
-    flashCopied(button)
+  // The board's Copy for agent, for the picked or open notes of this page. `flash`: the
+  // panel's button says so too.
+  function copyForAgent(list, flash = false) {
+    if (list.length) post({ action: 'copy', flash, ...agentPrompt(list, config.folder) })
   }
 
   // The card where the note is written, by the pin, as on the board.
@@ -243,12 +178,22 @@ import panelCSS from './notes-panel.css'
     const { card, pin } = draft
     draft.element = element
     card.querySelector('.note-actions span').textContent = element.dataId ?? element.tag
-    const right = !hidden && notes.length ? 300 : 0
-    card.style.left = `${Math.max(8, Math.min(x + 16, innerWidth - right - 296))}px`
-    card.style.top = `${Math.max(8, Math.min(y - 12, innerHeight - 160))}px`
+    // Its usual size on screen, narrower where the page is, and smaller only when that's not enough.
+    const width = Math.max(180, Math.min(280, (innerWidth - 16) / scale))
+    const size = Math.min(scale, (innerWidth - 16) / width)
+    host.style.setProperty('--card-scale', size)
+    card.style.width = `${width}px`
+    card.style.left = `${Math.max(8, Math.min(x + 16, innerWidth - (width + 16) * size)) / size}px`
+    // Clear of the app's buttons, which lie over the bottom of a page that fills the tab.
+    card.style.top = `${Math.max(8, Math.min(y - 12, innerHeight - 190 * size)) / size}px`
     pin.classList.toggle('lost', lost)
-    pin.style.left = `${x}px`
-    pin.style.top = `${y}px`
+    putPin(pin, x, y)
+  }
+
+  // The page has another size or is laid out anew: the open card goes along with its element.
+  function followDraft() {
+    const s = draft && spot(draft)
+    if (s) placeDraft(s.x, s.y, draft.element, s.lost)
   }
 
   // A click on another element moves the open card there, with its text and caret.
@@ -354,19 +299,19 @@ import panelCSS from './notes-panel.css'
     openDraft(e.clientX, e.clientY, describe(pickable(e.target), e.clientX, e.clientY))
   }, true)
 
+  // A key, here or in the panel, or one of the app's buttons.
+  function press(key) {
+    if (key === 'reload') post({ action: 'reload' })
+    else if (key === 'copy') copyForAgent(toCopy(notes, picked), true)
+    else if (key === 'annotate') setOn(!on)
+    else if (on || active || picked.size) { active = null; picked.clear(); setOn(false) }
+  }
+
   addEventListener('keydown', (e) => {
-    if (e.metaKey && !e.shiftKey && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); post({ action: 'reload' }); return }
-    const typing = e.composedPath().some((t) => t instanceof Element && t.matches('input, textarea, select, [contenteditable]'))
-    // ⇧⌘C, and plain ⌘C while annotating; selected text stays the system's to copy.
-    const plainCopy = on && !typing && !String(getSelection() ?? '')
-    if (e.metaKey && (e.shiftKey || plainCopy) && !e.altKey && e.code === 'KeyC' && toCopy(notes, picked).length) {
-      e.preventDefault()
-      copyForAgent(toCopy(notes, picked), panelLayer.querySelector('.copy'))
-      return
-    }
-    if (typing || e.metaKey || e.ctrlKey || e.altKey) return
-    if (e.key === 'a' || e.key === 'A') { e.preventDefault(); setOn(!on) }
-    else if (e.key === 'Escape' && (on || active || picked.size)) { active = null; picked.clear(); setOn(false) }
+    const key = pageKey(e, on)
+    if (!key || (key === 'copy' && !toCopy(notes, picked).length)) return
+    if (key !== 'escape') e.preventDefault()
+    press(key)
   }, true)
 
   // Pins follow their elements through scrolling, layout changes and animation.
@@ -377,21 +322,28 @@ import panelCSS from './notes-panel.css'
     requestAnimationFrame(() => { queued = false; renderPins() })
   }
   addEventListener('scroll', queue, true)
-  addEventListener('resize', queue)
+  addEventListener('resize', () => { followDraft(); queue() })
   new MutationObserver((records) => {
     if (records.some((r) => !host.contains(r.target))) queue()
   }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true })
   setInterval(() => { if (notes.length) queue() }, 500)
 
   window.likeitNotes = {
-    restore({ draft, editDraft }) {
-      if (draft) restoreDraft(draft)
-      if (editDraft) restoreEditing(editDraft)
+    restore: restoreDraft,
+    press,
+    select(id, shiftKey) {
+      const note = notes.find((n) => n.id === id)
+      if (note) selectNote(note, { shiftKey })
+    },
+    clearPicked() { picked.clear(); redraw() },
+    scale(value) {
+      scale = value
+      host.style.setProperty('--scale', value)
+      followDraft()
+      renderPins()
     },
     set(list) {
       notes = (list ?? []).filter((n) => n.frame === config.frame)
-      const rest = (list ?? []).filter((n) => n.frame !== config.frame && copyable(n))
-      others = { count: rest.length, files: [...new Set(rest.map((n) => n.file ?? n.frame))] }
       if (active && !notes.some((n) => n.id === active)) active = null
       for (const id of picked) if (!notes.some((n) => n.id === id)) picked.delete(id)
       redraw()
@@ -406,4 +358,7 @@ import panelCSS from './notes-panel.css'
   document.documentElement.append(host)
   redraw()
   post({ action: 'ready', page })
+  // Back and forward bring a page from WebKit's cache with this script as it was: Swift has
+  // another page's notes, scale and buttons by then.
+  addEventListener('pageshow', (e) => { if (e.persisted) post({ action: 'ready', page }) })
 })()

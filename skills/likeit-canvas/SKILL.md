@@ -101,6 +101,8 @@ there are any. A pasted "Fix …" text has the same flow, when there is one.
 ## Annotations
 
 In both ways of working the user pins annotations to elements (A, click, type a note), on the board or in a page opened in its own tab.
+In its own tab an `.html` page can also be shown as Tablet (768 × 1024) or Mobile (390 × 844): a
+note may be about how it looks there, so check those widths too.
 They live in `.design/annotations.json` next to the `.canvas` file. "Fix the annotations",
 or a pasted text that starts with "Fix … from …/.design/annotations.json" (or, from Copy
 all, "Handle these annotations from …"), means: work through those annotations. A pasted

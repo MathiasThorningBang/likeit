@@ -126,6 +126,21 @@ export function restoreEdit(a, saved, onEdit, onKeep) {
   return editing
 }
 
+// Another page's notes come in the panel: its edit goes, still held by Swift for its page.
+export const dropEdit = () => { editing = null }
+
+// The keys for the notes of a page in its own tab, with the focus in the page or in the
+// panel beside it: which one `e` is, or null. Selected text stays the system's to copy.
+export function pageKey(e, annotating) {
+  if (e.metaKey && !e.shiftKey && (e.key === 'r' || e.key === 'R')) return 'reload'
+  const typing = e.composedPath().some((t) => t instanceof Element && t.matches('input, textarea, select, [contenteditable]'))
+  const plainCopy = annotating && !typing && !String(getSelection() ?? '')
+  if (e.metaKey && (e.shiftKey || plainCopy) && !e.altKey && e.code === 'KeyC') return 'copy'
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return null
+  if (e.key === 'a' || e.key === 'A') return 'annotate'
+  return e.key === 'Escape' ? 'escape' : null
+}
+
 // Open notes on other files in the same annotations.json, and Copy all: one prompt for
 // the folder's notes. `others` is { count, files } from Swift (PreviewNotes.others).
 function othersRow(others, open, onCopyAll) {

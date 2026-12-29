@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>HTML tab, small version: mobile</title>
+<link rel="stylesheet" href="../window/app.css">
+<link rel="stylesheet" href="../comments/contents.css">
+<link rel="stylesheet" href="../window/viewport.css">
+</head>
+<body data-chrome="tabs" data-tabs="likeit.canvas,markdown-in-numbers.html,HANDOFF.md" data-active="markdown-in-numbers.html">
+<div class="content vp vp-small">
+<!-- The small version: the web view is 390 wide and as tall as the tab (vh is the window, not 844). Tools stay inside the page; opening annotations goes back to Desktop. -->
+  <div class="vp-main" data-id="vp-main">
+    <div class="vp-stage narrow" data-id="vp-stage">
+      <div class="vp-screen" data-id="vp-screen" style="--w: 390">
+        <div class="vp-view" data-id="vp-view">
+        <div class="pg" data-id="page">
+          <header class="pg-nav" data-id="page-nav">
+            <span class="pg-brand" data-id="page-brand">Token Lab</span>
+            <nav class="pg-links" data-id="page-links"><span>Docs</span><span>Pricing</span><span>Changelog</span></nav>
+            <span class="pg-cta" data-id="page-cta">Get started</span>
+            <span class="pg-menu" data-id="page-menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
+          </header>
+          <section class="pg-hero" data-id="page-hero">
+            <h1 data-id="page-title">Markdown in numbers<span class="vp-pin" data-id="pin-1">1</span></h1>
+            <p data-id="page-lead">The same blog post, counted in tokens. One format costs five times the other.</p>
+          </section>
+          <div class="pg-cards" data-id="page-cards">
+            <div class="pg-card" data-id="card-html"><b>16,180</b><span>tokens as HTML</span></div>
+            <div class="pg-card" data-id="card-md"><b>3,150</b><span>tokens as Markdown</span></div>
+            <div class="pg-card accent" data-id="card-saved"><b>81 %</b><span>fewer tokens</span><span class="vp-pin" data-id="pin-2">2</span></div>
+          </div>
+          <section class="pg-bars" data-id="page-bars">
+            <h2 data-id="bars-title">One blog post, two formats</h2>
+            <div class="pg-bar" data-id="bar-html"><span>HTML</span><i style="width:100%"></i><em>16,180</em></div>
+            <div class="pg-bar" data-id="bar-md"><span>Markdown</span><i class="accent" style="width:19.5%"></i><em>3,150</em></div>
+          </section>
+        </div>
+        <div class="vp-float-row" data-id="vp-float">
+        <div class="vp-seg icons" data-id="vp-switch"><span class="" data-id="vp-desktop" title="Desktop"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span class="" data-id="vp-tablet" title="Tablet"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M11 18h2"/></svg></span><span class="on" data-id="vp-mobile" title="Mobile"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg></span></div>
+        
+        <span class="vp-sep"></span>
+        <span class="vp-tool" data-id="tool-reload" title="Reload (⌘R)"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg></span><span class="vp-tool" data-id="tool-annotate">Annotate <kbd>A</kbd></span><span class="vp-tool" data-id="tool-panel" title="Show annotations"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg><span class="panel-count" data-id="tool-panel-count">2</span></span>
+      </div>
+        </div>
+      </div>
+      
+    </div>
+    
+  </div>
+</div>
+<script src="../window/chrome.js"></script>
+</body>
+</html>
