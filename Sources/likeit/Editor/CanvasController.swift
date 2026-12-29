@@ -243,6 +243,10 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
             if !window.failed, SignInWindow.host(of: window.url) == SignInWindow.host(of: url) { return window.show() }
             window.close()
         }
+        // Without it a worker started there would lend live frames the internet.
+        guard SignInWindow.turnOffWorkers(WKPreferences()) else {
+            return AppModel.shared.session.showToast("Sign in isn't available on this version of macOS")
+        }
         let window = SignInWindow(url: url, store: webView.configuration.websiteDataStore, over: webView.window)
         window.onClose = { [weak self] in
             self?.signInWindow = nil

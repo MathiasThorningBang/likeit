@@ -32,7 +32,7 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
         // the network rules of whoever started it: started from here, a live frame's worker
         // would reach the internet. (The other way round, this window's was blocked anyway.)
         Self.turnOffWorkers(config.preferences)
-        // Should WebKit's switch go away, pages still don't see them; frames and workers would.
+        // Also out of pages' sight.
         config.userContentController.addUserScript(WKUserScript(
             source: "delete Navigator.prototype.serviceWorker; delete window.SharedWorker",
             injectionTime: .atDocumentStart, forMainFrameOnly: false))
@@ -43,7 +43,7 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
     }
 
     /// WebKit has no public switch for them: this is the one Safari's feature flags use. It
-    /// holds for every frame, popup and worker of the window. False when it's gone.
+    /// holds for every frame, popup and worker of the window. False when it's gone: no window then.
     @discardableResult
     static func turnOffWorkers(_ preferences: WKPreferences) -> Bool {
         let list = NSSelectorFromString("_features"), set = NSSelectorFromString("_setEnabled:forFeature:")
@@ -70,7 +70,8 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
     /// so it can't pass for a familiar one.
     static func host(of url: URL) -> String {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let host = parts.encodedHost, !host.isEmpty else { return url.absoluteString }
+              // Never the whole address: a page chooses what follows about:blank.
+              let host = parts.encodedHost, !host.isEmpty else { return "about:blank" }
         return parts.port.map { "\(host):\($0)" } ?? host
     }
 
@@ -210,8 +211,8 @@ private final class BrowserWindow: NSWindow {
     func fitTitle() {
         let room = frame.width - 110 // the buttons and margins
         let font = NSFont.titleBarFont(ofSize: 0)
-        var shown = host[...]
-        var text = host
+        var shown = host.suffix(300) // more than any title holds
+        var text = String(shown)
         while !shown.isEmpty, (text as NSString).size(withAttributes: [.font: font]).width > room {
             shown = shown.dropFirst()
             text = "…\(shown)"
@@ -236,6 +237,7 @@ private extension NSEvent {
     /// ⌘W, also with Caps Lock on, as the menu has it.
     var isCloseShortcut: Bool {
         modifierFlags.intersection([.command, .shift, .option, .control]) == .command
-            && charactersIgnoringModifiers?.lowercased() == "w"
+            // As the menu has it: on a Russian or Greek layout ⌘ types the Latin letter.
+            && characters(byApplyingModifiers: .command)?.lowercased() == "w"
     }
 }

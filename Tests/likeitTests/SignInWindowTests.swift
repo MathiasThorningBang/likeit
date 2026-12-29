@@ -23,6 +23,7 @@ import WebKit
     @Test func titleShowsWhereAPasswordGoes() {
         #expect(SignInWindow.host(of: URL(string: "http://localhost:3000/login")!) == "localhost:3000")
         #expect(SignInWindow.host(of: URL(string: "https://user@login.example.com/a?b=localhost")!) == "login.example.com")
+        #expect(SignInWindow.host(of: URL(string: "about:blank#https://login.example.com")!) == "about:blank")
         // Cyrillic а: it mustn't pass for the Latin one.
         #expect(SignInWindow.host(of: URL(string: "https://\u{0430}pple.com/")!).hasPrefix("xn--"))
     }
