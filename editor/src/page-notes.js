@@ -181,7 +181,8 @@ import panelCSS from './notes-panel.css'
     const size = Math.min(scale, (innerWidth - 16) / 280)
     host.style.setProperty('--card-scale', size)
     card.style.left = `${Math.max(8, Math.min(x + 16, innerWidth - 296 * size)) / size}px`
-    card.style.top = `${Math.max(8, Math.min(y - 12, innerHeight - 160 * size)) / size}px`
+    // Clear of the app's buttons, which lie over the bottom of a page that fills the tab.
+    card.style.top = `${Math.max(8, Math.min(y - 12, innerHeight - 190 * size)) / size}px`
     pin.classList.toggle('lost', lost)
     putPin(pin, x, y)
   }
@@ -354,4 +355,7 @@ import panelCSS from './notes-panel.css'
   document.documentElement.append(host)
   redraw()
   post({ action: 'ready', page })
+  // Back and forward bring a page from WebKit's cache with this script as it was: Swift has
+  // another page's notes, scale and buttons by then.
+  addEventListener('pageshow', (e) => { if (e.persisted) post({ action: 'ready', page }) })
 })()

@@ -270,6 +270,6 @@ struct ShowPanelButton: View {
         .clickable(hover)
         .fixedSize()
         .help("Show annotations")
-        .accessibilityLabel("Show annotations")
+        .accessibilityLabel(state.openNotes > 0 ? "Show annotations, \(state.openNotes) open" : "Show annotations")
     }
 }
