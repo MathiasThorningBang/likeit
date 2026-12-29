@@ -11,6 +11,8 @@ enum Theme {
     static let border = Color(light: 0xE5E5E5, dark: 0x2E2E2E)
     static let card = Color(light: 0xFFFFFF, dark: 0x212121)
     static let muted = Color(light: 0xF5F5F5, dark: 0x2A2A2A)
+    /// The chosen part of a segmented control, raised from its muted ground.
+    static let selectedSegment = Color(light: 0xFFFFFF, dark: 0x3D3D3D)
     /// Title bar behind the tabs; the darkest chrome in dark mode.
     static let tabBar = Color(light: 0xF1F1F1, dark: 0x121212)
 

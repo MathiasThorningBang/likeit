@@ -692,6 +692,51 @@
 			"y": 15890,
 			"width": 1440,
 			"height": 900
+		},
+		{
+			"id": "g-viewport",
+			"type": "group",
+			"label": "HTML-fane: viewport (#96)",
+			"x": -40,
+			"y": 17070,
+			"width": 4560,
+			"height": 980
+		},
+		{
+			"id": "viewport-note",
+			"type": "text",
+			"text": "# HTML-fane: viewport (#96)\n\nEn `.html`-fil i sin egen fane kan skiftes mellem **Desktop**, **Tablet** (768 × 1024) og **Mobile** (390 × 844). Bygget i `Editor/PageTabView.swift` og `Editor/PageViewport.swift`.\n\n- Tablet og Mobile står på en grå flade og skaleres ned, når vinduet er for lavt. Siden måler stadig 1024 eller 844 i højden, så `100vh` passer.\n- Rækken er centreret under enheden. I Desktop ligger den oven på midten af siden.\n- Annotationspanelet ligger ved siden af siden. Lukket sidder knappen alene øverst til højre.\n\nDe fravalgte varianter (bjælke øverst, knapper til højre og den lille version uden skalering) ligger i `screens/archive/viewport-*.html`.",
+			"x": -520,
+			"y": 17110,
+			"width": 440,
+			"height": 820
+		},
+		{
+			"id": "viewport-center-desktop",
+			"type": "file",
+			"file": "screens/window/viewport-center-desktop.html",
+			"x": 0,
+			"y": 17110,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "viewport-center-tablet",
+			"type": "file",
+			"file": "screens/window/viewport-center-tablet.html",
+			"x": 1520,
+			"y": 17110,
+			"width": 1440,
+			"height": 900
+		},
+		{
+			"id": "viewport-center-mobile",
+			"type": "file",
+			"file": "screens/window/viewport-center-mobile.html",
+			"x": 3040,
+			"y": 17110,
+			"width": 1440,
+			"height": 900
 		}
 	],
 	"edges": [

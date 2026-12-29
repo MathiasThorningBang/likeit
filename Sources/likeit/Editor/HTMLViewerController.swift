@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import CryptoKit
 import WebKit
 
@@ -6,8 +7,14 @@ import WebKit
 @MainActor
 protocol DocumentViewController: AnyObject {
     var webView: EditorWebView { get }
+    /// What the tab shows: the web view, or a view it's part of.
+    var view: NSView { get }
     var isReady: Bool { get }
     var onReady: (() -> Void)? { get set }
+}
+
+extension DocumentViewController {
+    var view: NSView { webView }
 }
 
 extension EditorController: DocumentViewController {}
@@ -17,9 +24,17 @@ extension EditorController: DocumentViewController {}
 /// disk (the session's disk check), so an agent writing the file can be followed live.
 /// Loads through mdfile:// like the canvas's frames, so files beside the page's own
 /// folder (../tokens.css, ../assets/) load too, and links between pages work.
+/// The page fills the tab or is a device's size (PageViewport), in one web view: its frame
+/// gets the device's proportions and its pageZoom scales it, so nothing reloads. The
+/// annotations are in a web view of their own beside it (page-panel.html), made the first
+/// time there are any to show; this passes on what one says to the other.
 @MainActor
 final class HTMLViewerController: NSObject, DocumentViewController, WKNavigationDelegate, WKScriptMessageHandler {
     let webView: EditorWebView
+    var view: NSView { tab }
+    private let tab: PageTabView
+    private let state: PageTabState
+    private var subscription: AnyCancellable?
     private let url: URL
     /// The page on screen, which a link may have led to, and its notes.
     private var page: URL
@@ -28,9 +43,16 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
     private(set) var isReady = false
     var onReady: (() -> Void)?
     /// What isn't saved yet, by the page it's on: the note being written ("draft") and the
-    /// edit of a saved one ("editDraft"). preview-comments.js sends each as it changes and
-    /// gets them back after a reload. Gone with the tab.
+    /// edit of a saved one ("editDraft"). The page and the panel each send theirs as it
+    /// changes and get it back after a reload. Gone with the tab.
     private var drafts: [String: [String: [String: Any]]] = [:]
+
+    private var panel: WKWebView?
+    private var isPanelReady = false
+    /// The page whose notes the panel has.
+    private var panelPage: String?
+    private var hidesPanel = UserDefaults.standard.bool(forKey: HTMLViewerController.hidesPanelKey)
+    private static let hidesPanelKey = "hidesPageAnnotations"
 
     /// Nothing loads until the offline rules are installed.
     private var isOffline = false
@@ -43,9 +65,16 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
         config.setURLSchemeHandler(LocalFileSchemeHandler(), forURLScheme: "mdfile")
         config.userContentController.add(messageProxy, contentWorld: PreviewNotes.world, name: "previewNotes")
         webView = EditorWebView(frame: .zero, configuration: config)
+        state = PageTabState(viewport: document.viewport)
+        tab = PageTabView(page: webView, state: state)
         super.init()
         messageProxy.target = self
         webView.navigationDelegate = self
+        subscription = state.$viewport.dropFirst().sink { [weak document] in document?.viewport = $0 }
+        state.reload = { [weak self] in self?.webView.reload() }
+        state.annotate = { [weak self] in self?.press("annotate") }
+        state.showPanel = { [weak self] in self?.setPanelHidden(false) }
+        tab.onZoom = { [weak self] in self?.setZoom($0) }
         webView.fileURL = { [url] in url }
         document.onReload = { [weak self] in self?.reload() }
         document.onDiskCheck = { [weak self] in
@@ -102,52 +131,143 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
         ))
     }
 
-    /// Messages from preview-comments.js (built from editor/src/page-notes.js), which runs in its own content world.
+    // MARK: The page and the panel
+
+    /// How the page and the panel name the page on screen in their messages.
+    private var pageKey: String { "\(notes.folder.path)/\(notes.frame)" }
+
+    /// Messages from preview-comments.js (built from editor/src/page-notes.js), which runs in
+    /// its own content world, and from the panel (page-panel.js).
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "previewNotes", let body = message.body as? [String: Any] else { return }
-        if body["action"] as? String == "reload" {
+        guard let body = message.body as? [String: Any], let action = body["action"] as? String else { return }
+        if PreviewNotes.handleCopy(body, folder: notes.folder) {
+            if body["flash"] as? Bool == true { panel?.evaluateJavaScript("window.flashPanelCopied?.()") }
+            return
+        }
+        switch action {
+        case "reload":
             // The page on screen, which may be one a link led to; files load fresh (no-store).
             webView.reload()
-            return
-        }
-        if PreviewNotes.handleCopy(body, folder: notes.folder) { return }
-        if body["action"] as? String == "openLink" {
+        case "openLink":
             // A link in the agent's reply: the browser, as on the board.
             if let href = body["href"] as? String, let target = URL(string: href), target.scheme != nil { NSWorkspace.shared.open(target) }
-            return
+        case "draft", "editDraft":
+            // Named by the sender: the old page's last message can arrive once the next is loading.
+            drafts[body["page"] as? String ?? "", default: [:]][action] = body["draft"] as? [String: Any]
+        case "ready" where message.name == "pagePanel":
+            isPanelReady = true
+            panelPage = nil
+            sendNotes()
+        case "ready":
+            callPage("scale(\(1 / webView.pageZoom))")
+            sendNotes()
+            if let draft = drafts[body["page"] as? String ?? ""]?["draft"] { callPage("restore(\(json(focusable(draft, in: webView))))") }
+        case "state":
+            guard body["page"] as? String == pageKey else { return }
+            state.annotating = body["on"] as? Bool ?? false
+            sendPanel(["on": body["on"] ?? false, "active": body["active"] ?? NSNull(), "picked": body["picked"] ?? []])
+        case "showPanel":
+            setPanelHidden(false)
+        case "hidePanel":
+            setPanelHidden(true)
+        case "select":
+            callPage("select(\(jsonString(body["id"] as? String ?? "")), \(body["shift"] as? Bool ?? false))")
+        case "clearPicked":
+            callPage("clearPicked()")
+        case "key":
+            press(body["key"] as? String ?? "")
+        default:
+            notes.apply(body)
+            sendNotes()
         }
-        // Named by the sender: the old page's last message can arrive once the next is loading.
-        let page = body["page"] as? String ?? ""
-        if let kind = body["action"] as? String, kind == "draft" || kind == "editDraft" {
-            drafts[page, default: [:]][kind] = body["draft"] as? [String: Any]
-            return
-        }
-        if body["action"] as? String != "ready" { notes.apply(body) }
-        sendNotes()
-        if body["action"] as? String == "ready", let kept = drafts[page] { restore(kept) }
     }
 
-    private func restore(_ kept: [String: [String: Any]]) {
-        var kept = kept
-        // Focusing a box would take the keyboard from whatever else in the window has it.
-        if webView.window?.firstResponder !== webView {
-            for kind in kept.keys { kept[kind]?["focused"] = false }
-        }
-        let json = String(data: try! JSONSerialization.data(withJSONObject: kept), encoding: .utf8)!
-        webView.evaluateJavaScript("window.likeitNotes?.restore(\(json))", in: nil, in: PreviewNotes.world) { _ in }
+    private func callPage(_ call: String) {
+        webView.evaluateJavaScript("window.likeitNotes?.\(call)", in: nil, in: PreviewNotes.world) { _ in }
+    }
+
+    private func json(_ value: Any) -> String {
+        String(data: try! JSONSerialization.data(withJSONObject: value), encoding: .utf8)!
+    }
+
+    /// Focusing a box would take the keyboard from whatever else in the window has it.
+    private func focusable(_ draft: [String: Any], in view: WKWebView) -> [String: Any] {
+        var draft = draft
+        if view.window?.firstResponder !== view { draft["focused"] = false }
+        return draft
+    }
+
+    /// One of the page's keys, from a button or from the panel. Annotating goes on in the
+    /// page, so the keyboard follows it there.
+    private func press(_ key: String) {
+        if key == "annotate" { webView.window?.makeFirstResponder(webView) }
+        callPage("press(\(jsonString(key)))")
+    }
+
+    /// The page measures its viewport at any zoom; its pins keep their size on screen.
+    private func setZoom(_ zoom: CGFloat) {
+        guard webView.pageZoom != zoom else { return }
+        webView.pageZoom = zoom
+        callPage("scale(\(1 / zoom))")
     }
 
     private func sendNotes() {
-        let json = String(data: try! JSONSerialization.data(withJSONObject: notes.read()), encoding: .utf8)!
-        webView.evaluateJavaScript("window.likeitNotes?.set(\(json))", in: nil, in: PreviewNotes.world) { _ in }
+        let entries = notes.read()
+        callPage("set(\(json(entries)))")
+        let own = entries.filter { $0["frame"] as? String == notes.frame }
+        state.openNotes = own.filter { $0["status"] as? String != "resolved" }.count
+        showPanel(hasNotes: !own.isEmpty)
+        var next: [String: Any] = ["notes": entries]
+        if panelPage != pageKey {
+            next.merge(["page": pageKey, "folder": notes.folder.path, "frame": notes.frame]) { $1 }
+            if let panel, let edit = drafts[pageKey]?["editDraft"] { next["edit"] = focusable(edit, in: panel) }
+        }
+        if sendPanel(next) { panelPage = pageKey }
+    }
+
+    @discardableResult
+    private func sendPanel(_ next: [String: Any]) -> Bool {
+        guard let panel, isPanelReady else { return false }
+        panel.evaluateJavaScript("window.setPanel(\(json(next)))")
+        return true
+    }
+
+    private func setPanelHidden(_ hidden: Bool) {
+        guard hidden != hidesPanel else { return }
+        hidesPanel = hidden
+        UserDefaults.standard.set(hidden, forKey: Self.hidesPanelKey)
+        sendNotes()
+    }
+
+    private func showPanel(hasNotes: Bool) {
+        let shows = hasNotes && !hidesPanel
+        if shows, panel == nil { panel = makePanel() }
+        tab.panel = shows ? panel : nil
+        state.showsPanelButton = hasNotes && hidesPanel
+    }
+
+    private func makePanel() -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.userContentController.add(messageProxy, name: "pagePanel")
+        config.userContentController.addUserScript(WKUserScript(
+            source: PreviewRuntime.script(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let panel = WKWebView(frame: .zero, configuration: config)
+        panel.navigationDelegate = self
+        PreviewRuntime.blockNetwork(config.userContentController) { [weak panel] installed in
+            // Without the rules an agent's reply could reach the network: no panel then.
+            guard installed else { return }
+            let web = Bundle.module.url(forResource: "Web", withExtension: nil)!
+            panel?.loadFileURL(web.appendingPathComponent("page-panel.html"), allowingReadAccessTo: web)
+        }
+        return panel
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        reload()
+        if webView === panel { webView.reload() } else { reload() }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard !isReady else { return }
+        guard webView === self.webView, !isReady else { return }
         isReady = true
         onReady?()
         onReady = nil
@@ -157,7 +277,10 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
     // anything else opens outside the app. A change on disk brings back the tab's own file.
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
-        if navigationAction.navigationType == .linkActivated, let target = navigationAction.request.url,
+        if webView === panel {
+            // Its links go through openLink; it stays on its own page.
+            decisionHandler(navigationAction.navigationType == .linkActivated ? .cancel : .allow)
+        } else if navigationAction.navigationType == .linkActivated, let target = navigationAction.request.url,
            target.scheme != "mdfile" {
             decisionHandler(.cancel)
             NSWorkspace.shared.open(target)
@@ -171,7 +294,7 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
 
     // A link to a missing page leaves the old one on screen.
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if let shown = webView.url, shown.scheme == "mdfile" { turnNotes(to: URL(fileURLWithPath: shown.path)) }
+        if webView === self.webView, let shown = webView.url, shown.scheme == "mdfile" { turnNotes(to: URL(fileURLWithPath: shown.path)) }
     }
 }
 
