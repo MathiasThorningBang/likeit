@@ -1,8 +1,8 @@
 import Foundation
 
-/// A project on the home tab: the folder of a board (the nearest folder with a
-/// .canvas above anything opened), with its boards, what's in it per kind and when
-/// it was last used. A folder without a board is a project too (a folder of notes).
+/// A project on the home tab: the folder `FileTreeModel.root(for:)` gives for what was
+/// opened, with its boards, what's in it per kind and when it was last used. A folder
+/// without a board is a project too (a folder of notes).
 struct BoardProject: Identifiable, Equatable {
     let folder: URL
     /// The folder's .canvas files, last used first.
@@ -78,6 +78,56 @@ struct BoardMap: Equatable {
     }
 }
 
+/// Home's file search: every project's files once, their names worked out when the
+/// projects are scanned instead of on each keystroke.
+struct FileSearch: Sendable {
+    private struct Entry: Sendable {
+        let url: URL
+        let name, lowercased, fileName: String
+        let length: Int
+    }
+    /// Shortest shown name first, so a search needs no sort of its own.
+    private let entries: [Entry]
+
+    init(_ projects: [BoardProject] = []) {
+        // Standardizing a URL asks the disk: once per folder here, not once per file.
+        var folders: [URL: URL] = [:]
+        var seen: [URL: Set<[UInt8]>] = [:]
+        entries = projects.flatMap(\.files)
+            .filter { url in
+                let parent = url.deletingLastPathComponent()
+                let folder = folders[parent] ?? parent.standardizedFileURL
+                folders[parent] = folder
+                // Bytes: as strings, two spellings of an accented name would be one.
+                return seen[folder, default: []].insert(Array(url.lastPathComponent.utf8)).inserted
+            }
+            .map { url in
+                let name = url.prettyName
+                return Entry(url: url, name: name, lowercased: name.lowercased(),
+                             fileName: url.lastPathComponent, length: name.count)
+            }
+            .sorted { $0.length < $1.length }
+    }
+
+    /// At most 30: names that start with the query first, shortest first within each.
+    func matches(_ query: String) -> [URL] {
+        let prefix = query.lowercased()
+        var starting: [URL] = [], containing: [URL] = []
+        for entry in entries {
+            // The shown name or the file's own: "design-sys" still finds "Design system".
+            guard entry.name.localizedCaseInsensitiveContains(query) || entry.fileName.localizedCaseInsensitiveContains(query)
+            else { continue }
+            if entry.lowercased.hasPrefix(prefix) {
+                starting.append(entry.url)
+                if starting.count == 30 { break }
+            } else if containing.count < 30 {
+                containing.append(entry.url)
+            }
+        }
+        return Array((starting + containing).prefix(30))
+    }
+}
+
 enum BoardProjects {
     /// The projects behind the folders and recent files the session knows, newest first.
     static func scan(folders: [URL], recents: [RecentFile]) -> [BoardProject] {
@@ -103,18 +153,22 @@ enum BoardProjects {
         func walk(_ dir: URL, depth: Int) {
             let items = (try? FileManager.default.contentsOfDirectory(
                 at: dir, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? []
+            // This folder's files before its subfolders: a big one would use up the budget
+            // before the board beside it was reached.
+            var folders: [URL] = []
             for url in items where budget > 0 {
                 budget -= 1
                 if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
                     let path = url.standardizedFileURL
                     guard depth < 5, !skipped.contains(url.lastPathComponent), !others.contains(path),
                           !hasBoard(url) else { continue }
-                    walk(url, depth: depth + 1)
+                    folders.append(url)
                 } else if let kind = FileKind.kind(url.pathExtension.lowercased()) {
                     counts[kind, default: 0] += 1
                     files.append(url)
                 }
             }
+            for folder in folders { walk(folder, depth: depth + 1) }
         }
         walk(root, depth: 1)
 
@@ -122,7 +176,8 @@ enum BoardProjects {
             recents.first { $0.url.standardizedFileURL == url.standardizedFileURL }?.date
         }
         let inside = recents.filter { $0.url.path.hasPrefix(root.path + "/") }.map(\.date)
-        let boards = files.filter { $0.deletingLastPathComponent().standardizedFileURL == root && FolderScanner.isCanvas($0) }
+        // isCanvas first: standardizing a URL is slow, and only the boards need it.
+        let boards = files.filter { FolderScanner.isCanvas($0) && $0.deletingLastPathComponent().standardizedFileURL == root }
             .sorted { (used($0) ?? .distantPast) > (used($1) ?? .distantPast) }
         let lastUsed = inside.max() ?? boards.compactMap {
             try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate

@@ -32,35 +32,45 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches || window
 
 // Section entrances take 480ms unless data-motion-speed says otherwise. The hidden
 // state comes from the animation (fill: backwards), so a page without JS shows everything.
-function play(el, delay = 0) {
+// It's made paused when the page loads, so an element never shows and then hides to fade in.
+function prepare(el, delay = 0) {
   const keyframes = effects[el.dataset.motion] ?? effects["fade-up"];
   const speed = el.dataset.motionSpeed ?? "slow";
-  el.animate(keyframes, {
+  const animation = el.animate(keyframes, {
     duration: motion.duration[speed],
     easing: motion.ease.out,
     delay,
     fill: "backwards",
   });
+  animation.pause();
+  return animation;
 }
 
 // Children of [data-motion-group] come in one after another.
-function playGroup(group) {
-  [...group.querySelectorAll("[data-motion]")].forEach((el, i) =>
-    play(el, Math.min(i, MAX_STAGGERED - 1) * motion.stagger)
+function prepareGroup(group) {
+  return [...group.querySelectorAll("[data-motion]")].map((el, i) =>
+    prepare(el, Math.min(i, MAX_STAGGERED - 1) * motion.stagger)
   );
 }
 
 // Once, when 20% is in view; never again when scrolling back.
 if (!reduced) {
+  const waiting = new Map();
   const observer = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) {
       if (!isIntersecting) continue;
-      target.hasAttribute("data-motion-group") ? playGroup(target) : play(target);
+      // Not one that's finished already: likeit does that before it pictures a page.
+      waiting.get(target).filter((a) => a.playState === "paused").forEach((a) => a.play());
       observer.unobserve(target);
     }
   }, { threshold: 0.2 });
 
   document
     .querySelectorAll("[data-motion-group], [data-motion]:not([data-motion-group] [data-motion])")
-    .forEach((el) => observer.observe(el));
+    .forEach((el) => {
+      // 20% of an element this tall never fits in the window: it stays visible.
+      if (el.offsetHeight * 0.2 >= innerHeight) return;
+      waiting.set(el, el.hasAttribute("data-motion-group") ? prepareGroup(el) : [prepare(el)]);
+      observer.observe(el);
+    });
 }

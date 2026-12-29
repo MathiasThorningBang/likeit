@@ -33,6 +33,10 @@ struct HomeView: View {
         }
         .onChange(of: session.projects.map(\.folderURL)) { refresh() }
         .onChange(of: session.recents.map(\.url)) { refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+            // Files added outside the app, like a new board.
+            if (note.object as? NSWindow) === session.window { refresh() }
+        }
     }
 
     private func refresh() {
@@ -119,28 +123,26 @@ struct HomeView: View {
         }
     }
 
-    /// Boards and folders as gray shapes, where they'll be.
+    /// The board cards as gray shapes, where they'll be.
     private var skeleton: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            VStack(alignment: .leading, spacing: 14) {
-                SectionTitle("Boards")
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 14, alignment: .top)], spacing: 14) {
-                    ForEach(0..<4, id: \.self) { _ in
-                        VStack(alignment: .leading, spacing: 0) {
-                            Theme.muted.aspectRatio(1440.0 / 1024.0, contentMode: .fit)
-                            Rectangle().fill(Theme.border).frame(height: 1)
-                            VStack(alignment: .leading, spacing: 8) {
-                                RoundedRectangle(cornerRadius: 4).fill(Theme.muted).frame(width: 110, height: 14)
-                                RoundedRectangle(cornerRadius: 4).fill(Theme.muted).frame(width: 70, height: 10)
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.top, 14)
-                            .padding(.bottom, 14)
+        VStack(alignment: .leading, spacing: 14) {
+            SectionTitle("Boards")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 14, alignment: .top)], spacing: 14) {
+                ForEach(0..<4, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Theme.muted.aspectRatio(1440.0 / 1024.0, contentMode: .fit)
+                        Rectangle().fill(Theme.border).frame(height: 1)
+                        VStack(alignment: .leading, spacing: 8) {
+                            RoundedRectangle(cornerRadius: 4).fill(Theme.muted).frame(width: 110, height: 14)
+                            RoundedRectangle(cornerRadius: 4).fill(Theme.muted).frame(width: 70, height: 10)
                         }
-                        .background(Theme.card)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
+                        .padding(.horizontal, 14)
+                        .padding(.top, 14)
+                        .padding(.bottom, 14)
                     }
+                    .background(Theme.card)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
                 }
             }
         }
@@ -217,20 +219,31 @@ private final class HomeModel: ObservableObject {
         didSet { UserDefaults.standard.set(sortByName, forKey: "homeSortByName") }
     }
     private var scan: Task<Void, Never>?
+    /// The files of `projects`: the two only change together.
+    private var search = FileSearch()
 
     func refresh(folders: [URL], recents: [RecentFile]) {
         scan?.cancel()
         scan = Task { [weak self] in
-            let projects = await Task.detached { BoardProjects.scan(folders: folders, recents: recents) }.value
+            guard let old = self?.projects else { return }
+            // The search's names are made with the scan, and only when something changed.
+            let (projects, search) = await Task.detached {
+                let projects = BoardProjects.scan(folders: folders, recents: recents)
+                return (projects, projects == old ? nil : FileSearch(projects))
+            }.value
             guard let self, !Task.isCancelled else { return }
-            if projects != self.projects { self.projects = projects }
+            if let search {
+                self.search = search
+                self.projects = projects
+            }
             loaded = true
             HomeCovers.shared.want(projects.compactMap { $0.map?.cover })
             var up: Set<Int> = []
             for port in Set(projects.compactMap(\.nextPort)) where await BoardProjects.isRunning(port: port) {
                 up.insert(port)
             }
-            if up != running { running = up }
+            // A cancelled check reads as "not running".
+            if !Task.isCancelled, up != running { running = up }
         }
     }
 
@@ -242,15 +255,7 @@ private final class HomeModel: ObservableObject {
 
     /// Files whose name has the query, across every project, best match first.
     func matchingFiles() -> [URL] {
-        var seen: Set<URL> = []
-        let all = projects.flatMap(\.files).filter { seen.insert($0.standardizedFileURL).inserted }
-        // The shown name or the file's own: "design-sys" still finds "Design system".
-        let hits = all.filter { HomeView.baseName($0).localizedCaseInsensitiveContains(query) || $0.lastPathComponent.localizedCaseInsensitiveContains(query) }
-        return Array(hits.sorted {
-            let a = HomeView.baseName($0).lowercased().hasPrefix(query.lowercased())
-            let b = HomeView.baseName($1).lowercased().hasPrefix(query.lowercased())
-            return a != b ? a : HomeView.baseName($0).count < HomeView.baseName($1).count
-        }.prefix(30))
+        search.matches(query)
     }
 
     /// The project a file belongs to: the deepest project folder above it.
@@ -345,14 +350,14 @@ private struct BoardCard: View {
                     Text(contents(of: project))
                         .lineLimit(1)
                     Spacer(minLength: 8)
-                    if let running {
+                    if let running, let port = project.nextPort {
                         HStack(spacing: 6) {
                             Circle().fill(running ? Theme.fileType("css") : Theme.mutedForeground).frame(width: 6, height: 6)
                             Text(running ? "Running" : "Not running")
                         }
                         .foregroundStyle(running ? Theme.secondaryForeground : Theme.mutedForeground)
                         .fixedSize()
-                        .help(running ? "The dev server answers on localhost:\(project.nextPort ?? 3000)" : "The dev server isn't running")
+                        .help(running ? "The dev server answers on localhost:\(String(port))" : "The dev server isn't running")
                     }
                 }
                 .font(.app(size: 13))
@@ -376,8 +381,8 @@ private struct BoardCard: View {
         .help(project.folder.path)
     }
 
-    /// The board's first page as a sheet on the gray ground. Until its picture is made, and
-    /// for a board without an .html page (localhost frames), the minimap.
+    /// The board's first page as a sheet on the gray ground (plain gray while its picture is
+    /// made); the minimap for a board without an .html page or whose picture failed.
     private var cover: some View {
         Color.clear
             .aspectRatio(1440.0 / 1024.0, contentMode: .fit)
@@ -796,35 +801,25 @@ private struct SearchField: View {
 
 private struct ChipLabel: View {
     let title: String
-    var count: Int?
-    var isOn = false
-    var trailingIcon: String?
+    let trailingIcon: String
     @StateObject private var hover = HoverState()
 
-    init(_ title: String, count: Int? = nil, isOn: Bool = false, trailingIcon: String? = nil) {
+    init(_ title: String, trailingIcon: String) {
         self.title = title
-        self.count = count
-        self.isOn = isOn
         self.trailingIcon = trailingIcon
     }
 
     var body: some View {
         HStack(spacing: 6) {
             Text(title)
-                .font(.app(size: 14, weight: isOn ? .medium : .regular))
-                .foregroundStyle(isOn || hover.isHovered ? Theme.foreground : Theme.secondaryForeground)
-            if let count {
-                Text("\(count)").font(.app(size: 12)).foregroundStyle(Theme.mutedForeground)
-            }
-            if let trailingIcon {
-                Image(systemName: trailingIcon)
-                    .font(.app(size: 10, weight: .semibold))
-                    .foregroundStyle(Theme.secondaryForeground)
-            }
+                .font(.app(size: 14))
+                .foregroundStyle(hover.isHovered ? Theme.foreground : Theme.secondaryForeground)
+            Image(systemName: trailingIcon)
+                .font(.app(size: 10, weight: .semibold))
+                .foregroundStyle(Theme.secondaryForeground)
         }
         .padding(.horizontal, 10)
         .frame(height: 28)
-        .background(RoundedRectangle(cornerRadius: 7).fill(isOn ? Theme.muted : .clear))
         .contentShape(RoundedRectangle(cornerRadius: 7))
         .clickable(hover)
     }

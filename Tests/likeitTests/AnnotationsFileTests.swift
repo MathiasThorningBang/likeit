@@ -66,4 +66,8 @@ import Testing
         // Read once: the board isn't sent the same list every second.
         #expect(!file.changedOnDisk())
     }
+
+    @Test func theFirstNoteOfABoardMakesTheFile() throws {
+        #expect(try file().apply(["action": "add", "annotation": ["note": "New", "element": element]], build: place).count == 1)
+    }
 }

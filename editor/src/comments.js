@@ -55,17 +55,19 @@ function positionOf({ runs }, index, end) {
   return runs[0]?.[1] ?? 0
 }
 
-function indexOf({ runs }, pos) {
-  for (const [start, at, length] of runs) {
-    if (pos >= at && pos <= at + length) return start + pos - at
-  }
-  return null
+// A position outside every run (beside an image or a footnote at a paragraph's edge) takes
+// the nearest text: after it for a start, before it for an end.
+function indexOf({ runs }, pos, end) {
+  const run = end ? runs.findLast(([, at]) => at <= pos) : runs.find(([, at, length]) => at + length >= pos)
+  if (!run) return null
+  const [start, at, length] = run
+  return start + Math.max(0, Math.min(pos - at, length))
 }
 
 function anchorFor(state, from, to) {
   const model = textOf(state.doc)
   let start = indexOf(model, from)
-  let end = indexOf(model, to)
+  let end = indexOf(model, to, true)
   if (start === null || end === null) return null
   // Trim, so a sloppy selection doesn't anchor on a space.
   while (start < end && /\s/.test(model.text[start])) start++
@@ -246,7 +248,11 @@ function closeDraft() {
 
 // A click elsewhere drops the note being written, as on the board.
 document.addEventListener('mousedown', (e) => {
-  if (draft && !draft.el.contains(e.target)) closeDraft()
+  if (!draft || draft.el.contains(e.target)) return
+  draft.el.remove()
+  draft = null
+  // Redraw after the click: redrawing replaces the buttons, the pressed one included.
+  addEventListener('mouseup', () => setTimeout(redraw), { once: true, capture: true })
 })
 
 // MARK: Block mode (A)
@@ -319,7 +325,7 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'Escape' && !e.defaultPrevented && view?.hasFocus()) {
     // Esc leaves the text, so A can start comment mode.
     view.dom.blur()
-  } else if (e.code === 'KeyA' && !e.metaKey && !e.ctrlKey && !e.altKey && !typing()) {
+  } else if ((e.key === 'a' || e.key === 'A') && !e.metaKey && !e.ctrlKey && !e.altKey && !typing()) {
     e.preventDefault()
     setBlockMode(!blockMode)
   }

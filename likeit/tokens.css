@@ -1,11 +1,11 @@
-/* Design tokens for one likeit project. Every frame links this file.
+/* Design tokens for this board; the Design tab reads them. Screens may link this file.
    Change values freely; keep the names, the editor and the agent rely on them.
    Light values in :root, dark overrides in the media query below.
 
    Copied from the app (DESIGN.md › Source): colors from Sources/likeit/Web/editor.html
    and UI/Theme.swift, accent and fonts from Brand, motion from screens and SwiftUI.
-   The screens in screens/window, home and panel still use the runtime's own names
-   (--color-background, --color-foreground …), which the app injects into every frame. */
+   The screens still use the runtime's own names (--color-background, --color-foreground …),
+   which the app injects into every frame. */
 
 @font-face { font-family: "Geist"; font-weight: 400; src: url("assets/fonts/geist-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Geist"; font-weight: 500; src: url("assets/fonts/geist-latin-500-normal.woff2") format("woff2"); }
@@ -30,7 +30,7 @@
   --color-warning: #d9822b;
   --color-danger: #d6455d;
 
-  /* File types: tags and dots in the sidebar, tabs and Home (Theme.fileType) */
+  /* File types: tags and dots in the sidebar and Home (Theme.fileType) */
   --color-type-md: #2e7ab5;
   --color-type-html: #c4621c;
   --color-type-canvas: #6f52cc;

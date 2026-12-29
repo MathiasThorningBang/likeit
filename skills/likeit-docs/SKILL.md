@@ -62,7 +62,7 @@ the content.
   `<script>` are fine, and ids can't clash with other blocks.
 - No network: CDN scripts, web fonts, remote images and `fetch` are blocked.
 - Chart.js 4 is built in as the global `Chart`. Text color, grid, font and series colors
-  are set for you: the first series get the user's accent, then a fixed palette.
+  are set for you: the first series get the accent, then a fixed palette.
   Animation is off.
 - Use the CSS variables for anything you style. They follow light and dark mode and the
   accent: `--color-background`, `--color-foreground`, `--color-card`, `--color-muted`,
@@ -140,8 +140,8 @@ When a document the user should read is done, open it in the app:
 likeit show "/path/to/report.md"
 ```
 
-The app comes forward with the file selected; an .html or image that is a frame on a
-board opens on that board instead. If `likeit` isn't found, use `open -a likeit` with
+The app comes forward with the file selected; a file that is on a board (a `.md` card
+too) opens on that board instead. If `likeit` isn't found, use `open -a likeit` with
 the same path. Images and SVGs open the same way, as a
 picture that reloads when you write the file. Do it once when the document is done,
 not after every edit: the app reloads open files by itself. If the command fails because
@@ -154,11 +154,11 @@ place from the quote.
 
 ## Comments on a document
 
-The user can comment on passages of a `.md` file (select text → Comment, or A and click a
+The user can comment on passages of a `.md` file (select text → Annotate, or A and click a
 paragraph). The comments live in `.design/annotations.json` in the nearest folder up with
 a `.canvas` board (else the file's own folder), beside the board's annotations, but
-without a `frame`. A pasted "Handle … comments on <file> from …/annotations.json" means:
-work through them.
+without a `frame`. A pasted "Handle … on <file> from …/annotations.json" means: work
+through them.
 
 ```json
 { "id": "amvb2k1", "n": 3, "status": "open", "file": "docs/web-components.md",

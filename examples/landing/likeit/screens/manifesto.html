@@ -6,24 +6,26 @@
 <title>likeit manifesto</title>
 <link rel="stylesheet" href="../tokens.css">
 <style>
-  [data-id="nav-cta"], [data-id="dl-cta"], [data-id="sign-cta"] { transition: transform 160ms var(--ease-out), opacity 160ms ease; }
-  [data-id="nav-cta"]:active, [data-id="dl-cta"]:active, [data-id="sign-cta"]:active { transform: scale(0.97); }
-  [data-id="nav-github"], [data-id="skill-install-copy"] { transition: transform 160ms var(--ease-out); }
-  [data-id="nav-github"]:active, [data-id="skill-install-copy"]:active { transform: scale(0.97); }
+  [data-id="nav-cta"], [data-id="sign-cta"] { transition: transform 160ms var(--ease-out), opacity 160ms ease; }
+  [data-id="nav-cta"]:active, [data-id="sign-cta"]:active { transform: scale(0.97); }
+  [data-id="nav-github"] { transition: transform 160ms var(--ease-out); }
+  [data-id="nav-github"]:active { transform: scale(0.97); }
   [data-id="nav-theme-knob"] { transition: transform 240ms var(--ease-out); }
+  @media (prefers-reduced-motion: reduce) { [data-id="nav-theme-knob"] { transition: none; } }
   [data-id="nav-theme-moon"] { display: none; }
   :root[data-theme="dark"] [data-id="nav-theme-knob"] { transform: translateX(22px); }
   :root[data-theme="dark"] [data-id="nav-theme-sun"] { display: none; }
   :root[data-theme="dark"] [data-id="nav-theme-moon"] { display: block; }
   @media (hover: hover) and (pointer: fine) {
-    [data-id="nav-cta"]:hover, [data-id="dl-cta"]:hover, [data-id="sign-cta"]:hover { opacity: 0.86; }
+    [data-id="nav-cta"]:hover, [data-id="sign-cta"]:hover { opacity: 0.86; }
     [data-id^="nav-link"]:hover, [data-id="nav-theme"]:hover { color: var(--color-text) !important; }
-    [data-id="nav-github"]:hover, [data-id="skill-install-copy"]:hover { background: var(--color-surface) !important; }
+    [data-id="nav-github"]:hover { background: var(--color-surface) !important; }
   }
   a:focus-visible, button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   @media (max-width: 720px) {
     [data-id="nav-links"], [data-id="nav-github-text"] { display: none !important; }
     [data-id="nav-inner"] { display: flex !important; justify-content: space-between; }
+    [data-id="footer-links"] { flex-wrap: wrap; row-gap: var(--space-2) !important; }
     [data-id="intro-title"] { font-size: var(--text-5xl) !important; }
     h2[data-id$="-title"] { font-size: var(--text-4xl) !important; }
     [data-id="canvas-quote"] { font-size: var(--text-3xl) !important; }
@@ -118,7 +120,7 @@
               <div data-id="iter-v5-h" style="width: 72%; height: 6px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v5-t" style="width: 48%; height: 4px; border-radius: var(--radius-full); background: var(--color-line)"></div><div data-id="iter-v5-b" style="width: 24%; height: 7px; margin-top: 2px; border-radius: var(--radius-full); background: var(--color-text-subtle)"></div>
               <span data-id="iter-v5-pin" style="position: absolute; top: -8px; right: -8px; width: 18px; height: 18px; border-radius: var(--radius-full) var(--radius-full) var(--radius-full) 0; background: var(--color-accent)"></span>
             </div>
-            <span data-id="iter-v5-label" style="white-space: nowrap; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-subtle); color: var(--color-accent)">v5 · chosen</span>
+            <span data-id="iter-v5-label" style="white-space: nowrap; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-accent)">v5 · chosen</span>
           </div>
           <div data-id="iter-v6" style="flex: 1 1 72px; display: flex; flex-direction: column; gap: var(--space-2); opacity: 0.55">
             <div data-id="iter-v6-frame" style="position: relative; display: flex; flex-direction: column; gap: 5px; height: 84px; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface)">
@@ -179,7 +181,7 @@
       <div data-id="beliefs-grid" style="display: flex; flex-wrap: wrap; gap: var(--space-4)">
         <div data-id="belief-local" style="flex: 1 1 400px; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised)">
           <h3 data-id="belief-local-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold)">Your Mac, your files</h3>
-          <p data-id="belief-local-body" style="color: var(--color-text-muted)">Nothing is uploaded. Frames on a board can't reach the internet; only your own localhost gets through.</p>
+          <p data-id="belief-local-body" style="color: var(--color-text-muted)">Your files are never uploaded. Frames on a board can't reach the internet; only your own localhost gets through.</p>
         </div>
         <div data-id="belief-formats" style="flex: 1 1 400px; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface-raised)">
           <h3 data-id="belief-formats-title" style="font-size: var(--text-lg); font-weight: var(--weight-semibold)">Formats that outlive the app</h3>
@@ -216,21 +218,6 @@
     </div>
   </footer>
 </div>
-<script>
-  // The toggle sets data-theme on <html>, which tokens.css prefers over the system's choice.
-  const root = document.documentElement
-  const dark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
-  const sync = () => {
-    root.dataset.theme = dark() ? 'dark' : 'light'
-    document.querySelector('[data-id="nav-theme"]').setAttribute('aria-pressed', String(dark()))
-  }
-  try { if (localStorage.theme) root.dataset.theme = localStorage.theme } catch {}
-  sync()
-  document.querySelector('[data-id="nav-theme"]').addEventListener('click', () => {
-    root.dataset.theme = dark() ? 'light' : 'dark'
-    try { localStorage.theme = root.dataset.theme } catch {}
-    sync()
-  })
-</script>
+<script src="../theme.js"></script>
 </body>
 </html>

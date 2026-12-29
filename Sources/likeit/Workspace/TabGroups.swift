@@ -14,8 +14,6 @@ struct TabGroup: Identifiable {
     var name: String
     var color: GroupColor
     var isFolded: Bool
-    /// The folder's own name, shown as "Named after its folder" and given back on reset.
-    var defaultName: String { folder.namedAfter.prettyName }
     var id: URL { folder }
 }
 

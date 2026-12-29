@@ -2,7 +2,7 @@
 // Swift sends the text with initCode and again with setCode when the file changes
 // on disk; every edit goes back as contentChanged, saved like a note.
 import { EditorView, basicSetup } from 'codemirror'
-import { EditorState } from '@codemirror/state'
+import { ChangeSet, EditorState } from '@codemirror/state'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { css } from '@codemirror/lang-css'
 import { javascript } from '@codemirror/lang-javascript'
@@ -55,33 +55,44 @@ const theme = [
 
 const post = (name, value) => window.webkit.messageHandlers[name].postMessage(value)
 let view = null
-let applying = false // a change from disk, not from typing
+let language = []
+let crlf = false // CodeMirror counts and joins lines with \n: CRLF files get theirs back
+
+const textOf = (state) => (crlf ? state.doc.toString().replaceAll('\n', '\r\n') : state.doc.toString())
+
+function stateFor(text) {
+  crlf = text.includes('\r\n')
+  return EditorState.create({
+    doc: text,
+    extensions: [
+      basicSetup,
+      theme,
+      language,
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) post('contentChanged', textOf(update.state))
+      }),
+    ],
+  })
+}
 
 window.initCode = (text, ext) => {
-  const language = LANGUAGES[ext]?.()
-  view = new EditorView({
-    parent: document.getElementById('code'),
-    state: EditorState.create({
-      doc: text,
-      extensions: [
-        basicSetup,
-        theme,
-        language ?? [],
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged && !applying) post('contentChanged', update.state.doc.toString())
-        }),
-      ],
-    }),
-  })
+  language = LANGUAGES[ext]?.() ?? []
+  view = new EditorView({ parent: document.getElementById('code'), state: stateFor(text) })
   view.focus()
   post('editorReady', true)
 }
 
-// The file changed on disk (an agent, another app): show it, keeping the cursor where it fits.
+// The file changed on disk (an agent, another app): show it, keeping the cursor where it
+// fits. A new state clears the undo history, so ⌘Z can't bring the old text back.
 window.setCode = (text) => {
-  if (!view || text === view.state.doc.toString()) return
-  applying = true
-  const head = Math.min(view.state.selection.main.head, text.length)
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: head } })
-  applying = false
+  if (!view || text === textOf(view.state)) return
+  const head = view.state.selection.main.head
+  const scroll = view.scrollSnapshot()
+  const before = view.state.doc.length
+  view.setState(stateFor(text))
+  const { length } = view.state.doc
+  view.dispatch({
+    selection: { anchor: Math.min(head, length) },
+    effects: scroll.map(ChangeSet.of(length < before ? { from: length, to: before } : [], before)),
+  })
 }

@@ -1,6 +1,6 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { h, notesList, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase } from './notes-panel.js'
+import { h, notesList, panelTabs, agentPrompt, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase } from './notes-panel.js'
 import './notes-panel.css'
 
 // likeit design tokens: fonts, bundled offline via esbuild dataurl loader
@@ -12,7 +12,7 @@ import '@fontsource/geist-mono/400.css'
 
 // A JSON Canvas (jsoncanvas.org) on a pan/zoom surface. Swift owns the file:
 // it sends the text with setCanvas and gets the new JSON back (contentChanged)
-// when a node is moved or resized. Unknown fields survive, since the parsed
+// after a change on the board. Unknown fields survive, since the parsed
 // object is edited in place.
 
 const viewport = document.getElementById('viewport')
@@ -32,12 +32,13 @@ let canvas = { nodes: [], edges: [] }
 let text = '' // the file as last received or sent, so nothing is echoed back
 let path = ''
 let folder = ''
-let files = {} // absolute path -> { version, text? }
+let files = {} // absolute path -> { version, text?, empty? }
 let view = null // { x, y, z }: screen = world * z + (x, y)
 let selection = new Set() // node ids; a single selected card is live (it scrolls)
 let entered = null // id of the frame in edit mode (double-clicked), or null
 let interactive = false // the entered frame is clicked through (Interact)
 let selected = null // the element selected in the entered frame, as the frame reported it
+let measuring = null // { id, axis }: Fixed waits for the frame to report the element's size
 let tokens = [] // [{ name: '--space-4', value: '16px' }], from tokens.css in source order
 let annotations = [] // .design/annotations.json: notes pinned to elements in frames, for the agent
 let annotating = false // annotate mode (A): a click in a frame pins a note
@@ -50,15 +51,17 @@ let broken = false // the file on disk isn't valid JSON: never write over it
 // so undo never writes an old version over an agent's edit.
 const undoStack = []
 const redoStack = []
+let undidInFrame = false // the last ⌘Z took back a frame edit, which has no redo
 const elements = new Map() // node id -> { el, key }
 
-const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif)$/i
+const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif|heic)$/i
 const GRID = 24
 const LABEL = 28 // room above frames for their label
 
 // MARK: Paths
 
-function resolve(file, base = folder) {
+// A file node an agent wrote without `file` must not stop the board from drawing.
+function resolve(file = '', base = folder) {
   const parts = (file.startsWith('/') ? file : `${base}/${file}`).split('/')
   const out = []
   for (const part of parts) {
@@ -76,6 +79,8 @@ const prettyName = (p) => {
 }
 const dirname = (p) => p.slice(0, p.lastIndexOf('/')) || '/'
 const basename = (p) => p.slice(p.lastIndexOf('/') + 1)
+// A link's %20 and the like decoded; a lone % (`50%-off.png`) is part of the name.
+const decodePath = (p) => p.replace(/(?:%[\da-f]{2})+/gi, (run) => { try { return decodeURI(run) } catch { return run } })
 
 function fileURL(abs) {
   const version = files[abs]?.version ?? 0
@@ -129,6 +134,13 @@ window.setCanvas = ({ text: newText, path: newPath, folder: newFolder, files: ne
 // empty (its skeleton) or now is.
 window.reloadFile = (abs, info) => {
   files[abs] = info
+  // An .html file's text comes along only when it was changed outside the app: undo must
+  // not write old values over that. (Structure edits are checked by Swift.)
+  if (info.text && !info.own) {
+    for (let i = editStack.length - 1; i >= 0; i--) {
+      if (editStack[i].path === abs && !editStack[i].structure) editStack.splice(i, 1)
+    }
+  }
   forgetPictures(abs)
   let rebuild = false
   for (const node of canvas.nodes) {
@@ -182,7 +194,6 @@ function showSnapshot(node, img) {
 // (the image keeps its file).
 const SMALL_PIXELS = 500_000 // smallPixels in FrameSnapshotter
 function showPicture(node, img, near = view && placement(node).near) {
-  if (!img) return
   const file = snapshots.get(img.dataset.key) ?? img.dataset.file
   if (!file) return
   img.dataset.file = file
@@ -286,7 +297,7 @@ window.addFiles = (dropped, px, py) => {
       const scale = Math.min(1, 480 / width) // images: natural size, at most 480 wide
       size = [Math.round(width * scale), Math.round(height * scale)]
     }
-    const id = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+    const id = newId()
     canvas.nodes.push({ id, type: 'file', file, x, y, width: size[0], height: size[1] })
     x += size[0] + 40
   }
@@ -309,7 +320,7 @@ const colorVar = (color) =>
 function nodeKey(node) {
   const file = node.type === 'file' ? resolve(node.file) : null
   return JSON.stringify([node.type, file, file && files[file]?.version, node.text, node.url,
-    node.label, node.color, node.subpath])
+    node.label, node.color])
 }
 
 function render() {
@@ -320,7 +331,7 @@ function render() {
   // The file's order, later nodes on top, but groups always behind the rest: one an agent
   // appended after its frames would cover them. Placed back to front, so a node moves only
   // when it's out of place: moving an iframe in the DOM reloads its page.
-  let next = world.querySelector('.edge-label, .edge-origin')
+  let next = world.querySelector('.edge-label, .edge-origin, .edge-dot')
   const isGroup = (n) => n.type === 'group'
   for (const node of [...canvas.nodes].reverse().sort((a, b) => isGroup(a) - isGroup(b))) {
     const key = nodeKey(node)
@@ -495,8 +506,8 @@ function place(node) {
     showSnapshot(node, still)
     wantPictures()
   }
-  // A resized .html frame: its page's vh follows the new height.
-  const iframe = !isLive(node) && el.querySelector('iframe')
+  // A resized .html or live frame: its page's vh follows the new height.
+  const iframe = el.querySelector('iframe')
   if (iframe && el.dataset.vh !== String(Math.round(node.height))) {
     el.dataset.vh = Math.round(node.height)
     iframe.contentWindow?.postMessage({ mdViewport: Math.round(node.height) }, '*')
@@ -520,20 +531,19 @@ function createNode(node) {
   el.append(body)
 
   if (node.type === 'group') {
-    el.classList.add('has-label')
     el.append(label(node.label || 'Group'), palette())
   } else if (node.type === 'file') {
     const abs = resolve(node.file)
     if (/\.html?$/i.test(abs) && files[abs]?.empty) {
       // Not written yet: the agent puts the node on the board first.
-      el.classList.add('frame', 'has-label', 'building')
+      el.classList.add('frame', 'building')
       body.innerHTML = '<div class="skeleton"><div class="sk-bar"><i></i><i></i></div>' +
         '<div class="sk-hero"><i></i><i></i></div><div class="sk-cards"><i></i><i></i><i></i></div></div>' +
         '<p class="sk-note">Agent is building…</p>'
       el.append(label(prettyName(abs), true, 'Page'))
     } else if (/\.html?$/i.test(abs)) {
       // A picture of the page until it's live: then it gets the page itself (ensurePage).
-      el.classList.add('frame', 'has-label', 'still')
+      el.classList.add('frame', 'still')
       const still = document.createElement('img')
       still.className = 'still-image'
       still.decoding = 'async'
@@ -552,16 +562,16 @@ function createNode(node) {
       img.draggable = false
       body.append(img)
     } else if (/\.md$/i.test(abs)) {
-      el.classList.add('card', 'has-label')
+      el.classList.add('card')
       body.append(markdown(files[abs]?.text ?? '', dirname(abs), abs))
       el.append(label(prettyName(abs), false, 'MD'))
     } else {
-      el.classList.add('card', 'has-label')
+      el.classList.add('card')
       body.textContent = basename(abs)
       el.append(label(basename(abs)))
     }
   } else if (isLive(node)) {
-    el.classList.add('frame', 'has-label')
+    el.classList.add('frame')
     const frame = document.createElement('iframe')
     // Same origin as the dev server, not the canvas page: the app gets its storage
     // and cookies, and still can't reach the board or Swift.
@@ -619,7 +629,7 @@ let browsing = new Set() // origin + path, without a trailing slash
 const pagePath = (url) => {
   try {
     const u = new URL(url)
-    return u.origin + (u.pathname.replace(/\/+$/, '') || '')
+    return u.origin + u.pathname.replace(/\/+$/, '')
   } catch { return null }
 }
 window.setBrowsing = (urls) => {
@@ -683,15 +693,17 @@ addEventListener('message', (e) => {
     iframe.closest('.node').classList.remove('no-server')
     serversDown.delete(new URL(node.url).host)
     renderServerBanner()
+    // vh in the page is the screen's height, not the grown frame's (also after its own reload).
+    iframe.contentWindow.postMessage({ mdViewport: Math.round(node.height) }, '*')
     syncFrame(node)
   } else if (data.mdLiveHeight) {
-    if (isLive(node) || node.type === 'file') setLiveHeight(node, data.mdLiveHeight)
+    setLiveHeight(node, data.mdLiveHeight)
   } else if (data.mdStale) {
     elements.get(node.id).el.remove()
     elements.delete(node.id)
     render()
   } else if (data.mdLocated) {
-    for (const [id, spot] of Object.entries(data.mdLocated)) pinSpots.set(id, spot)
+    for (const [id, spot] of Object.entries(data.mdLocated)) pinSpots.set(spotKey(node.id, id), spot)
     renderPins()
     renderEdges()
   } else if (data.mdAnnotatePick) {
@@ -723,23 +735,56 @@ function label(textContent, withSize = false, tag = null) {
   return el
 }
 
+const TASK = /^((?:>\s?)*\s*(?:[-*+]|\d+[.)])\s+)\[[ xX]\](?=\s|$)/
+
+// Swift finds a ticked box by its number among the file's task lines
+// (CanvasController.settingTask, mirrored here). marked doesn't make a box of each of those
+// (in a comment, an indented block, an empty item), so each line carries its number.
+function numberTasks(source) {
+  let fence = null
+  let count = 0
+  return source.split('\n').map((line) => {
+    const trimmed = line.replace(/^ +/, '')
+    if (fence) {
+      if (trimmed.startsWith(fence)) fence = null
+      return line
+    }
+    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
+      fence = trimmed.slice(0, 3)
+      return line
+    }
+    const task = TASK.exec(line)
+    if (!task) return line
+    const index = count++
+    const rest = line.slice(task[0].length)
+    // A number on an empty item would make a box of it.
+    return /\S/.test(rest) ? `${task[0]} \uE000${index}\uE000${rest}` : line
+  }).join('\n')
+}
+
 // The canvas page can message Swift, so note HTML is always sanitized.
 // Task boxes on a .md card can be ticked: Swift writes the change to `file`.
 function markdown(source, base, file = null) {
   const el = document.createElement('div')
   el.className = 'markdown'
   // YAML front matter isn't shown on the card (marked would make a heading of it)
-  el.innerHTML = DOMPurify.sanitize(marked.parse(source.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '')))
+  const html = (md) => DOMPurify.sanitize(marked.parse(md.replace(FRONT_MATTER, '')))
+  el.innerHTML = html(source)
   if (file) {
     el.dataset.file = file
-    el.querySelectorAll('input[type="checkbox"]').forEach((box, index) => {
+    const numbered = document.createElement('template')
+    numbered.innerHTML = html(numberTasks(source))
+    const marks = numbered.content.querySelectorAll('input[type="checkbox"]')
+    el.querySelectorAll('input[type="checkbox"]').forEach((box, i) => {
+      const index = /^\s*\uE000(\d+)\uE000/.exec(marks[i]?.nextSibling?.textContent ?? '')?.[1]
+      if (index === undefined) return // no task line behind it: it can't be ticked
       box.disabled = false
       box.dataset.task = index
     })
   }
   for (const img of el.querySelectorAll('img[src]')) {
     const src = img.getAttribute('src')
-    if (!/^[a-z]+:/i.test(src)) img.src = fileURL(resolve(decodeURI(src), base))
+    if (!/^[a-z]+:/i.test(src)) img.src = fileURL(resolve(decodePath(src), base))
   }
   for (const a of el.querySelectorAll('a[href]')) a.dataset.base = base
   // ```mermaid becomes its diagram, as in the tab. Other fenced code stays code.
@@ -821,7 +866,7 @@ let editingEdge = null // id of the edge whose label is being typed
 const attr = (value) => String(value).replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)
 
 function elementAnchor(node, key, towardX) {
-  const spot = pinSpots.get(key)
+  const spot = pinSpots.get(spotKey(node.id, key))
   const b = box(node)
   if (!spot || spot[0] < 0 || spot[1] < 0 || spot[0] > b.width || spot[1] > b.height) return null
   const x = b.x + spot[0]
@@ -949,7 +994,6 @@ function removeEdge() {
   selectedEdge = null
   renderEdges()
   commit()
-  reportSelection()
 }
 
 function editEdgeLabel(edge) {
@@ -960,11 +1004,12 @@ function editEdgeLabel(edge) {
   editText(el, (value) => {
     el.remove()
     editingEdge = null
-    if (value !== null && value !== (edge.label ?? '')) {
-      if (value) edge.label = value
-      else delete edge.label
+    // The file may have changed while typing: the name goes on the edge as it is now.
+    const current = edgeById(edge.id)
+    if (current && value !== null && value !== (edge.label ?? '')) {
+      if (value) current.label = value
+      else delete current.label
       commit()
-      reportSelection()
     }
     renderEdges()
   })
@@ -1021,13 +1066,12 @@ function endConnect(done) {
       delete done.edge.fromElement
     }
     commit()
-    selectEdge(done.edge.id)
-    return
+    return renderEdges() // still selected, so selectEdge wouldn't draw it
   }
   const edge = { id: newId(), fromNode: done.fromNode, toNode: done.over.id }
   if (done.fromElement) {
     edge.fromElement = done.fromElement
-    pinSpots.set(`edge:${edge.id}`, pinSpots.get('selected'))
+    pinSpots.set(spotKey(done.fromNode, `edge:${edge.id}`), pinSpots.get(spotKey(done.fromNode, 'selected')))
   }
   canvas.edges.push(edge)
   commit()
@@ -1138,7 +1182,7 @@ function placement(node) {
 // view change, relayout and render.
 function updateStill() {
   if (!view) return
-  const pages = [] // .html frames: { node, el, near, distance }
+  const pages = [] // .html frames: { node, el, ...placement(node) }
   for (const node of canvas.nodes) {
     const el = elements.get(node.id)?.el
     if (!el?.classList.contains('frame') || el.classList.contains('building')) continue
@@ -1355,7 +1399,7 @@ addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase()
   if (key === 'c' && (e.shiftKey || (annotating && !textSelected()))) copyNotes()
   else if (key === 'z') history(e.shiftKey)
-  else if (key === 'g' && e.shiftKey) removeGroups()
+  else if (key === 'g' && e.shiftKey) removeNodes((n) => n.type === 'group')
   else if (key === 'g') groupSelection()
   else if (!zoomKey(key)) return
   e.preventDefault()
@@ -1372,7 +1416,12 @@ addEventListener('message', (e) => {
   else if (data.mdCanvasEscape) leaveFrame()
   else if (data.mdCanvasInteract) toggleInteract()
   else if (data.mdCanvasHistory) history(data.mdCanvasHistory.redo)
-  else if ('mdSelect' in data) setSelected(data.mdSelect)
+  else if ('mdSelect' in data) {
+    const wanted = measuring
+    measuring = null
+    setSelected(data.mdSelect)
+    if (wanted && wanted.id === selected?.id) writeSize(wanted.axis, 'fixed')
+  }
   else if (data.mdText) textEdited(data.mdText)
   else if (data.mdCanvasElement) editStructure(data.mdCanvasElement)
 })
@@ -1398,11 +1447,11 @@ function updateSelection() {
 
 const nodeById = (id) => canvas.nodes.find((n) => n.id === id)
 
+const within = (n, r) => n.x >= r.x && n.y >= r.y && n.x + n.width <= r.x + r.width && n.y + n.height <= r.y + r.height
+
 // Groups take the nodes inside them along.
 function contained(group) {
-  return canvas.nodes.filter((n) => n !== group &&
-    n.x >= group.x && n.y >= group.y &&
-    n.x + n.width <= group.x + group.width && n.y + n.height <= group.y + group.height)
+  return canvas.nodes.filter((n) => n !== group && within(n, group))
 }
 
 // Screen to board: where the board starts on screen.
@@ -1414,11 +1463,12 @@ function rectFrom(a, b) {
   return { x: Math.round(x), y: Math.round(y), width: Math.round(Math.abs(b.x - a.x)), height: Math.round(Math.abs(b.y - a.y)) }
 }
 
-// Marquee: nodes it touches, but groups only when they're fully inside.
+// Marquee: nodes it touches, but groups only when they're fully inside. As drawn: a hidden
+// node can't be selected.
 function inRect(r) {
-  return canvas.nodes.filter((n) => n.type === 'group'
-    ? n.x >= r.x && n.y >= r.y && n.x + n.width <= r.x + r.width && n.y + n.height <= r.y + r.height
-    : ((b) => b.x < r.x + r.width && b.x + b.width > r.x && b.y < r.y + r.height && b.y + b.height > r.y)(box(n)))
+  return canvas.nodes.filter((n) => boxes.has(n.id) && ((b) => n.type === 'group'
+    ? within(b, r)
+    : b.x < r.x + r.width && b.x + b.width > r.x && b.y < r.y + r.height && b.y + b.height > r.y)(box(n)))
 }
 
 // MARK: Groups
@@ -1430,11 +1480,15 @@ const GROUP_PAD = 40
 function groupSelection() {
   const nodes = canvas.nodes.filter((n) => selection.has(n.id))
   if (!nodes.length || broken) return
+  addGroup(groupAround(nodes))
+}
+
+function groupAround(nodes) {
   const x = Math.min(...nodes.map((n) => n.x)) - GROUP_PAD
   const y = Math.min(...nodes.map((n) => n.y)) - GROUP_PAD
   const width = Math.max(...nodes.map((n) => n.x + n.width)) + GROUP_PAD - x
   const height = Math.max(...nodes.map((n) => n.y + n.height)) + GROUP_PAD - y
-  addGroup({ x, y, width, height })
+  return { x, y, width, height }
 }
 
 function addGroup(rect) {
@@ -1446,22 +1500,11 @@ function addGroup(rect) {
   rename(group)
 }
 
-// Delete / ⌘⇧G: removes the selected groups' frames, never what's inside.
-function removeGroups() {
-  const ids = new Set(canvas.nodes.filter((n) => n.type === 'group' && selection.has(n.id)).map((n) => n.id))
-  if (!ids.size || broken) return false
-  canvas.nodes = canvas.nodes.filter((n) => !ids.has(n.id))
-  canvas.edges = canvas.edges.filter((e) => !ids.has(e.fromNode) && !ids.has(e.toNode))
-  select([])
-  render()
-  commit()
-  return true
-}
-
 // ⌫ on the board: the selected frames, cards and groups leave the board, with their
-// edges. Files stay on disk, and ⌘Z brings the nodes back. A group's nodes stay.
-function removeNodes() {
-  const ids = new Set(canvas.nodes.filter((n) => selection.has(n.id)).map((n) => n.id))
+// edges. Files stay on disk, and ⌘Z brings the nodes back. A group's nodes stay. ⌘⇧G
+// takes only the selected groups.
+function removeNodes(only = () => true) {
+  const ids = new Set(canvas.nodes.filter((n) => selection.has(n.id) && only(n)).map((n) => n.id))
   if (!ids.size || broken) return false
   canvas.nodes = canvas.nodes.filter((n) => !ids.has(n.id))
   canvas.edges = canvas.edges.filter((e) => !ids.has(e.fromNode) && !ids.has(e.toNode))
@@ -1475,12 +1518,14 @@ function rename(group) {
   const name = elements.get(group.id)?.el.querySelector('.label .name')
   if (!name) return
   editText(name, (value) => {
-    if (value && value !== group.label) {
-      group.label = value
+    // The file may have changed while typing: the name goes on the group as it is now.
+    const current = nodeById(group.id)
+    if (current && value && value !== group.label) {
+      current.label = value
       render()
       commit()
     } else {
-      name.textContent = group.label || 'Group'
+      name.textContent = current?.label || 'Group'
     }
   })
 }
@@ -1674,6 +1719,7 @@ function commit() {
   undoStack.push(text)
   if (undoStack.length > 200) undoStack.shift()
   redoStack.length = 0
+  undidInFrame = false
   text = newText
   post('contentChanged', newText)
 }
@@ -1683,7 +1729,7 @@ function restore(from, to) {
   cancelGesture()
   to.push(text)
   text = from.pop()
-  canvas = JSON.parse(text)
+  canvas = JSON.parse(text.trim() ? text : '{}')
   canvas.nodes ??= []
   canvas.edges ??= []
   select([...selection].filter((id) => nodeById(id)))
@@ -1691,14 +1737,22 @@ function restore(from, to) {
   canvas.nodes.forEach(syncFrame)
   post('contentChanged', text)
 }
-const undo = () => restore(undoStack, redoStack)
+const undo = () => {
+  undidInFrame = false
+  restore(undoStack, redoStack)
+}
 const redo = () => restore(redoStack, undoStack)
 
 // ⌘Z while a frame is entered undoes its last panel or text edit; otherwise the board's own history.
 function history(shift) {
-  if (shift) redo()
-  else if (entered && editStack.length) undoEdit()
-  else undo()
+  const frame = !shift && enteredFrame()
+  const last = frame ? editStack.findLastIndex((edit) => edit.path === frame.path) : -1
+  if (shift) {
+    if (!undidInFrame) redo() // not an older board change instead
+  } else if (last >= 0) {
+    undidInFrame = true
+    undoEdit(frame, editStack.splice(last, 1)[0])
+  } else undo()
 }
 
 // MARK: Editing a frame
@@ -1713,6 +1767,14 @@ function frameOf(node) {
   const iframe = elements.get(node.id)?.el.querySelector('iframe') ?? null
   const live = isLive(node)
   return { node, iframe, live, path: live || !node.file ? null : resolve(node.file) }
+}
+
+// Other frames of the same page show an edit too: the file they'd reload from is likeit's own.
+function sendToOthers(frame, message) {
+  for (const node of canvas.nodes) {
+    if (node.type !== 'file' || node.id === frame.node.id || resolve(node.file) !== frame.path) continue
+    frameSend(frameOf(node), message)
+  }
 }
 
 function enteredFrame() {
@@ -1731,7 +1793,7 @@ function enterFrame(node) {
   selected = null
   select([node.id])
   updateStill() // its page, if it had none: frameLoaded sends mdEdit then
-  frameSend(enteredFrame(), { mdEdit: true })
+  frameSend(enteredFrame(), { mdEdit: !interactive })
   renderHint()
   renderPanel()
   reportSelection()
@@ -1741,9 +1803,11 @@ function leaveFrame() {
   if (!entered) return
   const node = nodeById(entered)
   const frame = node && frameOf(node) // its path even if it has no page
+  closePicker()
   frameSend(frame, { mdEdit: false })
   if (frame?.path) post('frameSelection', { path: frame.path, selection: null })
   entered = null
+  undidInFrame = false
   interactive = false
   selected = null
   updateStill()
@@ -1770,10 +1834,13 @@ function frameLoaded(id) {
 }
 
 function setSelected(data) {
+  if (data?.id !== selected?.id) {
+    closePicker() // its preview goes back on the element it was opened for
+    minMaxOpen = false
+  }
   selected = data ?? null
-  minMaxOpen = false
   // The dot to draw an edge from it goes where the frame says the element is.
-  pinSpots.delete('selected')
+  pinSpots.delete(spotKey(entered, 'selected'))
   if (entered) syncFrame(nodeById(entered))
   renderEdges()
   renderPanel()
@@ -1812,15 +1879,27 @@ function pushEdit(edit) {
   if (editStack.length > 200) editStack.shift()
 }
 
+const BORDER_LONGHANDS = ['border-color', 'border-width']
+
+// Shows one style on an element in the frame. Removing a border longhand there also takes
+// what the `border` shorthand in `style` gave it, so that is set again.
+function showStyle(frame, id, prop, value, style, to = (message) => frameSend(frame, message)) {
+  const send = (p, v) => to({ mdApplyStyle: { id, prop: p, value: v } })
+  send(prop, value)
+  if (value != null || !BORDER_LONGHANDS.includes(prop) || !style?.border) return
+  send('border', style.border)
+  for (const p of BORDER_LONGHANDS) if (p !== prop && style[p] != null) send(p, style[p])
+}
+
 // Changes one frame's inline styles: the live frame, the selected copy and the file.
 // Swift writes the file and doesn't reload the frame, which already shows the change.
 function applyStyle(frame, id, changes) {
-  for (const [prop, value] of Object.entries(changes)) frameSend(frame, { mdApplyStyle: { id, prop, value } })
-  if (selected?.id === id && entered === frame.node.id) {
-    for (const [prop, value] of Object.entries(changes)) {
-      if (value == null) delete selected.style[prop]
-      else selected.style[prop] = value
-    }
+  const style = selected?.id === id && entered === frame.node.id ? selected.style : null
+  for (const [prop, value] of Object.entries(changes)) {
+    showStyle(frame, id, prop, value, style, (message) => { frameSend(frame, message); sendToOthers(frame, message) })
+    if (!style) continue
+    if (value == null) delete style[prop]
+    else style[prop] = value
   }
   post('editFrame', { path: frame.path, id, style: changes })
   pictureEdited(frame.path)
@@ -1843,6 +1922,7 @@ function textEdited({ id, text, before }) {
   const frame = enteredFrame()
   if (!frame || text === before) return
   pushEdit({ path: frame.path, id, text: before })
+  sendToOthers(frame, { mdApplyText: { id, text } })
   if (selected?.id === id) selected.text = text
   post('editFrame', { path: frame.path, id, text })
   pictureEdited(frame.path)
@@ -1854,6 +1934,7 @@ function textEdited({ id, text, before }) {
 function editStructure(action, kind) {
   const frame = enteredFrame()
   if (!frame?.path || !selected) return
+  if (action === 'remove' && !selected.ancestors.length) return // the page's outermost element stays
   post('editStructure', { path: frame.path, id: selected.id, action, kind, select: selected.ancestors.at(-1) ?? null })
 }
 
@@ -1863,15 +1944,12 @@ window.structureEdited = (abs, id, undone) => {
   if (frame?.path === abs && id) frameSend(frame, { mdSelectId: id })
 }
 
-function undoEdit() {
-  const edit = editStack.pop()
+function undoEdit(frame, edit) {
   if (edit.structure) { post('editStructure', { path: edit.path, action: 'undo' }); return }
-  const node = canvas.nodes.find((n) => n.type === 'file' && resolve(n.file) === edit.path)
-  if (!node) return
-  const frame = frameOf(node)
   if ('text' in edit) {
     frameSend(frame, { mdApplyText: { id: edit.id, text: edit.text } })
-    if (selected?.id === edit.id && entered === node.id) selected.text = edit.text
+    sendToOthers(frame, { mdApplyText: { id: edit.id, text: edit.text } })
+    if (selected?.id === edit.id) selected.text = edit.text
     post('editFrame', { path: edit.path, id: edit.id, text: edit.text })
     pictureEdited(edit.path)
   } else {
@@ -1897,14 +1975,6 @@ const swatch = (color) => {
 const section = (title, ...children) => h('section', {}, h('h4', {}, title), children)
 const row = (label, control) => h('div', { class: 'row-label' }, h('span', {}, label), control)
 
-// The token family a property takes its values from.
-const FAMILY = {
-  gap: 'space', padding: 'space', width: 'space', height: 'space',
-  'min-width': 'space', 'max-width': 'space', 'min-height': 'space', 'max-height': 'space',
-  color: 'color', background: 'color', 'background-color': 'color', 'border-color': 'color',
-  'font-family': 'font', 'font-size': 'text', 'font-weight': 'weight', 'line-height': 'leading',
-  'border-radius': 'radius', 'box-shadow': 'shadow',
-}
 // Changing these on an element with no display makes it a flex container.
 const NEEDS_FLEX = ['flex-direction', 'flex-wrap', 'align-items', 'justify-content', 'gap']
 
@@ -1912,9 +1982,12 @@ const tokenName = (value) => /^var\((--[\w-]+)\)$/.exec(value ?? '')?.[1] ?? nul
 const tokenValue = (name) => tokens.find((t) => t.name === name)?.value
 const familyTokens = (family) => tokens.filter((t) => t.name.startsWith(`--${family}-`))
 
+// Not where a stylesheet already lays the element out (`display`, computed).
+const needsFlex = () => selected.style.display == null && !/flex|grid/.test(selected.display)
+
 function writeProp(prop, value) {
   const changes = { [prop]: value }
-  if (NEEDS_FLEX.includes(prop) && selected && selected.style.display == null) changes.display = 'flex'
+  if (NEEDS_FLEX.includes(prop) && selected && needsFlex()) changes.display = 'flex'
   editStyle(changes)
 }
 
@@ -1936,10 +2009,10 @@ function previewProp(prop) {
   const frame = enteredFrame()
   const id = selected?.id
   if (!frame || !id) return null
-  const send = (p, value) => frameSend(frame, { mdApplyStyle: { id, prop: p, value } })
+  const send = (p, value) => showStyle(frame, id, p, value, selected.style)
   const display = selected.style.display ?? null
   const before = selected.style[prop] ?? null
-  const flex = NEEDS_FLEX.includes(prop) && display == null
+  const flex = NEEDS_FLEX.includes(prop) && needsFlex()
   let shown = false
   return {
     show(value) {
@@ -1957,12 +2030,12 @@ function previewProp(prop) {
 }
 
 // The token picker beside the panel: the family's tokens, unset, and a custom value.
-// With `prop`, hovering an option or typing a value previews it in the frame.
-function openPicker(anchor, family, current, onPick, prop) {
+// Hovering an option or typing a value previews it in the frame.
+function openPicker(anchor, family, current, prop) {
   closePicker()
-  const preview = prop ? previewProp(prop) : null
-  pickerRestore = preview ? () => preview.restore() : null
-  const choose = (value) => { pickerRestore = null; closePicker(); onPick(value) }
+  const preview = previewProp(prop)
+  pickerRestore = preview?.restore ?? null
+  const choose = (value) => { pickerRestore = null; closePicker(); writeProp(prop, value) }
   const hover = (value) => (preview ? () => preview.show(value) : null)
   const list = family ? familyTokens(family) : []
   const el = h('div', { class: 'picker', onmouseleave: () => preview?.restore() },
@@ -2017,7 +2090,7 @@ function field(prop, value, { family, inherited } = {}) {
   const color = value ?? inherited
   const el = h('div', { class: cls }, family === 'color' && color != null
     ? swatch(name ? tokenValue(name) ?? value : color) : null, text)
-  el.addEventListener('click', () => openPicker(el, family, value, (v) => writeProp(prop, v), prop))
+  el.addEventListener('click', () => openPicker(el, family, value, prop))
   return el
 }
 
@@ -2040,6 +2113,13 @@ function sizeState(el, axis) {
 }
 
 function sizeMode(axis, mode) {
+  if (mode !== 'fixed') return writeSize(axis, mode)
+  // The size it was selected with is stale after a change: selecting it again reports it anew.
+  measuring = { id: selected.id, axis }
+  frameSend(enteredFrame(), { mdSelectId: selected.id })
+}
+
+function writeSize(axis, mode) {
   const { main, fill, fillProp } = sizeState(selected, axis)
   const changes = { [axis]: null }
   if (mode === 'fill') changes[fillProp] = main ? '1' : 'stretch'
@@ -2059,7 +2139,7 @@ function sizeRow(axis) {
     h('span', {
       class: (fixed ? 'on' : '') + (fixed && !token ? ' off-token' : ''),
       onclick: (e) => (fixed
-        ? openPicker(e.currentTarget, 'space', value, (v) => writeProp(axis, v), axis)
+        ? openPicker(e.currentTarget, 'space', value, axis)
         : sizeMode(axis, 'fixed')),
     }, fixed ? (token ? token.slice(2) : value) : 'Fixed')))
 }
@@ -2182,9 +2262,8 @@ function setPanelTab(tab) {
 
 function renderPanelTabs() {
   const open = annotations.filter((a) => a.status !== 'resolved').length
-  document.getElementById('panel-tabs').replaceChildren(...PANEL_TABS.map(([id, name]) => h('button', {
-    type: 'button', class: 'panel-tab' + (panelTab === id ? ' on' : ''), onclick: () => setPanelTab(id),
-  }, name, id === 'annotations' && open ? h('span', { class: 'panel-count' }, String(open)) : null)))
+  const tabs = PANEL_TABS.map(([id, name]) => [id, name, id === 'annotations' ? open : 0])
+  document.getElementById('panel-tabs').replaceChildren(...panelTabs(tabs, panelTab, setPanelTab).childNodes)
 }
 
 // MARK: Design and motion files
@@ -2193,7 +2272,7 @@ function renderPanelTabs() {
 function fileHead(name, abs) {
   const ext = name.split('.').pop().toLowerCase()
   return h('div', { class: 'file-head' },
-    h('span', { class: `ftag ftag-${ext}` }, ext === 'md' ? 'MD' : ext.toUpperCase()),
+    h('span', { class: `ftag ftag-${ext}` }, ext.toUpperCase()),
     h('span', { class: 'file-name' }, name.replace(/\.[^.]+$/, '')),
     h('button', { type: 'button', class: 'file-open', title: `Open ${name} in a tab`, onclick: () => post('openFile', abs) }, 'Open'))
 }
@@ -2397,7 +2476,8 @@ function motionValues(js) {
   const block = (key) => new RegExp(`\\b${key}\\s*[:=]\\s*\\{([^{}]*)\\}`).exec(js)?.[1] ?? ''
   const pairs = (src) => [...src.matchAll(/["']?([\w-]+)["']?\s*:\s*(?:(["'`])(.*?)\2|([\d.]+))/g)]
     .map((m) => [m[1], m[3] ?? m[4]])
-  const effects = /\beffects\s*[:=]\s*\{([\s\S]*?)\n\s*\}/.exec(js)?.[1] ?? ''
+  // Up to the brace indented like the `effects` line, past those of the keyframes.
+  const effects = /^([ \t]*).*\beffects\s*[:=]\s*\{([\s\S]*?)\n\1\}/m.exec(js)?.[2] ?? ''
   return {
     duration: pairs(block('duration')),
     ease: pairs(block('ease')),
@@ -2499,6 +2579,15 @@ const VIEWPORT_SIZE = { desktop: [1440, 900], tablet: [768, 1024], mobile: [390,
 const VIEWPORT_GAP = 80
 const viewportsEl = document.getElementById('viewports')
 
+function setViewportHidden(key, hidden) {
+  if (hidden) hiddenViewports.add(key)
+  else hiddenViewports.delete(key)
+  try { localStorage.setItem(`viewports:${path}`, JSON.stringify([...hiddenViewports])) } catch {}
+  if (entered && isHidden(nodeById(entered))) leaveFrame()
+  renderViewportButtons()
+  relayout()
+}
+
 // Board-wide: hide a viewport on this board. Display only.
 function renderViewportButtons() {
   const live = canvas.nodes.filter(isLive)
@@ -2508,14 +2597,7 @@ function renderViewportButtons() {
   viewportsEl.replaceChildren(...VIEWPORTS.filter(([key]) => present.has(key)).map(([key, name]) => h('span', {
     class: hiddenViewports.has(key) ? '' : 'on',
     title: `${hiddenViewports.has(key) ? 'Show' : 'Hide'} ${name.toLowerCase()} frames on this board`,
-    onclick: () => {
-      if (hiddenViewports.has(key)) hiddenViewports.delete(key)
-      else hiddenViewports.add(key)
-      try { localStorage.setItem(`viewports:${path}`, JSON.stringify([...hiddenViewports])) } catch {}
-      if (entered && isHidden(nodeById(entered))) leaveFrame()
-      renderViewportButtons()
-      relayout()
-    },
+    onclick: () => setViewportHidden(key, !hiddenViewports.has(key)),
   }, name)))
 }
 
@@ -2530,7 +2612,10 @@ function viewportMenuButton(url) {
 
 const samePage = (a, b) => pagePath(a) === pagePath(b)
 const pageFrames = (url) => canvas.nodes.filter((n) => isLive(n) && samePage(n.url, url))
-const groupOf = (frames) => canvas.nodes.find((g) => g.type === 'group' && frames.every((f) => contained(g).includes(f)))
+const groupsAround = (frames) => canvas.nodes.filter((g) => g.type === 'group' && frames.every((f) => contained(g).includes(f)))
+// The group made for a page, not one of the user's own that happens to hold its frames.
+const isPageGroup = (g, url) => g.label === new URL(url).pathname &&
+  contained(g).every((n) => n.type === 'group' || (isLive(n) && samePage(n.url, url)))
 
 function openViewportMenu(anchor, url) {
   closePicker()
@@ -2559,18 +2644,19 @@ function shiftRight(x, rect, dx, except) {
 function setPageViewport(url, key, on) {
   if (broken) return
   const frames = pageFrames(url)
-  const group = groupOf(frames)
-  const band = group ?? frames[0]
+  const groups = groupsAround(frames)
+  const band = groups[0] ?? frames[0]
   if (!on) {
     const gone = frames.find((n) => viewportOf(n) === key)
     if (!gone || frames.length === 1) return // the page's last frame stays
     const dx = gone.width + VIEWPORT_GAP
     canvas.nodes = canvas.nodes.filter((n) => n !== gone)
     canvas.edges = canvas.edges.filter((e) => e.fromNode !== gone.id && e.toNode !== gone.id)
-    if (group) group.width -= dx
-    shiftRight(gone.x + gone.width, band, -dx, group ? [group] : [])
-    // A group only when the page has more than one frame.
-    if (group && frames.length - 1 <= 1) canvas.nodes = canvas.nodes.filter((n) => n !== group)
+    const own = groups.find((g) => isPageGroup(g, url))
+    for (const g of groups) g.width -= dx
+    shiftRight(gone.x + gone.width, band, -dx, groups)
+    // A page group only when the page has more than one frame.
+    if (own && frames.length - 1 <= 1) canvas.nodes = canvas.nodes.filter((n) => n !== own)
   } else {
     if (frames.some((n) => viewportOf(n) === key)) return
     const order = VIEWPORTS.map(([k]) => k)
@@ -2578,19 +2664,14 @@ function setPageViewport(url, key, on) {
     const x = before.length ? Math.max(...before.map((n) => n.x + n.width)) + VIEWPORT_GAP : Math.min(...frames.map((n) => n.x))
     const [width, height] = VIEWPORT_SIZE[key]
     const dx = width + VIEWPORT_GAP
-    shiftRight(x, band, dx, group ? [group] : [])
+    shiftRight(x, band, dx, groups)
     const frame = { id: newId(), type: 'link', url: frames[0].url, x, y: Math.min(...frames.map((n) => n.y)), width, height }
     canvas.nodes.push(frame)
-    if (group) group.width += dx
-    else {
-      const all = [...frames, frame]
-      const gx = Math.min(...all.map((n) => n.x)) - GROUP_PAD
-      const gy = Math.min(...all.map((n) => n.y)) - GROUP_PAD
+    for (const g of groups) g.width += dx
+    if (!groups.length) {
       canvas.nodes.unshift({
         id: newId(), type: 'group', label: new URL(frames[0].url).pathname,
-        x: gx, y: gy,
-        width: Math.max(...all.map((n) => n.x + n.width)) + GROUP_PAD - gx,
-        height: Math.max(...all.map((n) => n.y + n.height)) + GROUP_PAD - gy,
+        ...groupAround([...frames, frame]),
       })
     }
   }
@@ -2604,7 +2685,9 @@ function setPageViewport(url, key, on) {
 // Notes pinned to elements in frames, written to .design/annotations.json so the
 // agent can find them in the code (Swift adds the page file) and resolve them.
 const commentButton = document.getElementById('comment-button')
-const pinSpots = new Map() // annotation id -> [x, y] in its frame, null when its element is gone
+// Per frame: a page's viewports lay it out differently.
+const pinSpots = new Map() // spotKey -> [x, y] in that frame, null when its element is gone
+const spotKey = (nodeId, id) => `${nodeId} ${id}`
 let draft = null // { node, x, y, element, el }: a pin waiting for its note
 let activeNote = null
 let showResolved = false
@@ -2624,10 +2707,10 @@ const toCopy = () => notesToCopy(annotations, picked)
 // ⇧⌘C, and plain ⌘C while annotating; selected text stays the system's to copy.
 const textSelected = () => !!String(getSelection() ?? '')
 function copyNotes() {
-  if (toCopy().length) copyForAgent(toCopy(), document.querySelector('#props .copy'))
+  if (toCopy().length) copyForAgent(toCopy(), document.querySelector('#props .notes-list .copy'))
 }
 
-// Open notes on markdown files in the same annotations.json, for Copy all: { count, files }.
+// Open notes on markdown files in the same annotations.json, for Copy all: { count, files, maxN }.
 let otherNotes = null
 window.setOtherNotes = (others) => {
   otherNotes = others
@@ -2677,10 +2760,7 @@ function setAnnotating(on) {
   }
   document.body.classList.toggle('annotating', on)
   commentButton.classList.toggle('on', on)
-  for (const node of canvas.nodes) {
-    const frame = frameOf(node)
-    if (frame.iframe) frameSend(frame, { mdAnnotate: on })
-  }
+  for (const node of canvas.nodes) frameSend(frameOf(node), { mdAnnotate: on })
 }
 commentButton.addEventListener('click', () => setAnnotating(!annotating))
 
@@ -2693,7 +2773,7 @@ function renderPins() {
     const size = box(node)
     for (const a of notesOf(node)) {
       if (a.status === 'resolved' && !showResolved) continue
-      const spot = pinSpots.get(a.id)
+      const spot = pinSpots.get(spotKey(node.id, a.id))
       const at = spot ?? a.element.point
       if (!at || at[0] < 0 || at[1] < 0 || at[0] > size.width || at[1] > size.height) continue
       el.append(h('div', {
@@ -2758,7 +2838,7 @@ function saveDraft(value) {
   if (isLive(node)) a.route = new URL(node.url).pathname
   // Shown at once; Swift writes it and sends the file's list back.
   annotations.push(a)
-  pinSpots.set(a.id, [x, y])
+  pinSpots.set(spotKey(node.id, a.id), [x, y])
   activeNote = a.id
   closeDraft()
   post('annotation', { action: 'add', id: a.id, annotation: { frame: a.frame, route: a.route, element: a.element, note } })
@@ -2771,29 +2851,10 @@ function saveDraft(value) {
 const whereOf = (a) => [a.route ?? a.frame, a.element?.components?.filter((c) => c !== 'LinkComponent').at(-1)]
   .filter(Boolean).join(' · ')
 
-// A copy button says it copied for a moment, at its own width so the row doesn't jump.
-
-// Comments as a prompt: where each one is, and how to mark it done, so the next copy skips it.
+// The board also says how its annotated frames connect.
 function copyForAgent(list, button) {
-  const short = (text) => (text.length > 80 ? `${text.slice(0, 79)}…` : text)
-  const lines = list.map((a) => {
-    const parts = [a.route ?? a.frame]
-    if (a.file && a.file !== a.frame) parts.push(a.file) // an .html frame is its own file
-    if (a.element?.dataId) parts.push(`[data-id="${a.element.dataId}"]`)
-    if (a.element?.components?.length) parts.push(a.element.components.join(' › '))
-    if (a.element?.text) parts.push(`"${short(a.element.text)}"`)
-    return `${a.n}. ${parts.join(' · ')}\n   ${a.note}`
-  })
-  // Say only what the lines carry: React components come from live frames.
-  const where = list.some((a) => a.element?.components?.length)
-    ? 'the page, its file, the React components around the element and its text'
-    : 'the file, the element\'s data-id and its text'
-  const what = list.length === 1 ? `annotation ${list[0].n}` : 'these annotations'
-  const text = `Fix ${what} from ${folder}/.design/annotations.json (id: ${list.map((a) => a.id).join(', ')}). ` +
-    `Each has ${where}. ` +
-    'When one is done, set its "status" to "resolved", "resolvedBy" to "agent" and add a short "reply" ' +
-    'saying what you changed.\n\n' + lines.join('\n') + flowOf(list)
-  post('copyText', { text, agent: true, toast: list.length === 1 ? `Annotation ${list[0].n} copied for your agent` : `${list.length} annotations copied for your agent` })
+  const { text, toast } = agentPrompt(list, folder)
+  post('copyText', { text: text + flowOf(list), agent: true, toast })
   flashCopied(button)
 }
 
@@ -2811,10 +2872,11 @@ function flowOf(list) {
 // Shows a comment's pin in the middle of the board.
 function goToComment(a) {
   activeNote = a.id
-  const node = canvas.nodes.find((n) => (n.type === 'file' || isLive(n)) && frameKey(n) === a.frame)
-  const at = pinSpots.get(a.id) ?? a.element.point
+  const frames = canvas.nodes.filter((n) => (n.type === 'file' || isLive(n)) && frameKey(n) === a.frame)
+  const node = frames.find((n) => !isHidden(n)) ?? frames[0]
+  const at = (node && pinSpots.get(spotKey(node.id, a.id))) ?? a.element.point
   if (node && at && view) {
-    if (isHidden(node)) { hiddenViewports.delete(viewportOf(node)); renderViewportButtons(); relayout() }
+    if (isHidden(node)) setViewportHidden(viewportOf(node), false)
     const b = box(node) // where the frame is drawn, not where the file has it
     const z = Math.max(view.z, 0.5)
     view = { z, x: viewport.clientWidth / 2 - (b.x + at[0]) * z, y: viewport.clientHeight / 2 - (b.y + at[1]) * z }
@@ -2837,7 +2899,7 @@ function renderComments() {
     onStatus: (a, value) => post('annotation', { action: value === 'resolved' ? 'resolve' : 'reopen', id: a.id }),
     onDelete: (a) => post('annotation', { action: 'delete', id: a.id }),
     onEdit: (a, note) => post('annotation', { action: 'edit', id: a.id, note }),
-    onCopy: (list, button) => copyForAgent(list, button),
+    onCopy: copyForAgent,
     others: otherNotes,
     onCopyAll: () => post('copyAll', null),
   })]
@@ -2852,6 +2914,7 @@ function renderComments() {
 window.showFile = (abs, id, fit) => {
   const node = (id && canvas.nodes.find((n) => n.id === id)) || canvas.nodes.find((n) => n.type === 'file' && resolve(n.file) === abs)
   if (!node) return false
+  if (isHidden(node)) setViewportHidden(viewportOf(node), false)
   select([node.id])
   if (!view) return true
   // Centered at the current zoom; a page taller than the board shows from its top.
@@ -2891,7 +2954,7 @@ viewport.addEventListener('click', (e) => {
   const href = a.getAttribute('href')
   if (/^(https?|mailto):/i.test(href)) post('openLink', href)
   else if (!/^[a-z]+:/i.test(href) && !href.startsWith('#')) {
-    post('openFile', resolve(decodeURI(href.split('#')[0]), a.dataset.base))
+    post('openFile', resolve(decodePath(href.split('#')[0]), a.dataset.base))
   }
 })
 
@@ -2903,9 +2966,10 @@ viewport.addEventListener('change', (e) => {
   post('toggleTask', { path: file, index: Number(box.dataset.task), checked: box.checked })
 })
 
-addEventListener('resize', () => {
+// The board's size on screen: the window's, less the properties panel when it shows.
+new ResizeObserver(() => {
   viewportSize = null
   if (view) applyView()
-})
+}).observe(viewport)
 
 post('canvasReady')

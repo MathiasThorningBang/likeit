@@ -42,7 +42,6 @@ struct SettingsView: View {
                             ForEach(AppearanceMode.allCases) { mode in
                                 ModeThumbnail(
                                     mode: mode,
-                                    accent: theme.accent,
                                     isSelected: theme.appearance == mode
                                 ) {
                                     theme.appearance = mode
@@ -52,11 +51,11 @@ struct SettingsView: View {
                     }
                     Rectangle().fill(Theme.border).frame(height: 1)
                     SettingsRow("Board in light") {
-                        ShadePicker(shades: BoardDefaults.lightShades, selection: $boards.lightShade, accent: theme.accent, page: Color(hex: 0xFFFFFF))
+                        ShadePicker(shades: BoardDefaults.lightShades, selection: $boards.lightShade, page: Color(hex: 0xFFFFFF))
                     }
                     Rectangle().fill(Theme.border).frame(height: 1)
                     SettingsRow("Board in dark") {
-                        ShadePicker(shades: BoardDefaults.darkShades, selection: $boards.darkShade, accent: theme.accent, page: Color(hex: 0x3A3A3A))
+                        ShadePicker(shades: BoardDefaults.darkShades, selection: $boards.darkShade, page: Color(hex: 0x3A3A3A))
                     }
                 }
                 .padding(.bottom, 16)
@@ -114,7 +113,6 @@ struct SettingsView: View {
                             .toggleStyle(.switch)
                             .controlSize(.small)
                             .labelsHidden()
-                            .tint(theme.accent)
                     }
                     Rectangle().fill(Theme.border).frame(height: 1)
                     SettingsRow("What likeit sends", detail: "The whole list, and what we never send, is on likeit.website.") {
@@ -287,7 +285,6 @@ private struct SettingsRow<Control: View>: View {
 private struct ShadePicker: View {
     let shades: [String]
     @Binding var selection: String
-    let accent: Color
     /// The page drawn on each tile: white on the light board, a dark card on the dark one.
     let page: Color
 
@@ -307,7 +304,7 @@ private struct ShadePicker: View {
                         )
                         .frame(width: 44, height: 30)
                         .padding(2)
-                        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(selection == shade ? accent : .clear, lineWidth: 2))
+                        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(selection == shade ? ThemeSettings.shared.accent : .clear, lineWidth: 2))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -417,7 +414,6 @@ private struct InlineField: View {
 /// Miniature window in the given mode; System is split light/dark.
 private struct ModeThumbnail: View {
     let mode: AppearanceMode
-    let accent: Color
     let isSelected: Bool
     let action: () -> Void
 
@@ -426,11 +422,11 @@ private struct ModeThumbnail: View {
             VStack(spacing: 6) {
                 ZStack {
                     switch mode {
-                    case .light: MiniWindow(dark: false, accent: accent)
-                    case .dark: MiniWindow(dark: true, accent: accent)
+                    case .light: MiniWindow(dark: false)
+                    case .dark: MiniWindow(dark: true)
                     case .system:
-                        MiniWindow(dark: false, accent: accent)
-                        MiniWindow(dark: true, accent: accent)
+                        MiniWindow(dark: false)
+                        MiniWindow(dark: true)
                             .mask(HStack(spacing: 0) { Color.clear; Color.black })
                     }
                 }
@@ -441,7 +437,7 @@ private struct ModeThumbnail: View {
                 .padding(3)
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
-                        .strokeBorder(isSelected ? accent : Theme.border, lineWidth: isSelected ? 2 : 1)
+                        .strokeBorder(isSelected ? ThemeSettings.shared.accent : Theme.border, lineWidth: isSelected ? 2 : 1)
                 )
                 Text(mode.label)
                     .font(.app(size: 12, weight: isSelected ? .semibold : .regular))
@@ -455,7 +451,6 @@ private struct ModeThumbnail: View {
 
 private struct MiniWindow: View {
     let dark: Bool
-    let accent: Color
 
     var body: some View {
         let bg = Color(hex: dark ? 0x181818 : 0xFFFFFF)
@@ -467,7 +462,7 @@ private struct MiniWindow: View {
                 Capsule().fill(dark ? Color(hex: 0xFFFFFF) : Color(hex: 0x171717)).frame(width: 30, height: 4)
                 Capsule().fill(line).frame(width: 44, height: 3)
                 Capsule().fill(line).frame(width: 38, height: 3)
-                Capsule().fill(accent).frame(width: 20, height: 3)
+                Capsule().fill(ThemeSettings.shared.accent).frame(width: 20, height: 3)
             }
             .padding(.leading, 9)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

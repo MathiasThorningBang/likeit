@@ -22,6 +22,7 @@
   [data-id="hero-github"], [data-id="nav-github"] { transition: transform 160ms var(--ease-out); }
   [data-id="hero-github"]:active, [data-id="nav-github"]:active { transform: scale(0.97); }
   [data-id="nav-theme-knob"] { transition: transform 240ms var(--ease-out); }
+  @media (prefers-reduced-motion: reduce) { [data-id="nav-theme-knob"] { transition: none; } }
   [data-id="nav-theme-moon"] { display: none; }
   :root[data-theme="dark"] [data-id="nav-theme-knob"] { transform: translateX(22px); }
   :root[data-theme="dark"] [data-id="nav-theme-sun"] { display: none; }
@@ -31,9 +32,9 @@
     [data-id="nav-theme"]:hover { color: var(--color-text) !important; }
   }
   [data-id="hero-github"]:focus-visible, [data-id="nav-github"]:focus-visible, [data-id="nav-theme"]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-  [data-id^="next-tab-"] { transition: background-color 160ms ease, color 160ms ease, transform 160ms var(--ease-out); }
+  [data-id^="next-tab-"], [data-id^="hero-mode-"] { transition: background-color 160ms ease, color 160ms ease, transform 160ms var(--ease-out); }
   [data-id^="next-tab-"]:active { transform: scale(0.97); }
-  [data-id^="next-tab-"][aria-selected="true"] { background: var(--color-surface-raised) !important; color: var(--color-text) !important; box-shadow: var(--shadow-sm); }
+  [data-id^="next-tab-"][aria-selected="true"], [data-id^="hero-mode-"][aria-selected="true"] { background: var(--color-surface-raised) !important; color: var(--color-text) !important; box-shadow: var(--shadow-sm); }
   @media (hover: hover) and (pointer: fine) { [data-id^="next-tab-"]:hover { color: var(--color-text) !important; } }
   [data-id^="next-tab-"]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   [data-id="hero-icon"] { animation: icon-in 700ms var(--ease-out) 100ms backwards; transition: transform 240ms var(--ease-out); }
@@ -53,9 +54,7 @@
   @media (prefers-reduced-motion: reduce) { [data-id^="hero-"], [data-id="mock-window"] { animation: none; } }
   /* Hero mode toggle (For humans / For agents). After the first switch the load entrance is off,
      so panels only get the 240ms tab fade (MOTION.md: State). */
-  [data-id^="hero-mode-"] { transition: background-color 160ms ease, color 160ms ease, transform 160ms var(--ease-out); }
   [data-id^="hero-mode-"]:active, [data-id="hero-prompt-copy"]:active { transform: scale(0.97); }
-  [data-id^="hero-mode-"][aria-selected="true"] { background: var(--color-surface-raised) !important; color: var(--color-text) !important; box-shadow: var(--shadow-sm); }
   [data-id^="hero-mode-"]:focus-visible, [data-id="hero-prompt-copy"]:focus-visible, [data-id="hero-prompt-text"]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   [data-id="hero-prompt-copy"] { transition: transform 160ms var(--ease-out), opacity 160ms ease; }
   @media (hover: hover) and (pointer: fine) { [data-id^="hero-mode-"]:hover { color: var(--color-text) !important; } [data-id="hero-prompt-copy"]:hover { opacity: 0.86; } }
@@ -80,6 +79,7 @@
     [data-id="mock-terminal"] { position: static !important; width: auto !important; margin-top: var(--space-4); }
     [data-id="mock-stage"] { padding: var(--space-4) !important; }
     [data-id="nav-inner"] { display: flex !important; justify-content: space-between; }
+    [data-id="footer-links"] { flex-wrap: wrap; row-gap: var(--space-2) !important; }
   }
 </style>
 </head>
@@ -166,19 +166,15 @@ Work through these steps and tell me briefly what you did after each one.
    - Clone https://github.com/MathiasThorningBang/likeit into ~/Developer/likeit, or git pull if it&#x27;s already there.
    - Run ./build.sh in the clone. It builds and installs /Applications/likeit.app.
 
-2. Install the skill
-   - Copy skills/likeit-canvas from the clone to the folder you load skills from (~/.claude/skills/ for Claude Code).
-   - Read its SKILL.md. It explains the board, what I select and how to resolve my annotations.
+2. Install the skills and the command
+   - Run open -a likeit once. The app installs its skills (likeit-setup, likeit-canvas and more) and the likeit command (~/.local/bin/likeit).
+   - If you load skills from another folder, copy them there from ~/.agents/skills.
 
 3. Ask me where the designs should live
-   - In this repo (design/, committed next to the code), or in a separate folder of their own. Don&#x27;t decide for me.
+   - In this repo (likeit/, committed next to the code), or in a separate folder of their own. Don&#x27;t decide for me.
 
 4. Create the board
-   design/&lt;name&gt;/
-     &lt;name&gt;.canvas    the board (JSON Canvas)
-     tokens.css       copy of the skill&#x27;s tokens.css, adjusted to this project&#x27;s colors, fonts and radius
-     screens/         one HTML file per screen
-     assets/          images and local fonts
+   - Follow the likeit-setup skill in the folder I chose. It runs likeit init, which makes likeit/ with a board, tokens.css, DESIGN.md, MOTION.md, AGENTS.md and screens/, and fits them to this project.
 
 5. Write DESIGN.md and MOTION.md next to the board
    - DESIGN.md: the visual system as rules. Concept, colors and type with token names, spacing, layout, components, imagery, do&#x27;s and don&#x27;ts.
@@ -189,8 +185,8 @@ Work through these steps and tell me briefly what you did after each one.
    - Add a short Design section to AGENTS.md (and CLAUDE.md if there is one): new UI is explored on the likeit board before it goes into production code, read DESIGN.md and MOTION.md before any UI work, and resolve open annotations in .design/annotations.json.
 
 7. Show me
-   - Put one first screen on the board and open it with open -a likeit design/&lt;name&gt;/&lt;name&gt;.canvas.
-   - If this is a Next.js project, also read localhost.md in the skill. The board can show the running dev server&#x27;s pages as live frames.</pre>
+   - Put one first screen on the board and open it with likeit open.
+   - If this is a Next.js project, also read localhost.md in the likeit-canvas skill. The board can show the running dev server&#x27;s pages as live frames.</pre>
         </div>
       </div>
       <p data-id="mock-credit" style="padding-top: var(--space-3); font-size: var(--text-xs); color: var(--color-text-subtle); text-align: right">Behind it: C.W. Eckersberg, <a data-id="mock-credit-link" href="https://open.smk.dk/artwork/image/KMS8579" style="color: inherit">Study of Clouds over the Sound</a>, 1826. SMK, public domain.</p>
@@ -294,7 +290,7 @@ Work through these steps and tell me briefly what you did after each one.
                 <span data-id="card-agent-on-link-1" style="width: 2px; flex: 1; background: var(--color-accent)"></span>
                 <span data-id="card-agent-on-agent" style="display: flex; align-items: center; gap: var(--space-2); height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-full); font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; background: var(--color-ink); color: var(--color-on-ink)"><span data-id="card-agent-on-caret" style="font-family: var(--font-mono); color: var(--color-accent)">›</span>Your agent</span>
                 <span data-id="card-agent-on-link-2" style="width: 2px; flex: 1; background: var(--color-accent)"></span>
-                <span data-id="card-agent-on-files" style="display: flex; align-items: center; gap: var(--space-2); height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-full); font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; border: 1px solid var(--color-accent); background: color-mix(in srgb, var(--color-accent) 10%, transparent); color: var(--color-accent); font-family: var(--font-mono); font-weight: var(--weight-regular)">screens/*.html</span>
+                <span data-id="card-agent-on-files" style="display: flex; align-items: center; gap: var(--space-2); height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-full); font-size: var(--text-sm); white-space: nowrap; border: 1px solid var(--color-accent); background: color-mix(in srgb, var(--color-accent) 10%, transparent); color: var(--color-accent); font-family: var(--font-mono); font-weight: var(--weight-regular)">screens/*.html</span>
               </div>
             </div>
             <div data-id="card-agent-text" style="display: flex; flex-direction: column; gap: var(--space-1)">
@@ -509,47 +505,43 @@ Work through these steps and tell me briefly what you did after each one.
     </div>
   </footer>
 </div>
+<script src="../theme.js"></script>
 <script>
-  // The toggle sets data-theme on <html>, which tokens.css prefers over the system's choice.
-  const root = document.documentElement
-  const dark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
-  const sync = () => {
-    root.dataset.theme = dark() ? 'dark' : 'light'
-    document.querySelector('[data-id="nav-theme"]').setAttribute('aria-pressed', String(dark()))
-  }
-  try { if (localStorage.theme) root.dataset.theme = localStorage.theme } catch {}
-  sync()
-  document.querySelector('[data-id="nav-theme"]').addEventListener('click', () => {
-    root.dataset.theme = dark() ? 'light' : 'dark'
-    try { localStorage.theme = root.dataset.theme } catch {}
-    sync()
-  })
-</script>
-<script>
-  // Next.js tabs: click or arrow keys switch the panel
-  const nextTabs = [...document.querySelectorAll('[data-id="next-tabs"] [role="tab"]')]
-  const showTab = tab => nextTabs.forEach(t => {
-    const on = t === tab
-    t.setAttribute('aria-selected', on)
-    t.tabIndex = on ? 0 : -1
-    document.getElementById(t.getAttribute('aria-controls')).hidden = !on
-  })
-  nextTabs.forEach((t, i) => {
-    t.addEventListener('click', () => showTab(t))
-    t.addEventListener('keydown', e => {
-      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
-      if (!d) return
-      const next = nextTabs[(i + d + nextTabs.length) % nextTabs.length]
-      showTab(next); next.focus()
+  // A tab list: click or arrow keys select a tab. after() runs after each selection.
+  const tabList = (tabs, after) => {
+    const show = (tab, user) => {
+      tabs.forEach(t => {
+        const on = t === tab
+        t.setAttribute('aria-selected', on)
+        t.tabIndex = on ? 0 : -1
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on
+      })
+      after?.(tab, user)
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => show(t, true))
+      t.addEventListener('keydown', e => {
+        const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+        if (!d) return
+        const next = tabs[(i + d + tabs.length) % tabs.length]
+        show(next, true); next.focus()
+      })
     })
-  })
-  // Copy the skill install command
-  const copyBtn = document.querySelector('[data-id="skill-install-copy"]')
-  copyBtn.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(document.querySelector('[data-id="skill-install-cmd"]').textContent); copyBtn.textContent = 'Copied' }
-    catch { copyBtn.textContent = 'Select it' }
-    setTimeout(() => copyBtn.textContent = 'Copy', 1600)
-  })
+    return show
+  }
+  // A copy button says how it went, then gets its own label back
+  const copyOn = (buttonId, sourceId, failLabel) => {
+    const button = document.querySelector(`[data-id="${buttonId}"]`)
+    const label = button.textContent
+    button.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(document.querySelector(`[data-id="${sourceId}"]`).textContent); button.textContent = 'Copied' }
+      catch { button.textContent = failLabel }
+      setTimeout(() => button.textContent = label, 1600)
+    })
+  }
+  // Next.js tabs
+  const showTab = tabList([...document.querySelectorAll('[data-id="next-tabs"] [role="tab"]')])
+  copyOn('skill-install-copy', 'skill-install-cmd', 'Select it')
   // #tab-live etc. opens that tab and shows the section (used by the board's tab frames)
   const hashTab = document.getElementById('next-' + location.hash.replace('#', ''))
   if (hashTab && hashTab.role === 'tab') {
@@ -566,36 +558,16 @@ Work through these steps and tell me briefly what you did after each one.
   // Hero: For humans / For agents. #agents opens the agent view directly.
   const hero = document.querySelector('[data-id="hero"]')
   const modeTabs = [...hero.querySelectorAll('[role="tab"]')]
-  const showMode = (tab, user) => {
+  const showMode = tabList(modeTabs, (tab, user) => {
     if (user) document.querySelector('[data-id="page"]').setAttribute('data-hero-switched', '')
-    modeTabs.forEach(t => {
-      const on = t === tab
-      t.setAttribute('aria-selected', on)
-      t.tabIndex = on ? 0 : -1
-      document.getElementById(t.getAttribute('aria-controls')).hidden = !on
-    })
     // In the agent view the prompt takes the screenshot's place on the painting
     const agents = tab === modeTabs[1]
     document.querySelector('[data-id="hero-prompt"]').hidden = !agents
     document.querySelector('[data-id="mock-window"]').hidden = agents
     document.querySelector('[data-id="mock-terminal"]').hidden = agents
-  }
-  modeTabs.forEach((t, i) => {
-    t.addEventListener('click', () => showMode(t, true))
-    t.addEventListener('keydown', e => {
-      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
-      if (!d) return
-      const next = modeTabs[(i + d + modeTabs.length) % modeTabs.length]
-      showMode(next, true); next.focus()
-    })
   })
   if (location.hash === '#agents') showMode(modeTabs[1])
-  const promptBtn = document.querySelector('[data-id="hero-prompt-copy"]')
-  promptBtn.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(document.querySelector('[data-id="hero-prompt-text"]').textContent); promptBtn.textContent = 'Copied' }
-    catch { promptBtn.textContent = 'Select the text' }
-    setTimeout(() => promptBtn.textContent = 'Copy prompt', 1600)
-  })
+  copyOn('hero-prompt-copy', 'hero-prompt-text', 'Select the text')
 </script>
 </body>
 </html>

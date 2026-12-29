@@ -27,8 +27,8 @@ final class UsageData: ObservableObject {
     /// Whether likeit was in use here before it asked: the question then says it's new.
     let wasInUse: Bool
 
-    /// Documents counted as edited since launch: one `file_edited` each.
-    private var edited: Set<UUID> = []
+    /// Files counted as edited since launch: one `file_edited` each. Never sent.
+    private var edited: Set<URL> = []
     private let session = URLSession(configuration: .ephemeral)
 
     private init() {
@@ -116,14 +116,14 @@ final class UsageData: ObservableObject {
         count(.fileOpened(kind))
         guard kind == .board else { return }
         count(.boardOpened(size: Self.sizeRange(Self.nodeCount(text))))
-        if text.contains("\"http://localhost:") || text.contains("\"http://127.0.0.1:") {
+        if text.contains(#/"https?://(localhost|127\.0\.0\.1):/#) {
             count(.featureUsed(.liveFrames))
         }
     }
 
-    /// A document saved from the app: once per document per launch.
-    func saved(_ id: UUID, _ url: URL) {
-        guard isOn == true, edited.insert(id).inserted else { return }
+    /// A file saved from the app: once per file per launch.
+    func saved(_ url: URL) {
+        guard isOn == true, edited.insert(url.standardizedFileURL).inserted else { return }
         count(.fileEdited(FileKind(url)))
     }
 

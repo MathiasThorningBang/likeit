@@ -194,5 +194,5 @@ It also loses when layout is the point. A pitch deck for a client or something g
 
 * [TQA-Bench: Evaluating LLMs for Multi-Table Question Answering](https://arxiv.org/abs/2411.19504), table VII
 
-* My own token test of PDF, PowerPoint, Word and Excel files, described in the README
+* My own token test of PDF, PowerPoint, Word and Excel files
 
