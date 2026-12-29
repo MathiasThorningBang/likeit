@@ -27,6 +27,9 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
     private let messageProxy = WeakMessageHandler()
     private(set) var isReady = false
     var onReady: (() -> Void)?
+    /// The note being written and not yet saved, by the page it's on: preview-comments.js
+    /// sends it as it changes and gets it back after a reload. Gone with the tab.
+    private var drafts: [String: [String: Any]] = [:]
 
     /// Nothing loads until the offline rules are installed.
     private var isOffline = false
@@ -112,8 +115,23 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
             if let href = body["href"] as? String, let target = URL(string: href), target.scheme != nil { NSWorkspace.shared.open(target) }
             return
         }
+        // Named by the sender: the old page's last message can arrive once the next is loading.
+        let page = body["page"] as? String ?? ""
+        if body["action"] as? String == "draft" {
+            drafts[page] = body["draft"] as? [String: Any]
+            return
+        }
         if body["action"] as? String != "ready" { notes.apply(body) }
         sendNotes()
+        if body["action"] as? String == "ready", let draft = drafts[page] { restore(draft) }
+    }
+
+    private func restore(_ draft: [String: Any]) {
+        var draft = draft
+        // Focusing the box would take the keyboard from whatever else in the window has it.
+        if webView.window?.firstResponder !== webView { draft["focused"] = false }
+        let json = String(data: try! JSONSerialization.data(withJSONObject: draft), encoding: .utf8)!
+        webView.evaluateJavaScript("window.likeitNotes?.restore(\(json))", in: nil, in: PreviewNotes.world) { _ in }
     }
 
     private func sendNotes() {
