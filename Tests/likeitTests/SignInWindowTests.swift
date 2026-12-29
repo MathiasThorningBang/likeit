@@ -1,0 +1,22 @@
+import Foundation
+import Testing
+@testable import likeit
+
+@MainActor struct SignInWindowTests {
+    @Test func onlyWebPagesOpen() {
+        for address in ["http://localhost:3000/login", "HTTPS://login.example.com", "about:blank"] {
+            #expect(SignInWindow.allows(URL(string: address)!))
+        }
+        for address in ["file:///etc/hosts", "mailto:a@b.c", "likeit://show?file=/x", "mdfile:///x",
+                        "javascript:alert(1)", "data:text/html,x", "msauth://x"] {
+            #expect(!SignInWindow.allows(URL(string: address)!))
+        }
+    }
+
+    @Test func titleShowsWhereAPasswordGoes() {
+        #expect(SignInWindow.host(of: URL(string: "http://localhost:3000/login")!) == "localhost:3000")
+        #expect(SignInWindow.host(of: URL(string: "https://user@login.example.com/a?b=localhost")!) == "login.example.com")
+        // Cyrillic а: it mustn't pass for the Latin one.
+        #expect(SignInWindow.host(of: URL(string: "https://\u{0430}pple.com/")!).hasPrefix("xn--"))
+    }
+}

@@ -8,8 +8,7 @@ import WebKit
 /// document's text, so autosave, disk reload and conflicts work as for markdown;
 /// the page posts the updated JSON when a frame is moved or resized.
 @MainActor
-final class CanvasController: NSObject, DocumentViewController, WKNavigationDelegate, WKScriptMessageHandler,
-    WKHTTPCookieStoreObserver {
+final class CanvasController: NSObject, DocumentViewController, WKNavigationDelegate, WKScriptMessageHandler {
     let webView: EditorWebView
     private let document: OpenDocument
     private let messageProxy = WeakMessageHandler()
@@ -23,14 +22,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     /// What the page keeps while it moves to another host (moveToLiveHost()).
     private var movingState: String?
     private var isMoving = false
-    /// The names, never the values, of that host's cookies: a change is a sign-in or a sign-out.
-    private var cookieNames: Set<String>?
-    private var cookieCheck: Task<Void, Never>?
-    /// Cookies a page sets as it loads mustn't make the frames load again and again.
-    private var cookiesQuietUntil = Date.distantPast
-    /// Off after a late look, so a page that sets a new cookie on every load can't keep it going.
-    private var mayLookLater = true
-    private var lateLook: Task<Void, Never>?
+    /// The host's cookies as they were when the live frame now entered was entered.
+    private var entryCookies: Task<Set<Int>, Never>?
     /// The board's sign-in window, while it's open.
     private(set) var signInWindow: SignInWindow?
 
@@ -85,7 +78,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(LocalFileSchemeHandler(), forURLScheme: "mdfile")
         for name in ["canvasReady", "contentChanged", "openFile", "openLink", "toggleTask", "editFrame", "editStructure",
-                     "frameSelection", "annotation", "copyText", "copyAll", "snapshots", "signIn"] {
+                     "frameSelection", "annotation", "copyText", "copyAll", "snapshots", "liveFrame", "signIn"] {
             config.userContentController.add(messageProxy, name: name)
         }
         webView = EditorWebView(frame: .zero, configuration: config)
@@ -94,7 +87,6 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         super.init()
         messageProxy.target = self
         webView.navigationDelegate = self
-        config.websiteDataStore.httpCookieStore.add(self)
         webView.fileURL = { [document] in document.url }
         webView.copyReference = { [weak self] _ in self?.copyReference() }
         webView.fileDrop = { [weak self] files, point in self?.drop(files, at: point) ?? false }
@@ -151,6 +143,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         ))
         let webDir = Bundle.module.url(forResource: "Web", withExtension: nil)!
         pageHost = liveHost
+        entryCookies = nil
         guard let pageHost else {
             webView.loadFileURL(webDir.appendingPathComponent("canvas.html"), allowingReadAccessTo: webDir)
             return
@@ -163,12 +156,6 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         let html = try! String(contentsOf: webDir.appendingPathComponent("canvas.html"), encoding: .utf8)
             .replacingOccurrences(of: "<head>", with: "<head>\n  <base href=\"\(base)\">")
         webView.loadSimulatedRequest(URLRequest(url: URL(string: "http://\(pageHost):1/canvas.html")!), responseHTML: html)
-        cookieNames = nil
-        cookiesQuietUntil = Date() + 5
-        mayLookLater = true
-        lateLook?.cancel()
-        lateLook = nil
-        checkCookies()
     }
 
     /// Where the page must be for its live frames; nil without any. 127.0.0.1 when every one
@@ -216,49 +203,29 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         }
     }
 
-    func cookiesDidChange(in cookieStore: WKHTTPCookieStore) {
-        // A sign-in sets several: look a second after the first. Not after the last, which
-        // an app that sets cookies all the time would never reach.
-        guard cookieCheck == nil else { return }
-        cookieCheck = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
-            self?.cookieCheck = nil
-            self?.checkCookies()
-        }
+    /// A hash for each of the host's cookies, to tell whether any changed. Only compared, in
+    /// memory: values are never logged, stored or sent.
+    private func cookieMarks(_ host: String) async -> Set<Int> {
+        let cookies = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
+        // A cookie set with Domain=localhost is kept as .localhost.
+        return Set(cookies.filter { $0.domain == host || $0.domain == ".\(host)" }
+            .map { [$0.name, $0.path, $0.value].hashValue })
     }
 
-    /// Signed in or out in one frame: the others load their page again.
-    private func checkCookies(late: Bool = false) {
+    /// A live frame was left, entered, or both at once. Cookies that changed while it was
+    /// entered are a sign-in or a sign-out: the other frames on the host load again.
+    private func liveFrameChanged(left: String?, entered: Bool) {
         guard let pageHost else { return }
-        webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
-            guard let self else { return }
-            // A cookie set with Domain=localhost is kept as .localhost.
-            let names = Set(cookies.filter { $0.domain == pageHost || $0.domain == ".\(pageHost)" }
-                .map { "\($0.name) \($0.path)" })
-            // The first look, at load, only takes note.
-            guard let before = cookieNames, names != before else { return cookieNames = names }
-            // A look is already due when the quiet ends.
-            if lateLook != nil, !late { return }
-            lateLook = nil
-            let quiet = cookiesQuietUntil.timeIntervalSinceNow
-            guard quiet <= 0 else {
-                // Someone in a frame can sign in or out right after a load: look again when
-                // the quiet ends. Otherwise the frames set these as they loaded.
-                webView.evaluateJavaScript("window.inLiveFrame()") { [weak self] inFrame, _ in
-                    guard let self else { return }
-                    guard inFrame as? Bool == true, mayLookLater else { return cookieNames = names }
-                    lateLook = Task { [weak self] in
-                        try? await Task.sleep(for: .seconds(quiet))
-                        if !Task.isCancelled { self?.checkCookies(late: true) }
-                    }
-                }
-                return
+        if let left, let before = entryCookies {
+            Task { [weak self] in
+                // Esc can come before the sign-in's answer: one look, a moment later.
+                try? await Task.sleep(for: .seconds(1))
+                let before = await before.value
+                guard let self, await cookieMarks(pageHost) != before else { return }
+                _ = try? await webView.evaluateJavaScript("window.reloadLive(\(jsonString(pageHost)), \(jsonString(left))); null")
             }
-            mayLookLater = !late
-            cookieNames = names
-            cookiesQuietUntil = Date() + 5
-            webView.evaluateJavaScript("window.reloadLive(\(jsonString(pageHost)))")
         }
+        entryCookies = entered ? Task { await cookieMarks(pageHost) } : nil
     }
 
     /// Only for the board's own "Sign in…": the message comes from the canvas page, never a
@@ -274,21 +241,17 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         window.onClose = { [weak self] in
             self?.signInWindow = nil
             // Always, whatever the cookies say: a new sign-in can use the names that were there.
-            self?.reloadFrames(on: url.host() ?? "")
+            guard let self else { return }
+            webView.evaluateJavaScript("window.reloadLive(\(jsonString(url.host() ?? "")), null)")
         }
         signInWindow = window
     }
 
-    private func reloadFrames(on host: String) {
-        webView.evaluateJavaScript("window.reloadLive(\(jsonString(host)), true)")
-    }
-
-    /// The tab closed. The cookie store, which every board shares, doesn't retain its observers.
+    /// The tab closed: its sign-in window goes with it.
     func close() {
         signInWindow?.onClose = nil
         signInWindow?.close()
         signInWindow = nil
-        webView.configuration.websiteDataStore.httpCookieStore.remove(self)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -495,6 +458,9 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
                 return (.init(path: path, width: width, height: height), stamp)
             }
             snapshotter.want(jobs, in: folderURL.appendingPathComponent(".design/snapshots"))
+        case "liveFrame":
+            guard let body = message.body as? [String: Any] else { return }
+            liveFrameChanged(left: body["left"] as? String, entered: body["entered"] is String)
         case "signIn":
             if let address = message.body as? String { signIn(at: address) }
         case "copyAll":
