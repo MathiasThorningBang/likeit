@@ -2,8 +2,13 @@ import AppKit
 import WebKit
 
 /// "Sign in…" on a live page: the app in an ordinary web view that may use the internet, as
-/// in a browser, on the data store the board's frames use. A login the frames can't reach
-/// (a hosted auth service, a redirect, a popup) works here, and the frames load again after.
+/// in a browser. A login the frames can't reach (a hosted auth service, a redirect, a popup)
+/// works here, and the frames load again after.
+///
+/// It has a website data store of its own, kept between sign-ins. What a page starts or keeps
+/// there, a service worker above all, is out of the frames' reach: sharing their store, a
+/// worker started here ran their pages' requests without their network rules. Only the dev
+/// server's cookies go across: in when the window opens, back when it closes.
 ///
 /// Unlike every other web view in likeit this one has no network rules, so it gets nothing of
 /// the app's: no message handlers, URL schemes or files. Only the user opens it.
@@ -15,46 +20,78 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
     let url: URL
     /// The window and its popups are gone.
     var onClose: (() -> Void)?
+    /// The dev server's cookies are back with the frames, some time after `onClose`.
+    var onReturn: (() -> Void)?
     /// The sign-in window first, then the popups its pages opened.
     private(set) var windows: [NSWindow] = []
     /// The page didn't load: asked for again, it's tried again.
     private(set) var failed = false
     private var errorPage: WKNavigation?
+    /// Where the frames' cookies are.
+    private let frames: WKWebsiteDataStore
+    private let ownStore = WKWebsiteDataStore(forIdentifier: SignInWindow.storeID)
+    /// The window has the frames' cookies: only then may its own go back over theirs.
+    private var hasCookies = false
 
-    init(url: URL, store: WKWebsiteDataStore, over parent: NSWindow?) {
-        self.url = url
-        super.init()
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = store
-        // Popups open on a click, as in a browser.
-        config.preferences.javaScriptCanOpenWindowsAutomatically = false
-        // No service or shared workers. WebKit runs them in a process of their own that keeps
-        // the network rules of whoever started it: started from here, a live frame's worker
-        // would reach the internet. (The other way round, this window's was blocked anyway.)
-        Self.turnOffWorkers(config.preferences)
-        // Also out of pages' sight.
-        config.userContentController.addUserScript(WKUserScript(
-            source: "delete Navigator.prototype.serviceWorker; delete window.SharedWorker",
-            injectionTime: .atDocumentStart, forMainFrameOnly: false))
-        let webView = addWindow(config, size: NSSize(width: 480, height: 720), over: parent)
-        (windows[0] as? BrowserWindow)?.host = Self.host(of: url)
-        webView.load(URLRequest(url: url))
-        Self.present(windows[0])
+    private static let storeID = UUID(uuidString: "7E0B5C1A-3D52-4F4B-9C55-2B0A6E9D1F38")!
+    /// Windows whose cookies aren't back yet, also closed ones.
+    private static var unreturned: [SignInWindow] = []
+    private static var copying: Task<Void, Never>?
+
+    static var hasUnreturned: Bool { !unreturned.isEmpty }
+
+    /// Before quitting: closes what's open and waits until the cookies are back.
+    static func returnAll() async {
+        for window in unreturned { window.close() }
+        await copying?.value
     }
 
-    /// WebKit has no public switch for them: this is the one Safari's feature flags use. It
-    /// holds for every frame, popup and worker of the window. False when it's gone: no window then.
+    /// One copy at a time, in the order asked: a window reopened at once gets what the one
+    /// before it brought back.
     @discardableResult
-    static func turnOffWorkers(_ preferences: WKPreferences) -> Bool {
-        let list = NSSelectorFromString("_features"), set = NSSelectorFromString("_setEnabled:forFeature:")
-        let type: AnyObject = WKPreferences.self
-        guard type.responds(to: list), preferences.responds(to: set),
-              let features = type.perform(list)?.takeUnretainedValue() as? [NSObject] else { return false }
-        typealias Setter = @convention(c) (NSObject, Selector, Bool, NSObject) -> Void
-        let setEnabled = unsafeBitCast(preferences.method(for: set), to: Setter.self)
-        let workers = features.filter { ["ServiceWorkersEnabled", "SharedWorkerEnabled"].contains($0.value(forKey: "key") as? String) }
-        for feature in workers { setEnabled(preferences, set, false, feature) }
-        return workers.count == 2
+    private static func inTurn(_ copy: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        let before = copying
+        let task = Task {
+            await before?.value
+            await copy()
+        }
+        copying = task
+        return task
+    }
+
+    /// Makes `host`'s cookies in `target` those of `source`, with all they say: the values
+    /// only pass through.
+    static func copyCookies(of host: String, from source: WKHTTPCookieStore, to target: WKHTTPCookieStore) async {
+        func ofHost(_ store: WKHTTPCookieStore) async -> [HTTPCookie] {
+            // A cookie set with Domain=localhost is kept as .localhost.
+            await store.allCookies().filter { $0.domain == host || $0.domain == ".\(host)" }
+        }
+        let cookies = await ofHost(source)
+        let kept = Set(cookies.map { [$0.name, $0.domain, $0.path] })
+        for cookie in await ofHost(target) where !kept.contains([cookie.name, cookie.domain, cookie.path]) {
+            await target.deleteCookie(cookie)
+        }
+        for cookie in cookies { await target.setCookie(cookie) }
+    }
+
+    init(url: URL, frames: WKWebsiteDataStore, over parent: NSWindow?) {
+        self.url = url
+        self.frames = frames
+        super.init()
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = ownStore
+        // Popups open on a click, as in a browser.
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        let webView = addWindow(config, size: NSSize(width: 480, height: 720), over: parent)
+        (windows[0] as? BrowserWindow)?.host = Self.host(of: url)
+        Self.unreturned.append(self)
+        Self.inTurn { [self] in
+            await Self.copyCookies(of: url.host() ?? "", from: frames.httpCookieStore, to: ownStore.httpCookieStore)
+            hasCookies = true
+            // Closed meanwhile: nothing to load.
+            if !windows.isEmpty { webView.load(URLRequest(url: url)) }
+        }
+        Self.present(windows[0])
     }
 
     func show() { Self.present(windows[0]) }
@@ -115,7 +152,15 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
             // Nothing runs on in a closed window: no sound, no requests.
             closed.contentView = nil
         }
-        if index == 0 { onClose?() }
+        guard index == 0 else { return }
+        onClose?()
+        Self.inTurn { [self] in
+            if hasCookies {
+                await Self.copyCookies(of: url.host() ?? "", from: ownStore.httpCookieStore, to: frames.httpCookieStore)
+            }
+            Self.unreturned.removeAll { $0 === self }
+            onReturn?()
+        }
     }
 
     // MARK: - Pages

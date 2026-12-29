@@ -248,23 +248,18 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
             if !window.failed, SignInWindow.host(of: window.url) == SignInWindow.host(of: url) { return window.show() }
             window.close()
         }
-        // Without it a worker started there would lend live frames the internet.
-        guard SignInWindow.turnOffWorkers(WKPreferences()) else {
-            return AppModel.shared.session.showToast("Sign in isn't available on this version of macOS")
-        }
-        let window = SignInWindow(url: url, store: webView.configuration.websiteDataStore, over: webView.window)
-        window.onClose = { [weak self] in
-            self?.signInWindow = nil
-            // Always, whatever the cookies say: a new sign-in can use the names that were there.
-            guard let self else { return }
-            webView.evaluateJavaScript("window.reloadLive(\(jsonString(url.host() ?? "")), null)")
+        let window = SignInWindow(url: url, frames: webView.configuration.websiteDataStore, over: webView.window)
+        window.onClose = { [weak self] in self?.signInWindow = nil }
+        // Always, whatever the cookies say: a new sign-in can use the names that were there.
+        window.onReturn = { [weak self] in
+            self?.webView.evaluateJavaScript("window.reloadLive(\(jsonString(url.host() ?? "")), null)")
         }
         signInWindow = window
     }
 
-    /// The tab closed: its sign-in window goes with it.
+    /// The tab closed: its sign-in window goes with it. Its cookies still come back.
     func close() {
-        signInWindow?.onClose = nil
+        signInWindow?.onReturn = nil
         signInWindow?.close()
         signInWindow = nil
     }
