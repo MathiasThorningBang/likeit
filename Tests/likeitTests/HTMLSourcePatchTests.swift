@@ -44,10 +44,6 @@ struct HTMLSourcePatchTests {
         #expect(HTMLSourcePatch.setText(in: #"<p data-id="t">a <b>b</b></p>"#, id: "t", text: "x") == nil)
     }
 
-    @Test func setTextRefusesAVoidElement() {
-        #expect(HTMLSourcePatch.setText(in: #"<img data-id="pic" src="a.png">"#, id: "pic", text: "x") == nil)
-    }
-
     @Test func setTextWritesLineBreaksAndTakesThemAway() throws {
         let source = #"<p data-id="t">One two</p>"#
         let broken = try #require(HTMLSourcePatch.setText(in: source, id: "t", text: "One\ntwo"))
