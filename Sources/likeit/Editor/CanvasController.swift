@@ -18,13 +18,19 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     private(set) var isReady = false
     var onReady: (() -> Void)?
 
-    /// The dev server's host, which the canvas page has as its own (load()).
-    private var pageHost = ""
+    /// The dev server's host, which the canvas page has as its own (load()); nil: a file page.
+    private var pageHost: String?
+    /// What the page keeps while it moves to another host (moveToLiveHost()).
+    private var movingState: String?
+    private var isMoving = false
     /// The names, never the values, of that host's cookies: a change is a sign-in or a sign-out.
     private var cookieNames: Set<String>?
     private var cookieCheck: Task<Void, Never>?
     /// Cookies a page sets as it loads mustn't make the frames load again and again.
     private var cookiesQuietUntil = Date.distantPast
+    /// Off after a late look, so a page that sets a new cookie on every load can't keep it going.
+    private var mayLookLater = true
+    private var lateLook: Task<Void, Never>?
 
     /// Nothing loads until the offline rules are installed.
     private var isOffline = false
@@ -142,46 +148,102 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
             forMainFrameOnly: false
         ))
         let webDir = Bundle.module.url(forResource: "Web", withExtension: nil)!
-        // To WebKit the page is on the dev server's host, so the app in a live frame is first
-        // party: its session cookies are kept and sent, as in a browser tab. In a file page
-        // they were third party and dropped. Nothing is fetched from this address (WebKit
-        // never loads port 1): the page, its script and its style are read from disk.
         pageHost = liveHost
+        guard let pageHost else {
+            webView.loadFileURL(webDir.appendingPathComponent("canvas.html"), allowingReadAccessTo: webDir)
+            return
+        }
+        // With live frames, to WebKit the page is on the dev server's host, so the app in a live
+        // frame is first party: its session cookies are kept and sent, as in a browser tab. In a
+        // file page they were third party and dropped. Nothing is fetched from this address
+        // (WebKit never loads port 1): the page, its script and its style are read from disk.
         let base = "mdfile" + webDir.absoluteString.dropFirst("file".count)
         let html = try! String(contentsOf: webDir.appendingPathComponent("canvas.html"), encoding: .utf8)
             .replacingOccurrences(of: "<head>", with: "<head>\n  <base href=\"\(base)\">")
         webView.loadSimulatedRequest(URLRequest(url: URL(string: "http://\(pageHost):1/canvas.html")!), responseHTML: html)
         cookieNames = nil
         cookiesQuietUntil = Date() + 5
+        mayLookLater = true
         checkCookies()
     }
 
-    /// 127.0.0.1 when every live frame is on it, else localhost: cookies go by host.
-    private var liveHost: String {
-        let text = document.text
-        return text.contains(#/"https?://127\.0\.0\.1:/#) && !text.contains(#/"https?://localhost:/#) ? "127.0.0.1" : "localhost"
+    /// Where the page must be for its live frames; nil without any. 127.0.0.1 when every one
+    /// is on it, else localhost: cookies go by host. Live as isLive() in canvas.js has it.
+    private var liveHost: String? {
+        guard hasLiveFrames, let data = document.text.data(using: .utf8),
+              let canvas = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let nodes = canvas["nodes"] as? [[String: Any]] else { return nil }
+        let hosts = nodes.compactMap { node -> Substring? in
+            guard node["type"] as? String == "link", let url = node["url"] as? String else { return nil }
+            return url.firstMatch(of: #/^https?://(localhost|127\.0\.0\.1):\d+(/|$)/#)?.1
+        }
+        if hosts.isEmpty { return nil }
+        return hosts.allSatisfy { $0 == "127.0.0.1" } ? "127.0.0.1" : "localhost"
+    }
+
+    /// The first live frame came, or they're all on this Mac's other name now: the page moves
+    /// to their host, keeping the view, selection and undo. While a frame is entered or
+    /// something is being written it stays, and the disk check asks again. Without live
+    /// frames it stays where it is.
+    private func moveToLiveHost() {
+        guard isReady, !isMoving, let host = liveHost, host != pageHost else { return }
+        isMoving = true
+        webView.evaluateJavaScript("window.keepState()") { [weak self] result, _ in
+            guard let self else { return }
+            isMoving = false
+            guard let state = result as? String else { return }
+            movingState = state
+            isReady = false
+            load()
+        }
     }
 
     func cookiesDidChange(in cookieStore: WKHTTPCookieStore) {
-        // A sign-in sets several: look once they've settled.
-        cookieCheck?.cancel()
+        // A sign-in sets several: look a second after the first. Not after the last, which
+        // an app that sets cookies all the time would never reach.
+        guard cookieCheck == nil else { return }
         cookieCheck = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
-            if !Task.isCancelled { self?.checkCookies() }
+            self?.cookieCheck = nil
+            self?.checkCookies()
         }
     }
 
     /// Signed in or out in one frame: the others load their page again.
-    private func checkCookies() {
+    private func checkCookies(late: Bool = false) {
+        guard let pageHost else { return }
         webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
             guard let self else { return }
-            let names = Set(cookies.filter { $0.domain == self.pageHost }.map { "\($0.name) \($0.path)" })
-            defer { cookieNames = names }
+            // A cookie set with Domain=localhost is kept as .localhost.
+            let names = Set(cookies.filter { $0.domain == pageHost || $0.domain == ".\(pageHost)" }
+                .map { "\($0.name) \($0.path)" })
             // The first look, at load, only takes note.
-            guard let cookieNames, names != cookieNames, Date() > cookiesQuietUntil else { return }
+            guard let before = cookieNames, names != before else { return cookieNames = names }
+            let quiet = cookiesQuietUntil.timeIntervalSinceNow
+            guard quiet <= 0 else {
+                // Someone in a frame can sign in or out right after a load: look again when
+                // the quiet ends. Otherwise the frames set these as they loaded.
+                webView.evaluateJavaScript("window.inLiveFrame()") { [weak self] inFrame, _ in
+                    guard let self else { return }
+                    guard inFrame as? Bool == true, mayLookLater else { return cookieNames = names }
+                    lateLook?.cancel()
+                    lateLook = Task { [weak self] in
+                        try? await Task.sleep(for: .seconds(quiet))
+                        if !Task.isCancelled { self?.checkCookies(late: true) }
+                    }
+                }
+                return
+            }
+            mayLookLater = !late
+            cookieNames = names
             cookiesQuietUntil = Date() + 5
             webView.evaluateJavaScript("window.reloadLive(\(jsonString(pageHost)))")
         }
+    }
+
+    /// The tab closed. The cookie store, which every board shares, doesn't retain its observers.
+    func close() {
+        webView.configuration.websiteDataStore.httpCookieStore.remove(self)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -194,8 +256,6 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     /// bust caches) and the text of .md nodes.
     private func sendCanvas() {
         guard let url = document.url, let folderURL else { return }
-        // Frames on this Mac's other name came or went: the page moves to their host.
-        if liveHost != pageHost { return load() }
         fileDates = [:]
         var files: [String: Any] = [:]
         for path in referencedFiles() {
@@ -214,8 +274,13 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         let json = String(data: try! JSONSerialization.data(withJSONObject: payload), encoding: .utf8)!
         webView.evaluateJavaScript("window.setCanvas(\(json))") { [weak self] _, _ in
             guard let self else { return }
+            if let state = movingState {
+                movingState = nil
+                webView.evaluateJavaScript("window.restoreState(\(state))")
+            }
             markReady()
             sendOtherNotes()
+            moveToLiveHost()
             if let pending = pendingShow {
                 pendingShow = nil
                 show(pending.url, node: pending.node)
@@ -234,6 +299,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     /// Reloads only the frames whose file changed since the page got it.
     private func reloadChangedFiles() {
         guard isReady else { return }
+        moveToLiveHost()
         // Frames link tokens.css, so a change to it resends the tokens and reloads every frame.
         if tokensModificationDate() != tokensDate {
             sendCanvas()
@@ -341,6 +407,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         case "contentChanged":
             guard let text = message.body as? String else { return }
             document.textChanged(text)
+            moveToLiveHost()
         case "openFile":
             guard let path = message.body as? String else { return }
             openFile(URL(fileURLWithPath: path))
@@ -857,8 +924,9 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         let isMain = navigationAction.targetFrame?.isMainFrame ?? true
-        // Reload (the context menu) would ask the network for the page's made-up address.
-        if isMain, navigationAction.navigationType == .reload {
+        // Reload (the context menu) and Back would ask the network for the page's made-up address.
+        if isMain, navigationAction.navigationType == .backForward { return decisionHandler(.cancel) }
+        if isMain, pageHost != nil, navigationAction.navigationType == .reload {
             decisionHandler(.cancel)
             return load()
         }

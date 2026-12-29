@@ -660,11 +660,54 @@ function waitForServer(el, iframe, url) {
 // Signed in or out of the dev server (Swift watches its cookies): its other frames load
 // their page again. The entered one is where that happened, and stays where it is.
 window.reloadLive = (hostname) => {
+  let rebuild = false
   for (const node of canvas.nodes) {
     if (!isLive(node) || node.id === entered || new URL(node.url).hostname !== hostname) continue
-    const iframe = elements.get(node.id)?.el.querySelector('iframe')
-    if (iframe) iframe.src = node.url
+    const el = elements.get(node.id)?.el
+    const iframe = el?.querySelector('iframe')
+    if (!iframe) continue
+    if (node.url.includes('#')) {
+      // The same address with its #fragment only scrolls: a new frame loads.
+      el.remove()
+      elements.delete(node.id)
+      rebuild = true
+    } else iframe.src = node.url
   }
+  if (rebuild) render()
+}
+window.inLiveFrame = () => !!entered && isLive(nodeById(entered) ?? {})
+
+// The page is about to move to the dev server's address (Swift), which starts it over and
+// gives it storage of its own. keepState hands Swift what would be lost, or null while a
+// frame is entered or something is being written or dragged; the new page takes it back.
+window.keepState = () => {
+  if (entered || draft || gesture || typing()) return null
+  return JSON.stringify({
+    path, text, view, selection: [...selection], selectedEdge, annotating,
+    undoStack, redoStack, editStack, panelTab, hidden: [...hiddenViewports],
+    noPanel: document.body.classList.contains('no-panel'),
+  })
+}
+window.restoreState = (s) => {
+  if (s.path !== path) return
+  // Undo only for the file as it was: an outside change clears it, as in setCanvas.
+  if (s.text === text) {
+    undoStack.push(...s.undoStack)
+    redoStack.push(...s.redoStack)
+  }
+  editStack.push(...s.editStack)
+  setPanel(s.noPanel)
+  for (const [key] of VIEWPORTS) setViewportHidden(key, s.hidden.includes(key))
+  setPanelTab(s.panelTab)
+  view = s.view ?? view
+  applyView()
+  saveView()
+  relayout()
+  selection = new Set(s.selection.filter(nodeById))
+  selectedEdge = s.selectedEdge
+  updateSelection()
+  renderEdges()
+  if (s.annotating) setAnnotating(true)
 }
 
 // One banner for the board while frames wait for their dev server, with the command

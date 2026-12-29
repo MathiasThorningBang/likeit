@@ -23,7 +23,8 @@ convention here; follow the project's own conventions and its CLAUDE.md or AGENT
 
 If the app needs a login, the user enters one frame (double-click it) and signs in there. The
 other frames on that host then load again, signed in, and the session is kept like in a
-browser. Use `localhost` in every URL: `localhost` and `127.0.0.1` have separate cookies.
+browser. If another frame still shows the login, reload the board (context menu). Use
+`localhost` in every URL: `localhost` and `127.0.0.1` have separate cookies.
 The frames reach nothing but this Mac, so the sign-in has to go through the dev server (a
 server action or route handler) or a local auth server. A form that calls a hosted auth
 service from the browser, an OAuth provider or a link in an email doesn't work.
