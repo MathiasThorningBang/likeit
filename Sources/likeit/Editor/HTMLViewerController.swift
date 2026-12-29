@@ -53,6 +53,8 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
     private var panelPage: String?
     private var hidesPanel = UserDefaults.standard.bool(forKey: HTMLViewerController.hidesPanelKey)
     private static let hidesPanelKey = "hidesPageAnnotations"
+    private static let panelFile = Bundle.module.url(forResource: "Web", withExtension: nil)!
+        .appendingPathComponent("page-panel.html")
 
     /// Nothing loads until the offline rules are installed.
     private var isOffline = false
@@ -139,7 +141,8 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
     /// Messages from preview-comments.js (built from editor/src/page-notes.js), which runs in
     /// its own content world, and from the panel (page-panel.js).
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let body = message.body as? [String: Any], let action = body["action"] as? String else { return }
+        guard let body = message.body as? [String: Any], let action = body["action"] as? String,
+              message.name != "pagePanel" || message.frameInfo.request.url?.path == Self.panelFile.path else { return }
         if PreviewNotes.handleCopy(body, folder: notes.folder) {
             if body["flash"] as? Bool == true { panel?.evaluateJavaScript("window.flashPanelCopied?.()") }
             return
@@ -166,6 +169,9 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
             guard body["page"] as? String == pageKey else { return }
             state.annotating = body["on"] as? Bool ?? false
             sendPanel(["on": body["on"] ?? false, "active": body["active"] ?? NSNull(), "picked": body["picked"] ?? []])
+        case "reveal":
+            // After its state: a click on a pin brings its note into view, also one that's active already.
+            sendPanel(["reveal": body["id"] ?? NSNull()])
         case "showPanel":
             setPanelHidden(false)
         case "hidePanel":
@@ -198,9 +204,9 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
     }
 
     /// One of the page's keys, from a button or from the panel. Annotating goes on in the
-    /// page, so the keyboard follows it there.
+    /// page, so the keyboard follows it there; Esc may end in the box of a written note.
     private func press(_ key: String) {
-        if key == "annotate" { webView.window?.makeFirstResponder(webView) }
+        if key == "annotate" || key == "escape" { webView.window?.makeFirstResponder(webView) }
         callPage("press(\(jsonString(key)))")
     }
 
@@ -256,8 +262,7 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
         PreviewRuntime.blockNetwork(config.userContentController) { [weak panel] installed in
             // Without the rules an agent's reply could reach the network: no panel then.
             guard installed else { return }
-            let web = Bundle.module.url(forResource: "Web", withExtension: nil)!
-            panel?.loadFileURL(web.appendingPathComponent("page-panel.html"), allowingReadAccessTo: web)
+            panel?.loadFileURL(Self.panelFile, allowingReadAccessTo: Self.panelFile.deletingLastPathComponent())
         }
         return panel
     }
@@ -278,8 +283,9 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         if webView === panel {
-            // Its links go through openLink; it stays on its own page.
-            decisionHandler(navigationAction.navigationType == .linkActivated ? .cancel : .allow)
+            // It stays on its own page: links go through openLink, and a file dropped on it
+            // would get its message handler.
+            decisionHandler(navigationAction.request.url?.path == Self.panelFile.path ? .allow : .cancel)
         } else if navigationAction.navigationType == .linkActivated, let target = navigationAction.request.url,
            target.scheme != "mdfile" {
             decisionHandler(.cancel)

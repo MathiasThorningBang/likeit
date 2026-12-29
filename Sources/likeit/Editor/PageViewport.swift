@@ -33,12 +33,14 @@ enum PageViewport: String, CaseIterable, Identifiable {
 }
 
 /// Where the parts of an .html tab go, from the top left: the page on its stage, and the
-/// annotations panel beside the stage.
+/// annotations panel beside the stage, or over it in a tab too narrow for both.
 struct PageLayout: Equatable {
     static let panelWidth: CGFloat = 300
     /// Around a device: above it, at its sides, and below it, where the buttons are.
     static let margin: CGFloat = 24
     static let bottomMargin: CGFloat = 72
+    /// Room for the buttons at their smallest.
+    static let narrowestStage: CGFloat = 220
 
     let stage: CGRect
     let panel: CGRect
@@ -48,8 +50,9 @@ struct PageLayout: Equatable {
 
     init(tab: CGSize, viewport: PageViewport, showsPanel: Bool) {
         let panelWidth = showsPanel ? min(Self.panelWidth, tab.width) : 0
-        stage = CGRect(x: 0, y: 0, width: tab.width - panelWidth, height: tab.height)
-        panel = CGRect(x: stage.maxX, y: 0, width: panelWidth, height: tab.height)
+        let beside = tab.width - panelWidth >= Self.narrowestStage
+        stage = CGRect(x: 0, y: 0, width: beside ? tab.width - panelWidth : tab.width, height: tab.height)
+        panel = CGRect(x: tab.width - panelWidth, y: 0, width: panelWidth, height: tab.height)
         guard let device = viewport.size else {
             page = stage
             zoom = 1
@@ -59,10 +62,17 @@ struct PageLayout: Equatable {
                           height: stage.height - Self.margin - Self.bottomMargin)
         // Never up, and never to nothing in a tab with no room.
         let fit = max(0.2, min(1, room.width / device.width, room.height / device.height))
-        // Whole points, and the zoom from the width: a page a pixel off misses its breakpoint.
-        let width = (device.width * fit).rounded(.down)
+        // A whole width, and the zoom from it: a page a pixel off misses its breakpoint. WebKit
+        // cuts a web view's height to whole points too, so of the widths just under the fit,
+        // the one whose height is nearest a whole number.
+        let widest = (device.width * fit).rounded(.down)
+        let excess = { (width: CGFloat) in
+            let height = device.height * width / device.width
+            return ((height - 0.0001).rounded(.up) - height) / width
+        }
+        let width = (0..<8).map { widest - CGFloat($0) }.min { excess($0) < excess($1) }!
         zoom = width / device.width
         page = CGRect(x: ((stage.width - width) / 2).rounded(), y: Self.margin,
-                      width: width, height: (device.height * zoom).rounded(.up))
+                      width: width, height: (device.height * zoom - 0.0001).rounded(.up))
     }
 }

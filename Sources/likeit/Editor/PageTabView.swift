@@ -10,8 +10,7 @@ final class PageTabState: ObservableObject {
     /// The panel is hidden and there are notes: a button in the corner brings it back.
     @Published var showsPanelButton = false
     @Published var openNotes = 0
-    /// No room for words on the viewport buttons.
-    @Published var compact = false
+    @Published var room = PageButtons.Room.full
 
     var reload: () -> Void = {}
     var annotate: () -> Void = {}
@@ -36,9 +35,14 @@ final class PageTabView: NSView {
     var panel: NSView? {
         didSet {
             guard panel !== oldValue else { return }
+            // The keyboard was in the panel (its toggle, its last note's Delete): the page has it now.
+            if let oldValue, let focused = window?.firstResponder as? NSView, focused.isDescendant(of: oldValue) {
+                window?.makeFirstResponder(page)
+            }
             oldValue?.isHidden = true
             if let panel {
-                if panel.superview !== self { addSubview(panel) }
+                // Under the buttons, which a narrow tab has over it.
+                if panel.superview !== self { addSubview(panel, positioned: .below, relativeTo: buttons) }
                 panel.isHidden = false
             }
             needsLayout = true
@@ -82,8 +86,8 @@ final class PageTabView: NSView {
         super.layout()
         guard bounds.width > 0, bounds.height > 0 else { return }
         let layout = PageLayout(tab: bounds.size, viewport: state.viewport, showsPanel: panel != nil)
-        let compact = layout.stage.width < PageButtons.fullWidth
-        if state.compact != compact { state.compact = compact }
+        let room = PageButtons.Room(width: layout.stage.width)
+        if state.room != room { state.room = room }
 
         onZoom?(layout.zoom)
         if page.frame != layout.page { page.frame = layout.page }
@@ -126,8 +130,14 @@ private final class DeviceBackdrop: NSView {
 
 /// Desktop, Tablet, Mobile, and Reload and Annotate.
 struct PageButtons: View {
-    /// Narrower than this, the viewports are icons only.
-    static let fullWidth: CGFloat = 540
+    /// What there's room for: words on all of them, on Reload and Annotate, or icons only.
+    enum Room {
+        case full, short, icons
+
+        init(width: CGFloat) {
+            self = width >= 540 ? .full : width >= 340 ? .short : .icons
+        }
+    }
 
     @ObservedObject var state: PageTabState
 
@@ -135,7 +145,7 @@ struct PageButtons: View {
         HStack(spacing: 4) {
             HStack(spacing: 0) {
                 ForEach(PageViewport.allCases) { viewport in
-                    ViewportButton(viewport: viewport, isOn: state.viewport == viewport, compact: state.compact) {
+                    ViewportButton(viewport: viewport, isOn: state.viewport == viewport, showsLabel: state.room == .full) {
                         state.viewport = viewport
                     }
                 }
@@ -145,8 +155,10 @@ struct PageButtons: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Viewport")
             Theme.border.frame(width: 1, height: 18).padding(.horizontal, 4)
-            PageToolButton(title: "Reload", key: "⌘R", help: "Reload (⌘R)", isOn: false, action: state.reload)
-            PageToolButton(title: "Annotate", key: "A", help: "Annotate (A)", isOn: state.annotating, action: state.annotate)
+            PageToolButton(title: "Reload", key: "⌘R", symbol: "arrow.clockwise", showsLabel: state.room != .icons,
+                           isOn: false, action: state.reload)
+            PageToolButton(title: "Annotate", key: "A", symbol: "text.bubble", showsLabel: state.room != .icons,
+                           isOn: state.annotating, action: state.annotate)
                 .accessibilityAddTraits(state.annotating ? .isSelected : [])
         }
         .fixedSize()
@@ -159,9 +171,10 @@ struct PageButtons: View {
 private struct ViewportButton: View {
     let viewport: PageViewport
     let isOn: Bool
-    let compact: Bool
+    let showsLabel: Bool
     let action: () -> Void
     @StateObject private var hover = HoverState()
+    @Environment(\.colorScheme) private var colorScheme
 
     private var help: String {
         guard let size = viewport.size else { return viewport.label }
@@ -172,14 +185,16 @@ private struct ViewportButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: viewport.symbol).font(.app(size: 13))
-                if !compact { Text(viewport.label).font(.app(size: 13, weight: .medium)) }
+                if showsLabel { Text(viewport.label).font(.app(size: 13, weight: .medium)) }
             }
             .foregroundStyle(isOn || hover.isHovered ? Theme.foreground : Theme.secondaryForeground)
-            .padding(.horizontal, compact ? 8 : 10)
+            .padding(.horizontal, showsLabel ? 10 : 8)
             .frame(height: 24)
             .background {
                 if isOn {
-                    RoundedRectangle(cornerRadius: 5).fill(Theme.selectedSegment)
+                    // Raised from its muted ground, as .vp-seg .on in likeit/screens/window/viewport.css.
+                    RoundedRectangle(cornerRadius: 5).fill(Theme.background)
+                        .overlay(RoundedRectangle(cornerRadius: 5).fill(Theme.foreground.opacity(colorScheme == .dark ? 0.16 : 0)))
                         .shadow(color: .black.opacity(0.12), radius: 1, y: 1)
                 }
             }
@@ -196,7 +211,8 @@ private struct ViewportButton: View {
 private struct PageToolButton: View {
     let title: String
     let key: String
-    let help: String
+    let symbol: String
+    let showsLabel: Bool
     let isOn: Bool
     let action: () -> Void
     @StateObject private var hover = HoverState()
@@ -204,12 +220,16 @@ private struct PageToolButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Text(title).font(.app(size: 13))
-                Text(key).font(.appMono(size: 12))
-                    .foregroundStyle(isOn ? ThemeSettings.shared.accent : Theme.mutedForeground)
+                if showsLabel {
+                    Text(title).font(.app(size: 13))
+                    Text(key).font(.appMono(size: 12))
+                        .foregroundStyle(isOn ? ThemeSettings.shared.accent : Theme.mutedForeground)
+                } else {
+                    Image(systemName: symbol).font(.app(size: 13))
+                }
             }
             .foregroundStyle(isOn ? ThemeSettings.shared.accent : hover.isHovered ? Theme.foreground : Theme.secondaryForeground)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, showsLabel ? 10 : 7)
             .frame(height: 28)
             .background(RoundedRectangle(cornerRadius: 6).fill(
                 isOn ? ThemeSettings.shared.accent.opacity(0.12) : hover.isHovered ? Theme.muted : .clear))
@@ -217,7 +237,7 @@ private struct PageToolButton: View {
         }
         .buttonStyle(.plain)
         .clickable(hover)
-        .help(help)
+        .help("\(title) (\(key))")
         .accessibilityLabel(title)
     }
 }

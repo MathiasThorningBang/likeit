@@ -73,16 +73,16 @@ function restoreEditing(saved) {
   edit.keep()
 }
 
-// What changed, from Swift; `edit` comes with a new page.
-window.setPanel = ({ edit, ...next }) => {
+// What changed, from Swift; `edit` comes with a new page, `reveal` is a note to bring into view.
+window.setPanel = ({ edit, reveal, ...next }) => {
   const active = state.active
   if (next.page && next.page !== state.page) { dropEdit(); showResolved = false }
   state = { ...state, ...next }
   render()
   if (edit) restoreEditing(edit)
-  if (state.active && state.active !== active) {
-    layer.querySelector(`[data-note="${state.active}"]`)?.scrollIntoView({ block: 'nearest' })
-  }
+  // A panel made by the click on a pin learns what's active once it has loaded.
+  const show = reveal ?? (state.active !== active ? state.active : null)
+  if (show) layer.querySelector(`[data-note="${show}"]`)?.scrollIntoView({ block: 'nearest' })
 }
 
 // ⇧⌘C in the page: the button here says it's copied, as when it's clicked.

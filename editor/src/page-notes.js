@@ -145,6 +145,7 @@ import panelCSS from './notes-panel.css'
       if (s && (s.y < 0 || s.y > innerHeight)) scrollBy({ top: s.y - innerHeight / 2, behavior: 'smooth' })
     }
     redraw()
+    post({ action: 'reveal', id: note.id })
   }
 
   // The board's Copy for agent, for the picked or open notes of this page. `flash`: the
