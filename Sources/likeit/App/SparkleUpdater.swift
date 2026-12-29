@@ -26,6 +26,8 @@ final class SparkleUpdater: NSObject {
         updater = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: self, delegate: self)
         do {
             try updater.start()
+            // Sparkle's own schedule is once a day, and a restart doesn't reset it.
+            if updater.automaticallyChecksForUpdates { updater.checkForUpdatesInBackground() }
         } catch {
             NSLog("Sparkle didn't start: %@", error.localizedDescription)
         }
