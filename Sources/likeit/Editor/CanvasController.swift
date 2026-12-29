@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import Network
 import UniformTypeIdentifiers
 import WebKit
 
@@ -90,6 +91,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         webView.isInspectable = UserDefaults.standard.bool(forKey: "webInspector")
         super.init()
         messageProxy.target = self
+        config.userContentController.addScriptMessageHandler(ServerProbe(), contentWorld: .page, name: "serverUp")
         webView.navigationDelegate = self
         webView.fileURL = { [document] in document.url }
         webView.copyReference = { [weak self] _ in self?.copyReference() }
@@ -187,6 +189,29 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         }
         if hosts.isEmpty { return nil }
         return hosts.allSatisfy { $0 == "127.0.0.1" } ? "127.0.0.1" : "localhost"
+    }
+
+    /// Whether anything listens at a dev server's address. Only a connection, no request, so
+    /// nothing compiles or is logged there; a busy server still counts.
+    static func isListening(at address: String) async -> Bool {
+        guard devServerHost(address) != nil, let url = URL(string: address), let host = url.host(),
+              let port = url.port.flatMap(UInt16.init(exactly:)).flatMap(NWEndpoint.Port.init(rawValue:)) else { return false }
+        let connection = NWConnection(host: .init(host), port: port, using: .tcp)
+        defer { connection.cancel() }
+        let states = AsyncStream<Bool> { answers in
+            connection.stateUpdateHandler = { state in
+                switch state {
+                case .ready: answers.yield(true)
+                // Refused: it would wait for the network to change.
+                case .waiting, .failed: answers.yield(false)
+                default: return
+                }
+                answers.finish()
+            }
+        }
+        connection.start(queue: .global())
+        for await up in states { return up }
+        return false
     }
 
     /// localhost or 127.0.0.1 for an address a live frame can have.
@@ -971,5 +996,14 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         if type == .linkActivated, let target, ["http", "https", "mailto"].contains(target.scheme ?? "") {
             NSWorkspace.shared.open(target)
         }
+    }
+}
+
+/// The board page's "is the dev server there?" (canvas.js). Frames can't ask.
+private final class ServerProbe: NSObject, WKScriptMessageHandlerWithReply {
+    func userContentController(_ controller: WKUserContentController,
+                               didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        guard message.frameInfo.isMainFrame, let address = message.body as? String else { return (false, nil) }
+        return (await CanvasController.isListening(at: address), nil)
     }
 }
