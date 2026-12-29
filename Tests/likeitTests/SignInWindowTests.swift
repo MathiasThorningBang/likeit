@@ -44,6 +44,14 @@ import WebKit
         _ = data
     }
 
+    /// As the app gets them: read from a store, which says more than a cookie made by hand.
+    private func stored(_ cookie: HTTPCookie) async -> HTTPCookie {
+        let data = WKWebsiteDataStore.nonPersistent()
+        await data.httpCookieStore.setCookie(cookie)
+        let cookie = await data.httpCookieStore.allCookies()[0]
+        return cookie
+    }
+
     /// A sliding session: the same value, only the expiry moved on.
     @Test func aRenewedExpiryGoesBack() async {
         let data = WKWebsiteDataStore.nonPersistent()
@@ -52,9 +60,32 @@ import WebKit
         }
         let (old, new) = (Date(timeIntervalSinceNow: 600), Date(timeIntervalSinceNow: 7200))
         await data.httpCookieStore.setCookie(until(old))
-        await SignInWindow.change(data.httpCookieStore, host: "localhost", from: [until(old)], to: [until(new)])
+        let (before, after) = (await stored(until(old)), await stored(until(new)))
+        await SignInWindow.change(data.httpCookieStore, host: "localhost", from: [before], to: [after])
         let expiry = await data.httpCookieStore.allCookies().first?.expiresDate
         #expect(abs((expiry ?? old).timeIntervalSince(new)) < 2)
+    }
+
+    /// The window only loaded a page, or one of its cookies ran out: what the frames signed
+    /// in or out of since stays.
+    @Test func whatTheFramesDidSinceStays() async {
+        let data = WKWebsiteDataStore.nonPersistent()
+        let store = data.httpCookieStore
+        func until(_ name: String, _ value: String, _ seconds: Double) -> HTTPCookie {
+            HTTPCookie(properties: [.name: name, .value: value, .domain: "localhost", .path: "/",
+                                    .expires: Date(timeIntervalSinceNow: seconds)])!
+        }
+        await store.setCookie(until("session", "theirs", 600))
+        await store.setCookie(until("token", "renewed", 600))
+        var before: [HTTPCookie] = [], after: [HTTPCookie] = []
+        for cookie in [until("session", "old", 600), until("out", "1", 600), until("token", "first", -1)] {
+            // A store doesn't keep one that has run out.
+            if cookie.name == "token" { before.append(cookie) } else { before.append(await stored(cookie)) }
+        }
+        for cookie in [until("session", "old", 7200), until("out", "1", 7200)] { after.append(await stored(cookie)) }
+        await SignInWindow.change(store, host: "localhost", from: before, to: after)
+        let kept = await store.allCookies().map { "\($0.name)=\($0.value)" }.sorted()
+        #expect(kept == ["session=theirs", "token=renewed"])
     }
 
     @Test func copyingInMakesTheWindowStartAsTheFramesAre() async {

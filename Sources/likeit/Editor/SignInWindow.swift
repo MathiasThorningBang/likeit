@@ -62,11 +62,11 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
 
     /// A hash of all a cookie says, to tell whether it changed: HTTPCookie's == leaves out the
     /// expiry, so a renewed session would pass for the same. Only compared, in memory.
-    private static func mark(_ cookie: HTTPCookie) -> Int {
+    private static func mark(_ cookie: HTTPCookie, expiry: Bool = true) -> Int {
         var hasher = Hasher()
         hasher.combine(place(cookie))
         hasher.combine(cookie.value)
-        hasher.combine(cookie.expiresDate)
+        hasher.combine(expiry ? cookie.expiresDate : nil)
         hasher.combine(cookie.isSecure)
         hasher.combine(cookie.isHTTPOnly)
         hasher.combine(cookie.sameSitePolicy?.rawValue)
@@ -83,12 +83,21 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
     /// Does to `store` what turned `before` into `after`: the ones gone are removed, the new
     /// and changed ones set. Its other cookies stay, also ones it got in the meantime.
     static func change(_ store: WKHTTPCookieStore, host: String, from before: [HTTPCookie], to after: [HTTPCookie]) async {
-        let gone = Set(before.map(place)).subtracting(after.map(place))
-        for cookie in await cookies(of: host, in: store) where gone.contains(place(cookie)) {
-            await store.deleteCookie(cookie)
+        // One that ran out went by itself: the store may have a newer one.
+        let live = before.filter { cookie in cookie.expiresDate.map { $0 > Date() } ?? true }
+        let gone = Set(live.map(place)).subtracting(after.map(place))
+        let there = await cookies(of: host, in: store)
+        for cookie in there where gone.contains(place(cookie)) { await store.deleteCookie(cookie) }
+        let unchanged = Set(before.map { mark($0) })
+        let renewable = Set(before.map { mark($0, expiry: false) })
+        let held = Set(there.map { mark($0, expiry: false) })
+        for cookie in after where !unchanged.contains(mark(cookie)) {
+            // Only its expiry moved, as loading a page does: that mustn't undo a sign-in or
+            // sign-out the store has seen since.
+            let same = mark(cookie, expiry: false)
+            if renewable.contains(same), !held.contains(same) { continue }
+            await store.setCookie(cookie)
         }
-        let unchanged = Set(before.map(mark))
-        for cookie in after where !unchanged.contains(mark(cookie)) { await store.setCookie(cookie) }
     }
 
     private var host: String { url.host() ?? "" }
@@ -119,7 +128,12 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
                 await other.bringBack()
             }
             await Self.mirrorCookies(of: host, from: frames.httpCookieStore, to: ownStore.httpCookieStore)
-            shared = await Self.cookies(of: host, in: ownStore.httpCookieStore)
+            // Also for the others on this host: the store is theirs too, and what was just
+            // copied in isn't something they did.
+            let copied = await Self.cookies(of: host, in: ownStore.httpCookieStore)
+            for window in Self.unreturned where window.host == host && (window === self || window.shared != nil) {
+                window.shared = copied
+            }
             // Closed meanwhile: nothing to load.
             if !windows.isEmpty { webView.load(URLRequest(url: url)) }
         }
