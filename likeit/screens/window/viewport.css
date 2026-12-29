@@ -1,0 +1,111 @@
+/* An .html file in its own tab with a viewport switcher: Desktop, Tablet, Mobile (proposal).
+   Builds on app.css and ../comments/contents.css (the annotations panel beside the page).
+   Three variants, set by the class on .content:
+     .vp-bar    a 40 px bar above the page holds the switcher, Reload, Annotate and the panel toggle
+     .vp-float  no bar; the same controls float bottom right of the stage, where Reload and Annotate are today
+     .vp-center like .vp-float, but the row is centered under the device, which moves up to make room
+     .vp-small  the web view itself is made narrower; width only, the tools stay inside the page
+   A device is drawn at its real size and scaled to fit (--s), so 100vh stays 1024 or 844. */
+
+.content.vp { display: flex; flex-direction: column; overflow: hidden; }
+.vp-main { flex: 1; min-height: 0; display: flex; }
+
+/* The bar (variant .vp-bar) */
+.vp-bar-row { flex: none; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--color-border); background: var(--color-background); }
+.vp-size { font: 12px var(--font-mono); color: var(--color-muted-foreground); font-variant-numeric: tabular-nums; }
+.vp-spacer { flex: 1; }
+
+/* Desktop | Tablet | Mobile: a segmented control, the chosen one raised */
+.vp-seg { display: flex; padding: 2px; border-radius: 7px; background: var(--color-muted); }
+.vp-seg span { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 5px; font: 500 13px var(--font-body); color: var(--color-secondary-foreground); }
+.vp-seg span.on { background: var(--color-background); color: var(--color-foreground); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.06); }
+.vp-seg svg, .vp-tool svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.vp-seg.icons span { padding: 0 8px; }
+@media (prefers-color-scheme: dark) {
+  .vp-seg span.on { background: color-mix(in srgb, var(--color-foreground) 16%, var(--color-background)); }
+}
+
+/* Reload, Annotate, panel toggle */
+.vp-tool { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border-radius: 6px; font: 13px var(--font-body); color: var(--color-secondary-foreground); }
+.vp-tool kbd { font: 12px var(--font-mono); color: var(--color-muted-foreground); }
+.vp-tool.on { background: color-mix(in srgb, var(--color-primary) 12%, transparent); color: var(--color-primary); }
+.vp-tool .panel-count { margin-left: -2px; }
+
+/* The floating row (variants .vp-float and .vp-small) */
+.vp-float-row { position: absolute; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-background); box-shadow: 0 4px 16px rgb(0 0 0 / 0.10); }
+.vp-float-row .vp-size { padding: 0 6px 0 4px; }
+.vp-float-row .vp-sep { width: 1px; height: 18px; background: var(--color-border); }
+
+/* Centered (variant .vp-center): the row in the middle, the device above it */
+.vp-stage.center { place-items: start center; padding-top: 24px; }
+.vp-stage.center.fill { padding-top: 0; }
+.vp-stage.center .vp-float-row { right: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+/* The panel toggle keeps its place top right of the page, as the Show button has today; with the panel open, the panel's own head holds it */
+.vp-corner { position: absolute; top: 12px; right: 16px; border: 1px solid var(--color-border); background: var(--color-background); box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
+
+/* The stage: the page fills it (Desktop), or a device sits centered on a gray ground */
+.vp-stage { flex: 1; min-width: 0; position: relative; display: grid; place-items: center; overflow: hidden; background: var(--color-muted); }
+.vp-stage.fill { display: block; background: var(--color-background); }
+.vp-screen { position: relative; width: calc(var(--w) * var(--s) * 1px); height: calc(var(--h) * var(--s) * 1px); border-radius: 8px; overflow: hidden; background: var(--color-background); box-shadow: 0 0 0 1px var(--color-border), 0 8px 40px rgb(0 0 0 / 0.15); }
+.vp-stage.fill .vp-screen { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+.vp-view { width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden; position: relative; container: page / inline-size; }
+.vp-stage.fill .vp-view { width: 100%; height: 100%; transform: none; }
+/* .vp-small: the narrowed web view, as tall as the tab, flush to the top */
+.vp-stage.narrow { place-items: stretch center; }
+.vp-stage.narrow .vp-screen { width: calc(var(--w) * 1px); height: 100%; border-radius: 0; box-shadow: 0 0 0 1px var(--color-border); }
+.vp-stage.narrow .vp-view { height: 100%; transform: none; }
+.vp-stage.narrow .vp-float-row { right: 8px; bottom: 12px; }
+
+/* The page being previewed: a small responsive page (stands in for the user's file).
+   Container queries stand in for its @media rules, so one markup shows all three sizes. */
+.pg { height: 100%; overflow: hidden; font: 16px/1.5 var(--font-body); color: var(--color-foreground); background: var(--color-background); }
+.pg-nav { display: flex; align-items: center; gap: 28px; height: 64px; padding: 0 48px; border-bottom: 1px solid var(--color-border); }
+.pg-brand { font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
+.pg-links { display: flex; gap: 24px; flex: 1; color: var(--color-secondary-foreground); }
+.pg-cta { padding: 8px 16px; border-radius: 8px; background: var(--color-foreground); color: var(--color-background); font-weight: 500; }
+.pg-menu { display: none; margin-left: auto; width: 24px; height: 24px; }
+.pg-menu svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.pg-hero { padding: 72px 48px 40px; max-width: 1100px; }
+.pg-hero h1 { margin: 0 0 12px; font: 700 56px/1.05 var(--font-heading, var(--font-body)); letter-spacing: -0.03em; position: relative; width: fit-content; }
+.pg-hero p { margin: 0; max-width: 560px; font-size: 20px; color: var(--color-secondary-foreground); }
+.pg-cards { display: flex; flex-wrap: wrap; gap: 16px; padding: 0 48px; }
+.pg-card { flex: 1 1 220px; position: relative; padding: 24px; border-radius: 12px; border: 1px solid var(--color-border); background: var(--color-card); }
+.pg-card b { display: block; font: 600 36px/1.1 var(--font-mono); letter-spacing: -0.02em; }
+.pg-card > span:not(.vp-pin) { color: var(--color-secondary-foreground); }
+.pg-card.accent b { color: var(--color-primary); }
+.pg-bars { display: grid; gap: 12px; padding: 40px 48px; }
+.pg-bars h2 { margin: 0 0 4px; font: 700 24px/1.2 var(--font-heading, var(--font-body)); letter-spacing: -0.01em; }
+.pg-bar { display: grid; grid-template-columns: 110px 1fr 70px; align-items: center; gap: 12px; }
+.pg-bar i { display: block; height: 24px; border-radius: 5px; background: var(--color-border); }
+.pg-bar i.accent { background: var(--color-primary); }
+.pg-bar em { font: 14px var(--font-mono); font-style: normal; color: var(--color-secondary-foreground); text-align: right; }
+
+@container page (max-width: 900px) {
+  .pg-nav, .pg-cards { padding-left: 32px; padding-right: 32px; }
+  .pg-hero { padding: 56px 32px 32px; }
+  .pg-hero h1 { font-size: 44px; }
+  .pg-bars { padding: 32px; }
+  .pg-card { flex-basis: 40%; }
+}
+@container page (max-width: 500px) {
+  .pg-nav { padding: 0 20px; height: 56px; }
+  .pg-links, .pg-cta { display: none; }
+  .pg-menu { display: block; }
+  .pg-hero { padding: 36px 20px 24px; }
+  .pg-hero h1 { font-size: 36px; }
+  .pg-hero p { font-size: 17px; }
+  .pg-cards { padding: 0 20px; gap: 12px; }
+  .pg-card { flex-basis: 100%; padding: 18px 20px; }
+  .pg-card b { font-size: 30px; }
+  .pg-bars { padding: 28px 20px; }
+  .pg-bar { grid-template-columns: 84px 1fr 56px; }
+  .pg-hero h1 .vp-pin { right: -6px; top: -18px; }
+}
+
+/* A pin on an annotated element, as page-notes.js draws it */
+.vp-pin { position: absolute; right: -12px; top: -12px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50% 50% 50% 0; background: var(--color-primary); color: var(--color-on-primary); font: 600 12px var(--font-body); letter-spacing: 0; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); }
+.pg-hero h1 .vp-pin { right: -30px; top: -6px; }
+
+/* The panel when it lies over the page (today, and in .vp-small): same panel, floating */
+.panel.over { position: absolute; top: 0; right: 0; bottom: 0; box-shadow: -8px 0 24px rgb(0 0 0 / 0.08); }
+.panel-title { display: flex; align-items: center; gap: 6px; padding: 0 6px; font: 500 13px var(--font-body); }
