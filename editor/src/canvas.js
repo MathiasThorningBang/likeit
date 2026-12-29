@@ -461,6 +461,11 @@ function layout() {
       height: Math.max(...drawn.map((b) => b.y + b.height)) + bottom - y,
     })
   }
+  // What isn't drawn (also a group of hidden frames) can't stay selected: ⌫ or a drag
+  // would act on it unseen.
+  for (const id of selection) if (!boxes.has(id)) selection.delete(id)
+  const edge = edgeById(selectedEdge)
+  if (edge && !(boxes.has(edge.fromNode) && boxes.has(edge.toNode))) selectedEdge = null
 }
 
 const box = (n) => boxes.get(n.id) ?? { x: n.x, y: n.y, width: n.width, height: n.height }
@@ -1513,7 +1518,7 @@ function addGroup(rect) {
 // edges. Files stay on disk, and ⌘Z brings the nodes back. A group's nodes stay. ⌘⇧G
 // takes only the selected groups.
 function removeNodes(only = () => true) {
-  const ids = new Set(canvas.nodes.filter((n) => selection.has(n.id) && boxes.has(n.id) && only(n)).map((n) => n.id))
+  const ids = new Set(canvas.nodes.filter((n) => selection.has(n.id) && only(n)).map((n) => n.id))
   if (!ids.size || broken) return false
   canvas.nodes = canvas.nodes.filter((n) => !ids.has(n.id))
   canvas.edges = canvas.edges.filter((e) => !ids.has(e.fromNode) && !ids.has(e.toNode))
@@ -2597,9 +2602,9 @@ function setViewportHidden(key, hidden) {
   try { localStorage.setItem(`viewports:${path}`, JSON.stringify([...hiddenViewports])) } catch {}
   renderViewportButtons()
   relayout()
-  // What's no longer drawn (also a group of hidden frames) can't stay selected: ⌫ or a
-  // drag would act on it unseen. An empty note box on it closes too.
-  select([...selection].filter((id) => boxes.has(id)))
+  // A frame hidden while entered is left, and an empty note box on a hidden one closes.
+  if (entered && !boxes.has(entered)) leaveFrame()
+  updateSelection()
   if (!boxes.has(woken)) woken = null
   if (draft && !boxes.has(draft.node.id) && !written(draft.el)) closeDraft()
   wantPictures()
