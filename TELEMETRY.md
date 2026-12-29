@@ -60,7 +60,7 @@ GitHub set none when this was checked.
   day, with [Sparkle](https://sparkle-project.org), whose system profile is off. A new version is
   downloaded from GitHub. Settings › About › Update automatically turns the downloading
   off, not the check. The User-Agent, to likeit.website and to GitHub alike, holds likeit's
-  and Sparkle's version (`likeit/1.4.1 Sparkle/2.11.1`), not macOS's.
+  and Sparkle's version (`likeit/1.4.2 Sparkle/2.11.1`), not macOS's.
 * An app built from a clone fetches `https://www.likeit.website/latest.json` at launch and
   every 24 hours. Its User-Agent is macOS's default: likeit's build number and the versions
   of CFNetwork and Darwin (`likeit/7 CFNetwork/… Darwin/…`), which give away your macOS
