@@ -194,7 +194,7 @@ function showSnapshot(node, img) {
 const SMALL_PIXELS = 500_000 // smallPixels in FrameSnapshotter
 function showPicture(node, img, near = view && placement(node).near) {
   const file = snapshots.get(img.dataset.key) ?? img.dataset.file
-  if (!file || img.closest('.node')?.hidden) return
+  if (!file) return
   img.dataset.file = file
   const b = box(node)
   const smallWidth = Math.sqrt(SMALL_PIXELS * b.width / b.height)
@@ -1513,7 +1513,7 @@ function addGroup(rect) {
 // edges. Files stay on disk, and ⌘Z brings the nodes back. A group's nodes stay. ⌘⇧G
 // takes only the selected groups.
 function removeNodes(only = () => true) {
-  const ids = new Set(canvas.nodes.filter((n) => selection.has(n.id) && only(n)).map((n) => n.id))
+  const ids = new Set(canvas.nodes.filter((n) => selection.has(n.id) && boxes.has(n.id) && only(n)).map((n) => n.id))
   if (!ids.size || broken) return false
   canvas.nodes = canvas.nodes.filter((n) => !ids.has(n.id))
   canvas.edges = canvas.edges.filter((e) => !ids.has(e.fromNode) && !ids.has(e.toNode))
@@ -2595,11 +2595,13 @@ function setViewportHidden(key, hidden) {
   if (hidden) hiddenViewports.add(key)
   else hiddenViewports.delete(key)
   try { localStorage.setItem(`viewports:${path}`, JSON.stringify([...hiddenViewports])) } catch {}
-  // What's hidden can't stay selected: ⌫ or a drag would act on it unseen.
-  select([...selection].filter((id) => !isHidden(nodeById(id))))
-  if (woken && isHidden(nodeById(woken))) woken = null
   renderViewportButtons()
   relayout()
+  // What's no longer drawn (also a group of hidden frames) can't stay selected: ⌫ or a
+  // drag would act on it unseen. An empty note box on it closes too.
+  select([...selection].filter((id) => boxes.has(id)))
+  if (!boxes.has(woken)) woken = null
+  if (draft && !boxes.has(draft.node.id) && !written(draft.el)) closeDraft()
   wantPictures()
 }
 
