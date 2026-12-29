@@ -349,6 +349,7 @@ function render() {
   for (const id of liveTick.keys()) if (!ids.has(id)) liveTick.delete(id)
   layout()
   canvas.nodes.forEach(place)
+  letGo()
   emptyHint.hidden = canvas.nodes.length > 0
   renderEdges()
   renderPins()
@@ -393,7 +394,8 @@ const SCREEN_WIDTHS = [1440, 768, 390]
 const viewportOf = (n) => (isLive(n) || (isPage(n) && SCREEN_WIDTHS.includes(n.width))
   ? n.width >= 1024 ? 'desktop' : n.width >= 600 ? 'tablet' : 'mobile'
   : null)
-const isHidden = (n) => hiddenViewports.has(viewportOf(n))
+// Not the frame being resized: its width passes through other viewports on the way.
+const isHidden = (n) => hiddenViewports.has(viewportOf(n)) && !(gesture?.type === 'resize' && gesture.node === n)
 const overlapsY = (a, b) => a.y < b.y + b.height && a.y + a.height > b.y
 
 function layout() {
@@ -461,18 +463,26 @@ function layout() {
       height: Math.max(...drawn.map((b) => b.y + b.height)) + bottom - y,
     })
   }
-  // What isn't drawn (also a group of hidden frames) can't stay selected: ⌫ or a drag
-  // would act on it unseen.
-  for (const id of selection) if (!boxes.has(id)) selection.delete(id)
-  const edge = edgeById(selectedEdge)
-  if (edge && !(boxes.has(edge.fromNode) && boxes.has(edge.toNode))) selectedEdge = null
 }
 
 const box = (n) => boxes.get(n.id) ?? { x: n.x, y: n.y, width: n.width, height: n.height }
 
+// What's no longer drawn (also a group of hidden frames), whatever hid it, is let go of:
+// ⌫, a drag or a key would act on it unseen. An empty note box on it closes.
+function letGo() {
+  for (const id of selection) if (!boxes.has(id)) selection.delete(id)
+  const edge = edgeById(selectedEdge)
+  if (edge && !(boxes.has(edge.fromNode) && boxes.has(edge.toNode))) selectedEdge = null
+  if (entered && !boxes.has(entered)) leaveFrame()
+  if (!boxes.has(woken)) woken = null
+  if (draft && !boxes.has(draft.node.id) && !written(draft.el)) closeDraft()
+  updateSelection()
+}
+
 function relayout() {
   layout()
   canvas.nodes.forEach(place)
+  letGo()
   renderEdges()
   renderPins()
   updateStill()
@@ -1708,6 +1718,8 @@ function endGesture() {
   if (done.type === 'connect') return endConnect(done)
   if (!done.moved) return
   if (done.type === 'resize') {
+    // A width of a viewport that's off turns it on again: what was just resized shows.
+    if (isHidden(done.node)) setViewportHidden(viewportOf(done.node), false)
     place(done.node)
     renderViewportButtons() // its width may be another viewport's now
   }
@@ -2602,11 +2614,6 @@ function setViewportHidden(key, hidden) {
   try { localStorage.setItem(`viewports:${path}`, JSON.stringify([...hiddenViewports])) } catch {}
   renderViewportButtons()
   relayout()
-  // A frame hidden while entered is left, and an empty note box on a hidden one closes.
-  if (entered && !boxes.has(entered)) leaveFrame()
-  updateSelection()
-  if (!boxes.has(woken)) woken = null
-  if (draft && !boxes.has(draft.node.id) && !written(draft.el)) closeDraft()
   wantPictures()
 }
 
