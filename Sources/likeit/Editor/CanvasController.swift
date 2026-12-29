@@ -173,8 +173,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     /// is on it, else localhost: cookies go by host. Live as isLive() in canvas.js has it.
     private var liveHost: String? {
         let text = document.text
-        if let hostCache, hostCache.text == text { return hostCache.host }
-        let host = Self.liveHost(in: text)
+        // Also stored on a hit, as in hasLiveFrames.
+        let host = hostCache.flatMap { $0.text == text ? $0 : nil }.map(\.host) ?? Self.liveHost(in: text)
         hostCache = (text, host)
         return host
     }
@@ -286,9 +286,11 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         ]
         if hasLiveFrames { payload["devServer"] = devServer(from: folderURL) }
         let json = String(data: try! JSONSerialization.data(withJSONObject: payload), encoding: .utf8)!
+        // Only a send to the new page takes the state: one still on its way to the old page mustn't.
+        let moved = movingState != nil
         webView.evaluateJavaScript("window.setCanvas(\(json))") { [weak self] _, _ in
             guard let self else { return }
-            if let state = movingState {
+            if moved, let state = movingState {
                 movingState = nil
                 webView.evaluateJavaScript("window.restoreState(\(state))")
             }
