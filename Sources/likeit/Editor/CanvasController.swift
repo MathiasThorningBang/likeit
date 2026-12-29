@@ -26,6 +26,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     private var isMoving = false
     /// The host's cookies as they were when the live frame now entered was entered.
     private var entryCookies: Task<Set<Int>, Never>?
+    /// The moment the look after leaving a live frame waits, cut short when another is entered.
+    private var lookDelay: Task<Void, Never>?
     /// The board's sign-in window, while it's open.
     private(set) var signInWindow: SignInWindow?
 
@@ -221,11 +223,14 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     /// entered are a sign-in or a sign-out: the other frames on the host load again.
     private func liveFrameChanged(left: String?, entered: Bool) {
         guard let pageHost else { return }
+        // Another frame may be one to reload: look at once, before anything is typed in it.
+        if entered { lookDelay?.cancel() }
         if let left, let before = entryCookies {
+            // Esc can come before the sign-in's answer: one look, a moment later.
+            let delay = entered ? nil : Task { _ = try? await Task.sleep(for: .seconds(1)) }
+            lookDelay = delay
             Task { [weak self] in
-                // Esc can come before the sign-in's answer: one look, a moment later. Not when
-                // another frame was entered: it may be one to reload, before anything is typed.
-                if !entered { try? await Task.sleep(for: .seconds(1)) }
+                await delay?.value
                 let before = await before.value
                 guard let self, await cookieMarks(pageHost) != before else { return }
                 _ = try? await webView.evaluateJavaScript("window.reloadLive(\(jsonString(pageHost)), \(jsonString(left))); null")

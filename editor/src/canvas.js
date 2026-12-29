@@ -1,6 +1,6 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { h, notesList, panelTabs, agentPrompt, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase, written, replaceKeepingEdit } from './notes-panel.js'
+import { h, notesList, panelTabs, agentPrompt, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase, written, replaceKeepingEdit, unsavedEdit } from './notes-panel.js'
 import './notes-panel.css'
 
 // likeit design tokens: fonts, bundled offline via esbuild dataurl loader
@@ -705,7 +705,7 @@ window.reloadLive = (hostname, except = entered) => {
 // gives it storage of its own. keepState hands Swift what would be lost, or null while a
 // frame is entered or something is being written or dragged; the new page takes it back.
 window.keepState = () => {
-  if (entered || draft || gesture || typing()) return null
+  if (entered || draft || gesture || typing() || unsavedEdit()) return null
   return JSON.stringify({
     path, text, view, selection: [...selection], selectedEdge, annotating,
     undoStack, redoStack, editStack, panelTab, hidden: [...hiddenViewports],
