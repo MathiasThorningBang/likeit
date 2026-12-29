@@ -31,6 +31,8 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
         // No service or shared workers. WebKit runs them in a process of their own that keeps
         // the network rules of whoever started it: started from here, a live frame's worker
         // would reach the internet. (The other way round, this window's was blocked anyway.)
+        Self.turnOffWorkers(config.preferences)
+        // Should WebKit's switch go away, pages still don't see them; frames and workers would.
         config.userContentController.addUserScript(WKUserScript(
             source: "delete Navigator.prototype.serviceWorker; delete window.SharedWorker",
             injectionTime: .atDocumentStart, forMainFrameOnly: false))
@@ -38,6 +40,21 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
         (windows[0] as? BrowserWindow)?.host = Self.host(of: url)
         webView.load(URLRequest(url: url))
         Self.present(windows[0])
+    }
+
+    /// WebKit has no public switch for them: this is the one Safari's feature flags use. It
+    /// holds for every frame, popup and worker of the window. False when it's gone.
+    @discardableResult
+    static func turnOffWorkers(_ preferences: WKPreferences) -> Bool {
+        let list = NSSelectorFromString("_features"), set = NSSelectorFromString("_setEnabled:forFeature:")
+        let type: AnyObject = WKPreferences.self
+        guard type.responds(to: list), preferences.responds(to: set),
+              let features = type.perform(list)?.takeUnretainedValue() as? [NSObject] else { return false }
+        typealias Setter = @convention(c) (NSObject, Selector, Bool, NSObject) -> Void
+        let setEnabled = unsafeBitCast(preferences.method(for: set), to: Setter.self)
+        let workers = features.filter { ["ServiceWorkersEnabled", "SharedWorkerEnabled"].contains($0.value(forKey: "key") as? String) }
+        for feature in workers { setEnabled(preferences, set, false, feature) }
+        return workers.count == 2
     }
 
     func show() { Self.present(windows[0]) }
@@ -103,7 +120,10 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
     // MARK: - Pages
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-        action.request.url.map(Self.allows) == true ? .allow : .cancel
+        guard let url = action.request.url else { return .cancel }
+        // A page may build an embedded frame from data: or blob:; the window itself may not.
+        let embedded = action.targetFrame?.isMainFrame == false && ["data", "blob"].contains(url.scheme)
+        return Self.allows(url) || embedded ? .allow : .cancel
     }
 
     /// The title follows what is on screen, not where a page says it is going.

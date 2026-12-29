@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WebKit
 @testable import likeit
 
 @MainActor struct SignInWindowTests {
@@ -11,6 +12,12 @@ import Testing
                         "javascript:alert(1)", "data:text/html,x", "msauth://x"] {
             #expect(!SignInWindow.allows(URL(string: address)!))
         }
+    }
+
+    /// A worker started in the window would lend live frames its internet access. A private
+    /// WebKit switch turns them off: this fails when it's gone.
+    @Test func workersCanBeTurnedOff() {
+        #expect(SignInWindow.turnOffWorkers(WKPreferences()))
     }
 
     @Test func titleShowsWhereAPasswordGoes() {
