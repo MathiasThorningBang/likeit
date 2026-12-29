@@ -1298,22 +1298,61 @@ function restoreView() {
   try { return JSON.parse(sessionStorage.getItem(`view:${path}`)) } catch { return null }
 }
 
+// All of the board in the middle of the screen. Nodes far apart don't all fit at MIN_ZOOM,
+// which can leave that empty: then the nodes around one of them, those nearest what's on
+// screen, or before there is a view, where there are most.
 function fitView() {
-  const nodes = canvas.nodes.filter((n) => boxes.has(n.id)).map(box)
-  if (!nodes.length) return { x: 0, y: 0, z: 1 }
-  const minX = Math.min(...nodes.map((n) => n.x)), minY = Math.min(...nodes.map((n) => n.y)) - LABEL
-  const maxX = Math.max(...nodes.map((n) => n.x + n.width)), maxY = Math.max(...nodes.map((n) => n.y + n.height))
+  const all = canvas.nodes.filter((n) => boxes.has(n.id))
+  if (!all.length) return { x: 0, y: 0, z: 1 }
   const pad = 64
   const width = viewport.clientWidth, height = viewport.clientHeight // the board, beside the panel
-  const z = clampZoom(Math.min(1, (width - pad * 2) / (maxX - minX), (height - pad * 2) / (maxY - minY)))
-  return {
-    z,
-    x: (width - (maxX - minX) * z) / 2 - minX * z,
-    y: (height - (maxY - minY) * z) / 2 - minY * z,
+  const around = (rects) => ({
+    minX: Math.min(...rects.map((r) => r.x)), minY: Math.min(...rects.map((r) => r.y)) - LABEL,
+    maxX: Math.max(...rects.map((r) => r.x + r.width)), maxY: Math.max(...rects.map((r) => r.y + r.height)),
+  })
+  const fit = ({ minX, minY, maxX, maxY }) => {
+    const z = clampZoom(Math.min(1, (width - pad * 2) / (maxX - minX), (height - pad * 2) / (maxY - minY)))
+    return {
+      z,
+      x: (width - (maxX - minX) * z) / 2 - minX * z,
+      y: (height - (maxY - minY) * z) / 2 - minY * z,
+    }
   }
+  const whole = fit(around(all.map(box)))
+  const nodes = all.filter((n) => n.type !== 'group')
+  const rects = (nodes.length ? nodes : all).map(box)
+  // A group on screen is something to see too, unless it's bigger than the screen: stretched
+  // around far nodes, its blank inside can be all there is.
+  const groups = all.filter((n) => n.type === 'group').map(box)
+    .filter((g) => g.width * MIN_ZOOM <= width && g.height * MIN_ZOOM <= height)
+  const { x, y, z } = whole
+  if ([...rects, ...groups].some((r) => r.x * z + x < width && (r.x + r.width) * z + x > 0 &&
+    r.y * z + y < height && (r.y + r.height) * z + y > 0)) return whole
+  // c and the nodes nearest it, as many as are wholly on screen together at MIN_ZOOM.
+  const near = (c) => {
+    const away = (r) => Math.hypot(r.x + r.width / 2 - c.x - c.width / 2, r.y + r.height / 2 - c.y - c.height / 2)
+    let part = { ...around([c]), count: 1 }
+    for (const r of rects.filter((r) => r !== c).sort((a, b) => away(a) - away(b))) {
+      const minX = Math.min(part.minX, r.x), minY = Math.min(part.minY, r.y - LABEL)
+      const maxX = Math.max(part.maxX, r.x + r.width), maxY = Math.max(part.maxY, r.y + r.height)
+      if ((maxX - minX) * MIN_ZOOM <= width && (maxY - minY) * MIN_ZOOM <= height) {
+        part = { minX, minY, maxX, maxY, count: part.count + 1 }
+      }
+    }
+    return part
+  }
+  const parts = rects.map(near)
+  if (view) {
+    // By their middles, where a fit puts the screen's: ⌘0 again stays.
+    const cx = (width / 2 - view.x) / view.z, cy = (height / 2 - view.y) / view.z
+    const far = (p) => Math.hypot((p.minX + p.maxX) / 2 - cx, (p.minY + p.maxY) / 2 - cy)
+    parts.sort((a, b) => far(a) - far(b))
+  } else parts.sort((a, b) => b.count - a.count)
+  return fit(parts[0])
 }
 
-const clampZoom = (z) => Math.min(4, Math.max(0.05, z))
+const MIN_ZOOM = 0.05
+const clampZoom = (z) => Math.min(4, Math.max(MIN_ZOOM, z))
 
 function zoomAt(z, cx, cy) {
   z = clampZoom(z)
