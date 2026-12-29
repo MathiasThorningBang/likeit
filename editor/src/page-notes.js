@@ -6,7 +6,8 @@
 // interactive outside annotate mode, so a menu or an animation can be opened first and
 // then annotated. Reload (⌘R) sits beside Annotate.
 // Expects window.__likeitNotes = { frame, folder, theme } and gets the list through
-// likeitNotes.set(list). Swift assigns id, n and dates and writes the file.
+// likeitNotes.set(list). Swift assigns id, n and dates and writes the file. It also holds
+// the note being written, and hands it back through likeitNotes.restore after a reload.
 import { h, notesList, notesPanel, showButton, draftCard, pick, toCopy, shorten, agentPrompt, flashCopied, copyable, pulsePhase, written } from './notes-panel.js'
 import panelCSS from './notes-panel.css'
 
@@ -111,8 +112,23 @@ import panelCSS from './notes-panel.css'
   }
 
   function setDraft(next) {
+    const had = draft
     draft = next
     draftLayer.replaceChildren(...(draft ? [draft.pin, draft.card] : []))
+    if (had && !draft) keepDraft()
+  }
+
+  // A reload takes this script's state with it, and the page's storage is the page's own:
+  // Swift holds a written note, sent on every change, until it's saved or closed.
+  const page = `${config.folder}/${config.frame}`
+  function keepDraft(e) {
+    const box = draft?.card.querySelector('textarea')
+    const focused = !!box && shadow.activeElement === box
+    // Blurred by the focus leaving the web view, WebKit reports the caret at 0: the last one stands.
+    if (focused && e?.type !== 'blur') draft.selection = [box.selectionStart, box.selectionEnd, box.selectionDirection]
+    post({ action: 'draft', page, draft: written(draft?.card)
+      ? { element: draft.element, text: box.value, selection: draft.selection, focused }
+      : null })
   }
 
   const whereOf = (note) => {
@@ -126,7 +142,8 @@ import panelCSS from './notes-panel.css'
     const show = !hidden && notes.length > 0
     panelLayer.className = show ? 'with-notes' : ''
     const parts = [keep(h('div', { class: 'tools' },
-      h('button', { class: 'notes-annotate', type: 'button', title: 'Reload (⌘R)', onclick: () => post({ action: 'reload' }) },
+      // Mousedown: the box being written keeps focus, and has it again after the reload.
+      h('button', { class: 'notes-annotate', type: 'button', title: 'Reload (⌘R)', onmousedown: (e) => e.preventDefault(), onclick: () => post({ action: 'reload' }) },
         'Reload', h('kbd', {}, '⌘R')),
       h('button', { class: 'notes-annotate' + (on ? ' on' : ''), type: 'button', title: 'Annotate (A)', onclick: () => setOn(!on) },
         'Annotate', h('kbd', {}, 'A'))))]
@@ -181,11 +198,10 @@ import panelCSS from './notes-panel.css'
     flashCopied(button)
   }
 
-  // The card where the note is written, by the pin, as on the board. A click on another
-  // element moves the open card there, with its text and caret.
-  function openDraft(x, y, element) {
+  // The card where the note is written, by the pin, as on the board.
+  function newDraft(element) {
     const close = () => setDraft(null)
-    const card = draft?.card ?? keep(draftCard({
+    const card = keep(draftCard({
       onSave: (value, copy) => {
         const note = value.trim()
         if (note) {
@@ -196,19 +212,55 @@ import panelCSS from './notes-panel.css'
       },
       onClose: close,
     }))
+    const box = card.querySelector('textarea')
+    for (const type of ['input', 'select', 'selectionchange', 'keyup', 'mouseup', 'focus', 'blur']) box.addEventListener(type, keepDraft)
+    return { card, pin: h('div', { class: 'pin draft' }), element }
+  }
+
+  function placeDraft(x, y, element, lost = false) {
+    const { card, pin } = draft
+    draft.element = element
     card.querySelector('.note-actions span').textContent = element.dataId ?? element.tag
     const right = !hidden && notes.length ? 300 : 0
     card.style.left = `${Math.max(8, Math.min(x + 16, innerWidth - right - 296))}px`
     card.style.top = `${Math.max(8, Math.min(y - 12, innerHeight - 160))}px`
-    const pin = draft?.pin ?? h('div', { class: 'pin draft' })
+    pin.classList.toggle('lost', lost)
     pin.style.left = `${x}px`
     pin.style.top = `${y}px`
+  }
+
+  // A click on another element moves the open card there, with its text and caret.
+  function openDraft(x, y, element) {
     // Only a new card goes in: adding it again would end a dead key's composition.
-    if (draft) draft.element = element
-    else setDraft({ pin, card, element })
+    if (!draft) setDraft(newDraft(element))
+    placeDraft(x, y, element)
     active = null
     renderPins()
-    card.querySelector('textarea').focus()
+    draft.card.querySelector('textarea').focus()
+    keepDraft()
+  }
+
+  // The note that was being written when the page reloaded: on its element, or where it
+  // was when that's gone, as a saved pin.
+  function restoreDraft(saved) {
+    if (draft) return
+    on = true
+    setDraft(newDraft(saved.element))
+    const box = draft.card.querySelector('textarea')
+    box.value = saved.text
+    draft.selection = saved.selection
+    if (saved.selection) box.setSelectionRange(...saved.selection)
+    const place = () => {
+      if (draft?.element !== saved.element) return // saved, closed or moved since
+      const s = spot(saved)
+      placeDraft(s.x, s.y, saved.element, s.lost)
+    }
+    place()
+    redraw()
+    if (saved.focused) box.focus()
+    keepDraft()
+    // Images and scripts may still move the element, or bring it.
+    if (document.readyState !== 'complete') addEventListener('load', place, { once: true })
   }
 
   function setOn(value) {
@@ -310,6 +362,7 @@ import panelCSS from './notes-panel.css'
   setInterval(() => { if (notes.length) queue() }, 500)
 
   window.likeitNotes = {
+    restore: restoreDraft,
     set(list) {
       notes = (list ?? []).filter((n) => n.frame === config.frame)
       const rest = (list ?? []).filter((n) => n.frame !== config.frame && copyable(n))
@@ -327,5 +380,5 @@ import panelCSS from './notes-panel.css'
 
   document.documentElement.append(host)
   redraw()
-  post({ action: 'ready' })
+  post({ action: 'ready', page })
 })()
