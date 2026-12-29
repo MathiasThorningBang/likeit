@@ -523,6 +523,7 @@ function setLiveHeight(node, height) {
   if (!anchor || box(anchor).y === was) return
   const shift = (box(anchor).y - was) * view.z
   view.y -= shift
+  if (pinAhead) pinAhead.view.y -= shift // not a move of the user's
   if (gesture?.type === 'pan') gesture.y -= shift // a drag works from where it started
   applyView()
 }
@@ -746,6 +747,7 @@ function startLoad(iframe, url) {
 function arrived(iframe) {
   if (!arriving.delete(iframe)) return
   slots.delete(iframe)
+  tries.delete(iframe)
   iframe.closest('.node')?.classList.remove('waiting')
   loadLive()
 }
@@ -906,6 +908,7 @@ addEventListener('message', (e) => {
     syncFrame(node)
   } else if (data.mdLiveHeight) {
     setLiveHeight(node, data.mdLiveHeight)
+    reachPin()
   } else if (data.mdStale) {
     elements.get(node.id).el.remove()
     elements.delete(node.id)
@@ -3140,21 +3143,38 @@ function flowOf(list) {
   return lines.length ? '\n\nFlow on the board, from its edges (context, not a task):\n' + lines.join('\n') : ''
 }
 
-// Shows a comment's pin in the middle of the board.
+// Shows a comment's pin in the middle of the board. A pin further down a live page than its
+// frame is drawn, as the page isn't in yet: the frame comes in first, so it loads, and the
+// view goes on to the pin once the frame has grown to it (reachPin).
+let pinAhead = null // { comment, node, view: as it was left for the frame to come in }
+const pinAt = (node, a) => pinSpots.get(spotKey(node.id, a.id)) ?? a.element.point
+
 function goToComment(a) {
   activeNote = a.id
+  pinAhead = null
   const frames = canvas.nodes.filter((n) => (n.type === 'file' || isLive(n)) && frameKey(n) === a.frame)
   const node = frames.find((n) => !isHidden(n)) ?? frames[0]
-  const at = (node && pinSpots.get(spotKey(node.id, a.id))) ?? a.element.point
+  const at = node ? pinAt(node, a) : a.element.point
   if (node && at && view) {
     if (isHidden(node)) setViewportHidden(viewportOf(node), false)
     const b = box(node) // where the frame is drawn, not where the file has it
     const z = Math.max(view.z, 0.5)
-    view = { z, x: viewport.clientWidth / 2 - (b.x + at[0]) * z, y: viewport.clientHeight / 2 - (b.y + at[1]) * z }
+    if (isLive(node) && at[1] > b.height) {
+      view = { z, x: viewport.clientWidth / 2 - (b.x + b.width / 2) * z, y: 80 - b.y * z }
+      pinAhead = { comment: a, node, view: { ...view } }
+    } else view = { z, x: viewport.clientWidth / 2 - (b.x + at[0]) * z, y: viewport.clientHeight / 2 - (b.y + at[1]) * z }
     applyView()
   }
   renderPins()
   renderPanel()
+}
+
+// Not once the view has been moved, a frame entered or another comment or pin picked.
+function reachPin() {
+  if (!pinAhead) return
+  const { comment, node, view: left } = pinAhead
+  if (entered || gesture || activeNote !== comment.id || view.x !== left.x || view.y !== left.y || view.z !== left.z) pinAhead = null
+  else if (boxes.has(node.id) && pinAt(node, comment)?.[1] <= box(node).height) goToComment(comment)
 }
 
 function renderComments() {
