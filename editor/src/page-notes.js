@@ -50,7 +50,7 @@ import panelCSS from './notes-panel.css'
     .pin, .note-draft { pointer-events: auto; }
     .box { position: fixed; box-sizing: border-box; border: calc(1px * var(--scale, 1)) solid var(--color-primary); pointer-events: none; }
     .pin { position: fixed; margin-top: -26px; zoom: var(--scale, 1); }
-    .note-draft { zoom: var(--card-scale, 1); }
+    .note-draft { zoom: var(--scale, 1); }
     .pin.active { box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-primary); }
     .pin.picked { box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-primary), 0 2px 6px rgb(0 0 0 / .25); }
   `
@@ -142,7 +142,8 @@ import panelCSS from './notes-panel.css'
     if (!pick(picked, note, e)) {
       post({ action: 'showPanel' })
       const s = spot(note)
-      if (s && (s.y < 0 || s.y > innerHeight)) scrollBy({ top: s.y - innerHeight / 2, behavior: 'smooth' })
+      // Not scrollBy: on a page drawn smaller, WebKit's smooth one goes further than it's told.
+      if (s && (s.y < 0 || s.y > innerHeight)) scrollTo({ top: scrollY + s.y - innerHeight / 2, behavior: 'smooth' })
     }
     redraw()
     post({ action: 'reveal', id: note.id })
@@ -177,12 +178,12 @@ import panelCSS from './notes-panel.css'
     const { card, pin } = draft
     draft.element = element
     card.querySelector('.note-actions span').textContent = element.dataId ?? element.tag
-    // As wide as a small page has room for.
-    const size = Math.min(scale, (innerWidth - 16) / 280)
-    host.style.setProperty('--card-scale', size)
-    card.style.left = `${Math.max(8, Math.min(x + 16, innerWidth - 296 * size)) / size}px`
+    // Its usual size on screen, narrower where the page is.
+    const width = Math.min(280, (innerWidth - 16) / scale)
+    card.style.width = `${width}px`
+    card.style.left = `${Math.max(8, Math.min(x + 16, innerWidth - (width + 16) * scale)) / scale}px`
     // Clear of the app's buttons, which lie over the bottom of a page that fills the tab.
-    card.style.top = `${Math.max(8, Math.min(y - 12, innerHeight - 190 * size)) / size}px`
+    card.style.top = `${Math.max(8, Math.min(y - 12, innerHeight - 190 * scale)) / scale}px`
     pin.classList.toggle('lost', lost)
     putPin(pin, x, y)
   }

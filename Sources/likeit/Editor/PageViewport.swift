@@ -44,14 +44,15 @@ struct PageLayout: Equatable {
 
     let stage: CGRect
     let panel: CGRect
+    let panelIsOver: Bool
     let page: CGRect
     /// The web view's pageZoom: with it the page measures the device, however small it's drawn.
     let zoom: CGFloat
 
     init(tab: CGSize, viewport: PageViewport, showsPanel: Bool) {
         let panelWidth = showsPanel ? min(Self.panelWidth, tab.width) : 0
-        let beside = tab.width - panelWidth >= Self.narrowestStage
-        stage = CGRect(x: 0, y: 0, width: beside ? tab.width - panelWidth : tab.width, height: tab.height)
+        panelIsOver = showsPanel && tab.width - panelWidth < Self.narrowestStage
+        stage = CGRect(x: 0, y: 0, width: panelIsOver ? tab.width : tab.width - panelWidth, height: tab.height)
         panel = CGRect(x: tab.width - panelWidth, y: 0, width: panelWidth, height: tab.height)
         guard let device = viewport.size else {
             page = stage
@@ -71,8 +72,9 @@ struct PageLayout: Equatable {
             return ((height - 0.0001).rounded(.up) - height) / width
         }
         let width = (0..<8).map { widest - CGFloat($0) }.min { excess($0) < excess($1) }!
-        zoom = width / device.width
+        // A hair under, or some widths come out as 389.99 px and WebKit says 389.
+        zoom = width == device.width ? 1 : width / device.width * 0.999999
         page = CGRect(x: ((stage.width - width) / 2).rounded(), y: Self.margin,
-                      width: width, height: (device.height * zoom - 0.0001).rounded(.up))
+                      width: width, height: (device.height * width / device.width - 0.0001).rounded(.up))
     }
 }

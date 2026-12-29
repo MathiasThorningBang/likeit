@@ -43,6 +43,7 @@ struct PageLayoutTests {
         let beside = PageLayout(tab: CGSize(width: 520, height: 600), viewport: .desktop, showsPanel: true)
         #expect(beside.stage.width == 220 && beside.panel.minX == 220)
         let over = PageLayout(tab: CGSize(width: 519, height: 600), viewport: .desktop, showsPanel: true)
+        #expect(over.panelIsOver && !beside.panelIsOver)
         #expect(over.stage.width == 519 && over.panel.minX == 219 && over.panel.width == 300)
     }
 

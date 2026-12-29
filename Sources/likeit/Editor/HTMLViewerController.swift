@@ -51,7 +51,11 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
     private var isPanelReady = false
     /// The page whose notes the panel has.
     private var panelPage: String?
-    private var hidesPanel = UserDefaults.standard.bool(forKey: HTMLViewerController.hidesPanelKey)
+    /// The same in every tab, as each next shows its notes.
+    private var hidesPanel: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.hidesPanelKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.hidesPanelKey) }
+    }
     private static let hidesPanelKey = "hidesPageAnnotations"
     private static let panelFile = Bundle.module.url(forResource: "Web", withExtension: nil)!
         .appendingPathComponent("page-panel.html")
@@ -114,6 +118,7 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
         guard file.path != page.path else { return }
         page = file
         notes = PreviewNotes(file: file)
+        state.annotating = false
         installScripts()
     }
 
@@ -239,9 +244,9 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
     }
 
     private func setPanelHidden(_ hidden: Bool) {
-        guard hidden != hidesPanel else { return }
+        // Also when another tab has set it: this one may not show it yet.
+        guard hidden != hidesPanel || hidden != (tab.panel == nil) else { return }
         hidesPanel = hidden
-        UserDefaults.standard.set(hidden, forKey: Self.hidesPanelKey)
         sendNotes()
     }
 
@@ -272,7 +277,10 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard webView === self.webView, !isReady else { return }
+        guard webView === self.webView else { return }
+        // An image or a text file a link led to has no script to say it's ready.
+        if webView.url?.path != url.path { sendNotes() }
+        guard !isReady else { return }
         isReady = true
         onReady?()
         onReady = nil

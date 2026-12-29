@@ -95,6 +95,8 @@ final class PageTabView: NSView {
         device.isHidden = state.viewport == .desktop
         device.frame = layout.page.insetBy(dx: -1, dy: -1)
         panel?.frame = layout.panel
+        // Over the page it would cover what's being annotated, and the box for the note.
+        panel?.isHidden = layout.panelIsOver && state.annotating
 
         let size = buttons.fittingSize
         buttons.frame = CGRect(x: ((layout.stage.width - size.width) / 2).rounded(),
