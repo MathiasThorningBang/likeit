@@ -273,9 +273,12 @@ private final class DeviceBackdrop: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = Self.radius + 1
-        layer?.shadowOpacity = 0.08
-        layer?.shadowRadius = 15
-        layer?.shadowOffset = CGSize(width: 0, height: -8)
+        // The view's, not the layer's: AppKit writes its own over a layer's shadow.
+        let shadow = NSShadow()
+        shadow.shadowColor = .black.withAlphaComponent(0.15)
+        shadow.shadowBlurRadius = 20
+        shadow.shadowOffset = CGSize(width: 0, height: -8)
+        self.shadow = shadow
     }
 
     @available(*, unavailable)

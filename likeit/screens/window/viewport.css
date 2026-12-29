@@ -46,7 +46,7 @@
 /* The stage: the page fills it (Desktop), or a device sits centered on a gray ground */
 .vp-stage { flex: 1; min-width: 0; position: relative; display: grid; place-items: center; overflow: hidden; background: var(--color-muted); }
 .vp-stage.fill { display: block; background: var(--color-background); }
-.vp-screen { position: relative; width: calc(var(--w) * var(--s) * 1px); height: calc(var(--h) * var(--s) * 1px); border-radius: 8px; overflow: hidden; background: var(--color-background); box-shadow: 0 0 0 1px var(--color-border), 0 8px 30px rgb(0 0 0 / 0.08); }
+.vp-screen { position: relative; width: calc(var(--w) * var(--s) * 1px); height: calc(var(--h) * var(--s) * 1px); border-radius: 8px; overflow: hidden; background: var(--color-background); box-shadow: 0 0 0 1px var(--color-border), 0 8px 40px rgb(0 0 0 / 0.15); }
 .vp-stage.fill .vp-screen { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
 .vp-view { width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden; position: relative; container: page / inline-size; }
 .vp-stage.fill .vp-view { width: 100%; height: 100%; transform: none; }
