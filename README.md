@@ -99,8 +99,9 @@ Besides the files you open, this is everything likeit touches, and why.
   likeit's (no way into the app, no files) and likeit never reads what you type. The
   window has website data of its own, apart from your frames', so nothing a page starts
   there can lend a frame its internet access. Your app's cookies (those of `localhost` or
-  `127.0.0.1`, never the login service's) are copied into the window when it opens and
-  back to the frames when it closes, so they're signed in or out as you left it. Frames
+  `127.0.0.1`, never the login service's) are copied into the window when it opens, and
+  what you changed there is copied back to the frames when it closes, so signing in or out
+  carries over. Frames
   still can't reach the internet. Google refuses to sign in inside apps like this one, and a session
   that only lives in localStorage stays in the window: frames have their own.
 - **The page open in your browser.** On a board with live frames, while it's the tab in

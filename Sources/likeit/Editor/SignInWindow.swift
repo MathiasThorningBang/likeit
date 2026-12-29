@@ -8,7 +8,8 @@ import WebKit
 /// It has a website data store of its own, kept between sign-ins. What a page starts or keeps
 /// there, a service worker above all, is out of the frames' reach: sharing their store, a
 /// worker started here ran their pages' requests without their network rules. Only the dev
-/// server's cookies go across: in when the window opens, back when it closes.
+/// server's cookies go across: in when the window opens, and back, when it closes, whatever
+/// the window changed about them.
 ///
 /// Unlike every other web view in likeit this one has no network rules, so it gets nothing of
 /// the app's: no message handlers, URL schemes or files. Only the user opens it.
@@ -30,21 +31,14 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
     /// Where the frames' cookies are.
     private let frames: WKWebsiteDataStore
     private let ownStore = WKWebsiteDataStore(forIdentifier: SignInWindow.storeID)
-    /// The window has the frames' cookies: only then may its own go back over theirs.
-    private var hasCookies = false
+    /// The host's cookies here when the frames had the same: what's changed since goes back
+    /// to them. Nil until they've been copied in.
+    private var shared: [HTTPCookie]?
 
     private static let storeID = UUID(uuidString: "7E0B5C1A-3D52-4F4B-9C55-2B0A6E9D1F38")!
     /// Windows whose cookies aren't back yet, also closed ones.
     private static var unreturned: [SignInWindow] = []
     private static var copying: Task<Void, Never>?
-
-    static var hasUnreturned: Bool { !unreturned.isEmpty }
-
-    /// Before quitting: closes what's open and waits until the cookies are back.
-    static func returnAll() async {
-        for window in unreturned { window.close() }
-        await copying?.value
-    }
 
     /// One copy at a time, in the order asked: a window reopened at once gets what the one
     /// before it brought back.
@@ -59,19 +53,52 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
         return task
     }
 
+    static func cookies(of host: String, in store: WKHTTPCookieStore) async -> [HTTPCookie] {
+        // A cookie set with Domain=localhost is kept as .localhost.
+        await store.allCookies().filter { $0.domain == host || $0.domain == ".\(host)" }
+    }
+
+    private static func place(_ cookie: HTTPCookie) -> [String] { [cookie.name, cookie.domain, cookie.path] }
+
+    /// A hash of all a cookie says, to tell whether it changed: HTTPCookie's == leaves out the
+    /// expiry, so a renewed session would pass for the same. Only compared, in memory.
+    private static func mark(_ cookie: HTTPCookie) -> Int {
+        var hasher = Hasher()
+        hasher.combine(place(cookie))
+        hasher.combine(cookie.value)
+        hasher.combine(cookie.expiresDate)
+        hasher.combine(cookie.isSecure)
+        hasher.combine(cookie.isHTTPOnly)
+        hasher.combine(cookie.sameSitePolicy?.rawValue)
+        return hasher.finalize()
+    }
+
     /// Makes `host`'s cookies in `target` those of `source`, with all they say: the values
     /// only pass through.
-    static func copyCookies(of host: String, from source: WKHTTPCookieStore, to target: WKHTTPCookieStore) async {
-        func ofHost(_ store: WKHTTPCookieStore) async -> [HTTPCookie] {
-            // A cookie set with Domain=localhost is kept as .localhost.
-            await store.allCookies().filter { $0.domain == host || $0.domain == ".\(host)" }
+    static func mirrorCookies(of host: String, from source: WKHTTPCookieStore, to target: WKHTTPCookieStore) async {
+        let wanted = await cookies(of: host, in: source)
+        await change(target, host: host, from: await cookies(of: host, in: target), to: wanted)
+    }
+
+    /// Does to `store` what turned `before` into `after`: the ones gone are removed, the new
+    /// and changed ones set. Its other cookies stay, also ones it got in the meantime.
+    static func change(_ store: WKHTTPCookieStore, host: String, from before: [HTTPCookie], to after: [HTTPCookie]) async {
+        let gone = Set(before.map(place)).subtracting(after.map(place))
+        for cookie in await cookies(of: host, in: store) where gone.contains(place(cookie)) {
+            await store.deleteCookie(cookie)
         }
-        let cookies = await ofHost(source)
-        let kept = Set(cookies.map { [$0.name, $0.domain, $0.path] })
-        for cookie in await ofHost(target) where !kept.contains([cookie.name, cookie.domain, cookie.path]) {
-            await target.deleteCookie(cookie)
-        }
-        for cookie in cookies { await target.setCookie(cookie) }
+        let unchanged = Set(before.map(mark))
+        for cookie in after where !unchanged.contains(mark(cookie)) { await store.setCookie(cookie) }
+    }
+
+    private var host: String { url.host() ?? "" }
+
+    /// What has happened to the cookies here goes to the frames.
+    private func bringBack() async {
+        guard let before = shared else { return }
+        let now = await Self.cookies(of: host, in: ownStore.httpCookieStore)
+        await Self.change(frames.httpCookieStore, host: host, from: before, to: now)
+        shared = now
     }
 
     init(url: URL, frames: WKWebsiteDataStore, over parent: NSWindow?) {
@@ -86,8 +113,13 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
         (windows[0] as? BrowserWindow)?.host = Self.host(of: url)
         Self.unreturned.append(self)
         Self.inTurn { [self] in
-            await Self.copyCookies(of: url.host() ?? "", from: frames.httpCookieStore, to: ownStore.httpCookieStore)
-            hasCookies = true
+            // Another window on this host shares the store: what was done there goes to
+            // the frames first, or the copy would wipe it.
+            for other in Self.unreturned where other !== self && other.host == host {
+                await other.bringBack()
+            }
+            await Self.mirrorCookies(of: host, from: frames.httpCookieStore, to: ownStore.httpCookieStore)
+            shared = await Self.cookies(of: host, in: ownStore.httpCookieStore)
             // Closed meanwhile: nothing to load.
             if !windows.isEmpty { webView.load(URLRequest(url: url)) }
         }
@@ -155,9 +187,7 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
         guard index == 0 else { return }
         onClose?()
         Self.inTurn { [self] in
-            if hasCookies {
-                await Self.copyCookies(of: url.host() ?? "", from: ownStore.httpCookieStore, to: frames.httpCookieStore)
-            }
+            await bringBack()
             Self.unreturned.removeAll { $0 === self }
             onReturn?()
         }

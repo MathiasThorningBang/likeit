@@ -46,15 +46,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        // A sign-in window's cookies go back to the frames first, or the login would be lost.
-        // Asked again when that's done: waiting here would hold up the copying.
-        if SignInWindow.hasUnreturned {
-            Task {
-                await SignInWindow.returnAll()
-                sender.terminate(nil)
-            }
-            return .terminateCancel
-        }
         // Restart now has already asked.
         if UpdateChecker.shared.takeRestartConfirmation() {
             AppModel.shared.session.flushAll()
