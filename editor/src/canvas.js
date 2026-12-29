@@ -515,7 +515,8 @@ function setLiveHeight(node, height) {
   // frame nearest the middle of the screen (its nearest point: a long page's own middle may be
   // far off) stays where it is. Not for a board seen from its top.
   const above = view && box(node).y * view.z + view.y < 0
-  const anchor = above && canvas.nodes.filter((n) => n.type !== 'group' && boxes.has(n.id) && placement(n).onScreen)
+  const anchor = above && canvas.nodes.filter((n) => n.type !== 'group' && boxes.has(n.id) && placement(n).onScreen &&
+    (n !== node || placement(n).reach === 0)) // the growing page only when it's what's looked at
     .sort((a, b) => placement(a).reach - placement(b).reach)[0]
   const was = anchor && box(anchor).y
   relayout()
