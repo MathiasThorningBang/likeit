@@ -28,6 +28,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     private var entryCookies: Task<Set<Int>, Never>?
     /// The moment the look after leaving a live frame waits, cut short when another is entered.
     private var lookDelay: Task<Void, Never>?
+    /// The board's sign-in window, while it's open.
+    private(set) var signInWindow: SignInWindow?
 
     /// Nothing loads until the offline rules are installed.
     private var isOffline = false
@@ -80,7 +82,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(LocalFileSchemeHandler(), forURLScheme: "mdfile")
         for name in ["canvasReady", "contentChanged", "openFile", "openLink", "toggleTask", "editFrame", "editStructure",
-                     "frameSelection", "annotation", "copyText", "copyAll", "snapshots", "liveFrame"] {
+                     "frameSelection", "annotation", "copyText", "copyAll", "snapshots", "liveFrame", "signIn"] {
             config.userContentController.add(messageProxy, name: name)
         }
         webView = EditorWebView(frame: .zero, configuration: config)
@@ -181,10 +183,15 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
               let nodes = canvas["nodes"] as? [[String: Any]] else { return nil }
         let hosts = nodes.compactMap { node -> Substring? in
             guard node["type"] as? String == "link", let url = node["url"] as? String else { return nil }
-            return url.firstMatch(of: #/^https?://(localhost|127\.0\.0\.1):\d+(/|$)/#)?.1
+            return devServerHost(url)
         }
         if hosts.isEmpty { return nil }
         return hosts.allSatisfy { $0 == "127.0.0.1" } ? "127.0.0.1" : "localhost"
+    }
+
+    /// localhost or 127.0.0.1 for an address a live frame can have.
+    private static func devServerHost(_ url: String) -> Substring? {
+        url.firstMatch(of: #/^https?://(localhost|127\.0\.0\.1):\d+(/|$)/#)?.1
     }
 
     /// The first live frame came, or they're all on this Mac's other name now: the page moves
@@ -230,6 +237,31 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
             }
         }
         entryCookies = entered ? Task { await cookieMarks(pageHost) } : nil
+    }
+
+    /// Only for the board's own "Sign in…": the message comes from the canvas page, never a
+    /// frame, and only a dev server's address is opened.
+    private func signIn(at address: String) {
+        guard Self.devServerHost(address) != nil, let url = URL(string: address) else { return }
+        if let window = signInWindow {
+            // Another page of the same app: the window stays where the user is in it.
+            if !window.failed, SignInWindow.host(of: window.url) == SignInWindow.host(of: url) { return window.show() }
+            window.close()
+        }
+        let window = SignInWindow(url: url, frames: webView.configuration.websiteDataStore, over: webView.window)
+        window.onClose = { [weak self] in self?.signInWindow = nil }
+        // Always, whatever the cookies say: a new sign-in can use the names that were there.
+        window.onReturn = { [weak self] in
+            self?.webView.evaluateJavaScript("window.reloadLive(\(jsonString(url.host() ?? "")), null)")
+        }
+        signInWindow = window
+    }
+
+    /// The tab closed: its sign-in window goes with it. Its cookies still come back.
+    func close() {
+        signInWindow?.onReturn = nil
+        signInWindow?.close()
+        signInWindow = nil
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -439,6 +471,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         case "liveFrame":
             guard let body = message.body as? [String: Any] else { return }
             liveFrameChanged(left: body["left"] as? String, entered: body["entered"] is String)
+        case "signIn":
+            if let address = message.body as? String { signIn(at: address) }
         case "copyAll":
             if let folderURL { PreviewNotes.copyAll(folder: folderURL) }
         case "copyText":

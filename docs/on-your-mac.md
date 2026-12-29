@@ -30,6 +30,18 @@ Besides the files you open, this is everything likeit touches, and why.
 - **Your dev server.** The home screen sends a HEAD request to `http://localhost:<port>/`
   for each Next.js project it lists, to show whether its dev server is running. Live
   frames load their pages from that server. Neither leaves your Mac.
+- **The sign-in window.** ▾ on a live page › Sign in… opens your app's page in a small
+  window that works like a browser: unlike everything else that shows a page of yours in
+  likeit, it may use the internet, so it can reach the service your app signs in with. The
+  title shows the host you're on. Only you can open it, the pages in it get nothing of
+  likeit's (no way into the app, no files) and likeit never reads what you type. The
+  window has website data of its own, apart from your frames', so nothing a page starts
+  there can lend a frame its internet access. Your app's cookies (those of `localhost` or
+  `127.0.0.1`, never the login service's) are copied into the window when it opens, and
+  what you changed there is copied back to the frames when it closes, so signing in or out
+  carries over. Frames still can't reach the internet. Google refuses to sign in inside
+  apps like this one, and a session that only lives in localStorage stays in the window:
+  frames have their own.
 - **The page open in your browser.** On a board with live frames, while it's the tab in
   front, likeit asks Chrome, Safari, Arc, Brave and Edge for the URL of each window's
   front tab, about once a second. A frame showing the same page gets an "In browser"

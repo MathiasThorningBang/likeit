@@ -21,14 +21,30 @@ convention here; follow the project's own conventions and its CLAUDE.md or AGENT
 
 ## Signing in
 
-If the app needs a login, the user enters one frame (double-click it), signs in there and
-leaves it (Esc). The other frames on that host then load again, signed in, and the session is
-kept like in a browser. Signing out works the same way. Another board that is already open
-follows when it's reloaded (context menu). Use
+If the app needs a login, the user has two ways, and the session is kept like in a browser:
+
+- **▾ on a page's label › Sign in…** opens that page in a small window that may use the
+  internet. Use it when the login leaves this Mac: a hosted auth service called from the
+  browser (hosted Supabase, Microsoft Entra), a redirect to a provider, a popup. When the
+  window closes, the frames on that host load again, signed in.
+- **In a frame** (double-click it), when the sign-in goes through the dev server (a server
+  action or route handler) or a local auth server. Leave the frame (Esc) and the other
+  frames on that host load again. Signing out works the same way.
+
+Another board that is already open follows when it's reloaded (context menu). Use
 `localhost` in every URL: `localhost` and `127.0.0.1` have separate cookies.
-The frames reach nothing but this Mac, so the sign-in has to go through the dev server (a
-server action or route handler) or a local auth server. A form that calls a hosted auth
-service from the browser, an OAuth provider or a link in an email doesn't work.
+
+What doesn't work, so say it instead of trying to get around it:
+
+- **Sessions in localStorage** (supabase-js's `createClient` by default, MSAL with
+  `localStorage`): the window and the frames don't share it, so signing in there doesn't
+  sign the frames in. Sessions in cookies work (`@supabase/ssr` uses cookies).
+- **Google sign-in**: Google refuses it in embedded web views (`disallowed_useragent`).
+  Don't change or fake the user agent; offer another way to sign in, such as e-mail and
+  password for a test user.
+- **A link in an email** opens in the user's browser, not in likeit.
+
+The frames themselves reach nothing but this Mac.
 
 ## The board
 
