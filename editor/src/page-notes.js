@@ -18,7 +18,7 @@ import panelCSS from './notes-panel.css'
   let others = null // open notes elsewhere in the file, for Copy all: { count, files }
   let on = false
   let hovered = null
-  let draft = null // { x, y, element, card }
+  let draft = null // { pin, card }
   let copyNext = null // ⌘Enter: the note to copy for the agent once Swift has saved it
   let active = null
   let showResolved = false
@@ -59,8 +59,10 @@ import panelCSS from './notes-panel.css'
   `
 
   const pinsLayer = h('div')
+  // Apart from the pins: taking the card out to redraw them would drop its focus.
+  const draftLayer = h('div')
   const panelLayer = h('div')
-  shadow.append(sheet, pinsLayer, panelLayer)
+  shadow.append(sheet, pinsLayer, draftLayer, panelLayer)
 
   // Where a note's element is now: on the element when it's found, else where it was pinned.
   function spot(note) {
@@ -104,14 +106,13 @@ import panelCSS from './notes-panel.css'
       pin.style.top = `${s.y}px`
       parts.push(pin)
     }
-    if (draft) {
-      const pin = h('div', { class: 'pin draft' }, String(Math.max(0, ...notes.map((n) => n.n || 0)) + 1))
-      pin.style.left = `${draft.x}px`
-      pin.style.top = `${draft.y}px`
-      parts.push(pin, draft.card)
-    }
     pinsLayer.replaceChildren(...parts)
-    if (draft && !draft.focused) { draft.focused = true; draft.card.querySelector('textarea').focus() }
+    if (draft) draft.pin.textContent = String(Math.max(0, ...notes.map((n) => n.n || 0)) + 1)
+  }
+
+  function setDraft(next) {
+    draft = next
+    draftLayer.replaceChildren(...(draft ? [draft.pin, draft.card] : []))
   }
 
   const whereOf = (note) => {
@@ -182,7 +183,7 @@ import panelCSS from './notes-panel.css'
 
   // The card where the note is written, by the pin, as on the board.
   function openDraft(x, y, element) {
-    const close = () => { draft = null; renderPins() }
+    const close = () => setDraft(null)
     const card = keep(draftCard({
       label: element.dataId ?? element.tag,
       onSave: (value, copy) => {
@@ -198,15 +199,19 @@ import panelCSS from './notes-panel.css'
     const right = !hidden && notes.length ? 300 : 0
     card.style.left = `${Math.max(8, Math.min(x + 16, innerWidth - right - 296))}px`
     card.style.top = `${Math.max(8, Math.min(y - 12, innerHeight - 160))}px`
-    draft = { x, y, element, card }
+    const pin = h('div', { class: 'pin draft' })
+    pin.style.left = `${x}px`
+    pin.style.top = `${y}px`
+    setDraft({ pin, card })
     active = null
     renderPins()
+    card.querySelector('textarea').focus()
   }
 
   function setOn(value) {
     on = value
     hovered = null
-    if (!on) draft = null
+    if (!on) setDraft(null)
     redraw()
   }
 
