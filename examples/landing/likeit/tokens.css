@@ -30,7 +30,7 @@
   --color-danger: #d6455d;
   --color-grid: #D9D9D4;
 
-  /* Brand color candidates for "Like it" (screens/likeit-color.html) */
+  /* Brand color candidates for "Like it" (screens/archive/likeit-color.html) */
   --brand-blue: #2F6BFF;
   --brand-lime: #B6F03A;
   --brand-ink: #0A0A0A;
@@ -162,6 +162,12 @@
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
   --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
+}
+
+::view-transition-group(root) { animation-duration: 200ms; }
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-id="nav"] { background: var(--color-bg) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 }
 
 /* Base: just enough that frames need no reset of their own */

@@ -19,7 +19,7 @@ enum FileKind {
         switch ext {
         case "canvas": "Canvas"
         case "html", "htm": "Page"
-        case "md", "markdown": "MD"
+        case _ where FolderScanner.markdownExtensions.contains(ext): "MD"
         case _ where FolderScanner.codeExtensions.contains(ext): "Code"
         default: nil
         }
@@ -144,7 +144,7 @@ final class FileTreeModel: ObservableObject {
     }
 }
 
-/// The folder of the board in front, on the left of every tab, like Figma's layers.
+/// The active tab's group folder, or all projects, on the left of every tab, like Figma's layers.
 /// Hidden to a small icon in the editor's corner, as the canvas's Properties panel;
 /// also from View > Hide Files (⌘\\), which doesn't animate (a shortcut shouldn't).
 /// A click on a file that's on the open board shows its frame; anything else, or a
@@ -353,7 +353,7 @@ private struct FileRow: View {
         .padding(.trailing, 8)
         .frame(height: 28)
         .background(RoundedRectangle(cornerRadius: 6).fill(
-            isCurrent ? Color.accentColor.opacity(0.14) : (hover.isHovered ? Theme.muted : .clear)))
+            isCurrent ? ThemeSettings.shared.accent.opacity(0.14) : (hover.isHovered ? Theme.muted : .clear)))
         .padding(.horizontal, 6)
         .contentShape(Rectangle())
         .clickable(hover)

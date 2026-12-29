@@ -14,7 +14,7 @@ final class AppModel: ObservableObject {
     /// used to re-present the window after the user closed it.
     var showWindow: (() -> Void)?
 
-    /// Open a markdown/HTML file or add a folder as a project.
+    /// Open a file, or add a folder as a project.
     func open(_ url: URL) {
         open([url])
     }
@@ -96,8 +96,7 @@ final class AppModel: ObservableObject {
         bringWindowFront()
     }
 
-    /// A new board is a project folder: <folder>.canvas, the starter tokens.css and an
-    /// empty screens/, the layout skills/likeit-canvas expects. Opens in a tab.
+    /// A new board is a project folder from Templates/project, its board named <folder>.canvas. Opens in a tab.
     /// The save panel starts in `directory`, or next to the file in front.
     func newBoard(in directory: URL? = nil) {
         let panel = NSSavePanel()
@@ -140,9 +139,6 @@ final class AppModel: ObservableObject {
                 session.showToast("Couldn't copy the example board")
                 return
             }
-            // Named after its folder, as New Board does.
-            try? fm.moveItem(at: folder.appendingPathComponent("likeit.canvas"),
-                             to: folder.appendingPathComponent("likeit-example.canvas"))
         }
         let boards = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil))?
             .filter { $0.pathExtension == "canvas" } ?? []
@@ -178,10 +174,12 @@ final class AppModel: ObservableObject {
         }
 
         let board = folder.appendingPathComponent(folder.lastPathComponent).appendingPathExtension("canvas")
-        var canvas: [String: Any] = ["nodes": [Any](), "edges": [Any]()]
-        if let data = try? Data(contentsOf: board),
-           let existing = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            canvas = existing
+        guard var canvas = Self.canvasToAddTo(board) else {
+            let alert = NSAlert()
+            alert.messageText = "Couldn't read \(board.lastPathComponent)"
+            alert.informativeText = "It isn't valid JSON, so it's left as it is. Fix the file, then make the board again."
+            alert.runModal()
+            return
         }
         var nodes = canvas["nodes"] as? [[String: Any]] ?? []
         let number = { (node: [String: Any], key: String) in node[key] as? Double ?? 0 }
@@ -227,13 +225,22 @@ final class AppModel: ObservableObject {
                 return
             }
         }
-        open([folder, board])
+        // With only dynamic routes, a new board was never written: there's none to open.
+        open(FileManager.default.fileExists(atPath: board.path) ? [folder, board] : [folder])
         var notes: [String] = []
         if added == 0 { notes.append("No new pages") }
         if project.dynamicCount > 0 {
             notes.append("\(project.dynamicCount) dynamic route\(project.dynamicCount == 1 ? "" : "s") skipped")
         }
         if !notes.isEmpty { session.showToast(notes.joined(separator: " · ")) }
+    }
+
+    /// What Board from Next.js Project adds pages to: the board's JSON, or an empty one if
+    /// there's no board yet. Nil for a board that can't be read, which is never written over.
+    nonisolated static func canvasToAddTo(_ board: URL) -> [String: Any]? {
+        guard FileManager.default.fileExists(atPath: board.path) else { return ["nodes": [Any](), "edges": [Any]()] }
+        guard let data = try? Data(contentsOf: board) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
     func openPanel() {
@@ -243,14 +250,6 @@ final class AppModel: ObservableObject {
         panel.allowedContentTypes = [.markdown, .html, .jsonCanvas]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         open(url)
-    }
-
-    func saveActive() {
-        session.saveActive()
-    }
-
-    func closeActive() {
-        session.closeActive()
     }
 
     // MARK: - Termination

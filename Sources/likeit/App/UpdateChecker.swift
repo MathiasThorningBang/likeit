@@ -4,7 +4,7 @@ import SwiftUI
 /// Asks the website for the latest release at launch and every 24 h. A version newer
 /// than the running one, and not announced before, shows the toast once. An app that
 /// `build.sh` made knows its clone, and Update builds the release there (a stopgap until
-/// there's a download, #82).
+/// the downloaded app can update itself, #15; #82).
 @MainActor
 final class UpdateChecker: ObservableObject {
     static let shared = UpdateChecker()
@@ -182,6 +182,10 @@ final class UpdateChecker: ObservableObject {
         process.arguments = ["-c", script, Bundle.main.bundlePath]
         try? process.run()
         NSApp.terminate(nil)
+        // Only reached when quitting was cancelled: don't reopen at some later quit.
+        process.terminate()
+        install = .idle
+        AppModel.shared.session.showToast("Quit and reopen likeit to finish updating")
     }
 
     /// Runs a command in the user's login shell, as from Terminal, so Swift and git are

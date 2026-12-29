@@ -462,7 +462,7 @@ body[data-tabgroups="tint"] .group-chip.pressed { background: var(--color-backgr
 /* Frame that has been entered (double-click): its label turns blue */
 .node.entered .body { outline: 1px solid var(--color-primary); outline-offset: 0; }
 .node.entered .label { color: var(--color-primary); }
-.node .body iframe { border: 0; transform-origin: 0 0; pointer-events: none; display: block; }
+.node .body img { display: block; width: 100%; }
 
 /* Board (Web/canvas.html), shared by the tab screens. doc-canvas.html keeps its own copy. */
 .board {

@@ -54,6 +54,8 @@ struct UsageDataPrompt: View {
                     .foregroundStyle(Theme.secondaryForeground)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(intro + " PostHog, and nothing is sent unless you say yes.")
+                    // The pill's button is inside the ignored children.
+                    .accessibilityAction(named: "Open posthog.com") { NSWorkspace.shared.open(UsageData.posthog) }
                 }
                 HStack(alignment: .top, spacing: 12) {
                     list("What we count", Self.counted, icon: "checkmark", color: Color(hex: Brand.accentHex))

@@ -5,20 +5,7 @@ struct LikeitApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
-        Self.migrateDefaults()
         Brand.registerFonts()
-    }
-
-    /// The bundle id was com.mathiasbang.LocalCanvas. Once, before anything reads them,
-    /// the old settings, projects and recents come over to this one.
-    private static func migrateDefaults() {
-        let defaults = UserDefaults.standard
-        guard !defaults.bool(forKey: "migratedLocalCanvas"),
-              let old = defaults.persistentDomain(forName: "com.mathiasbang.LocalCanvas") else { return }
-        for (key, value) in old where defaults.object(forKey: key) == nil {
-            defaults.set(value, forKey: key)
-        }
-        defaults.set(true, forKey: "migratedLocalCanvas")
     }
 
     var body: some Scene {
@@ -45,9 +32,9 @@ struct LikeitApp: App {
                     .keyboardShortcut("o")
             }
             CommandGroup(replacing: .saveItem) {
-                Button("Save") { AppModel.shared.saveActive() }
+                Button("Save") { AppModel.shared.session.saveActive() }
                     .keyboardShortcut("s")
-                Button("Close File") { AppModel.shared.closeActive() }
+                Button("Close File") { AppModel.shared.session.closeActive() }
                     .keyboardShortcut("w")
             }
             CommandGroup(replacing: .sidebar) {
@@ -65,7 +52,7 @@ struct LikeitApp: App {
     }
 }
 
-/// View > Show/Hide Files: the files sidebar's only switch.
+/// View > Show/Hide Files.
 private struct FilesMenuItem: View {
     @ObservedObject var session: SessionModel
 

@@ -32,7 +32,7 @@ final class ImageViewerController: NSObject, DocumentViewController, WKNavigatio
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
         controller.addUserScript(WKUserScript(
-            source: PreviewRuntime.script(fragment: false),
+            source: PreviewRuntime.script(),
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         ))

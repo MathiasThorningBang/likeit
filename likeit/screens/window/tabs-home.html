@@ -21,7 +21,7 @@
 .file { display: grid; grid-template-columns: 112px 1fr 200px 110px; align-items: center; gap: 18px; padding: 6px 8px; border-radius: 8px; }
 .file:hover { background: var(--color-muted); }
 .thumb { position: relative; width: 112px; height: 64px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-card); overflow: hidden; }
-.thumb iframe { border: 0; width: 1440px; height: 820px; transform: scale(0.0778); transform-origin: 0 0; pointer-events: none; }
+.thumb img { display: block; width: 100%; }
 .thumb .badge { position: absolute; left: 4px; top: 4px; width: 14px; height: 14px; border-radius: 4px; }
 .thumb.md { padding: 10px 14px; display: grid; gap: 5px; align-content: start; background: var(--color-background); }
 .thumb.md i { display: block; height: 4px; border-radius: 2px; background: var(--color-border); }
@@ -56,13 +56,13 @@
         <div class="when">Just now</div>
       </a>
       <a class="file">
-        <div class="thumb"><span class="badge" style="background: var(--type-html)"></span><iframe data-thumb="../../examples/design-test/screens/dashboard.html"></iframe></div>
+        <div class="thumb"><span class="badge" style="background: var(--type-html)"></span><img src="../../assets/thumbs/test-dashboard.jpg" alt=""></div>
         <div class="fname">dashboard<small>Screen · 1440 × 900</small></div>
         <div class="where">&lrm;~/Projects/likeit/examples/design-test/screens</div>
         <div class="when">4 min ago</div>
       </a>
       <a class="file">
-        <div class="thumb"><span class="badge" style="background: var(--type-html)"></span><iframe data-thumb="../../examples/design-test/screens/landing.html"></iframe></div>
+        <div class="thumb"><span class="badge" style="background: var(--type-html)"></span><img src="../../assets/thumbs/test-landing.jpg" alt=""></div>
         <div class="fname">landing<small>Screen · 1440 × 2400</small></div>
         <div class="where">&lrm;~/Projects/likeit/examples/design-test/screens</div>
         <div class="when">4 min ago</div>
@@ -89,8 +89,5 @@
   </div>
 </div>
 <script src="chrome.js"></script>
-<script>
-document.querySelectorAll('iframe[data-thumb]').forEach((f) => { f.src = f.dataset.thumb })
-</script>
 </body>
 </html>
