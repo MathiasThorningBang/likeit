@@ -48,6 +48,20 @@ extension itself is never sent.
 * Your IP address: PostHog sees it when the request arrives, as any server does, and the
   project is set to discard it
 
+## The update check
+
+Looking for a new version is not usage data and happens whether you said yes or no. It's a
+plain GET with no body, no ID and nothing about you, your Mac or your files. The server sees
+what any web request shows: your IP address, your language and a User-Agent with likeit's
+version.
+
+* A downloaded app fetches `https://www.likeit.website/appcast.xml` once a day, with
+  [Sparkle](https://sparkle-project.org), whose system profile is off. A new version is
+  downloaded from GitHub. Settings › About › Update automatically turns the downloading
+  off, not the check.
+* An app built from a clone fetches `https://www.likeit.website/latest.json` at launch and
+  every 24 hours.
+
 ## How long it is kept
 
 Events are kept for 12 months. PostHog then deletes them in a cleanup that runs once a

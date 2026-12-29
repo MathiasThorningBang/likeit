@@ -4,6 +4,20 @@ cd "$(dirname "$0")"
 
 # ./build.sh installs a local build in /Applications. ./build.sh --release signs with
 # Developer ID, notarizes and staples, and leaves the app and its disk image in build/ (#5).
+# Only a release build updates itself (Sparkle). Publishing one, in this order:
+#   1. Info.plist: raise CFBundleShortVersionString and CFBundleVersion. Sparkle compares
+#      the build number, so a release without a higher one reaches nobody.
+#   2. ./build.sh --release
+#   3. gh release create v<version> build/likeit-<version>.dmg
+#   4. Sign the disk image for Sparkle, with the private key in the login keychain:
+#        .build/artifacts/sparkle/Sparkle/bin/sign_update build/likeit-<version>.dmg
+#   5. Add the release to the website's appcast.xml: the download's URL, that signature
+#      and length, the build number as sparkle:version.
+#   6. latest.json on the website, for 1.0 and for apps built from a clone.
+#   7. The changelog.
+# The key pair is made once (.build/artifacts/sparkle/Sparkle/bin/generate_keys), its public
+# half goes in SPARKLE_PUBLIC_KEY below and the private half is backed up (generate_keys -x
+# <file>), never in a repo or CI. Without it no app out there can be updated by Sparkle.
 # ./build.sh --dev is for trying a change: a debug build, which compiles three to five
 # times faster, then it quits the running app, installs the new one and returns when its window is
 # up. Judge the speed of boards on a build without it.
@@ -19,6 +33,16 @@ case "$*" in
 esac
 RELEASE_IDENTITY="${LIKEIT_RELEASE_IDENTITY:-Developer ID Application: BANG & CO. ApS (8CBRAVVAAQ)}"
 NOTARY_PROFILE="${LIKEIT_NOTARY_PROFILE:-likeit-notary}"
+SPARKLE_FEED_URL="https://www.likeit.website/appcast.xml"
+# PLACEHOLDER: the EdDSA public key from generate_keys. --release stops until it's here.
+SPARKLE_PUBLIC_KEY="REPLACE_WITH_SPARKLE_PUBLIC_KEY"
+# A real key is 32 bytes in base64.
+if $RELEASE && ! [[ "$SPARKLE_PUBLIC_KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+  echo "❌ SPARKLE_PUBLIC_KEY in build.sh is not filled in, so this release could never update itself." >&2
+  echo "   Run .build/artifacts/sparkle/Sparkle/bin/generate_keys once (after swift build) and paste" >&2
+  echo "   the public key it prints." >&2
+  exit 1
+fi
 
 swift build -c "$CONFIG"
 
@@ -27,6 +51,16 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp ".build/$CONFIG/likeit" "$APP/Contents/MacOS/"
 cp -R ".build/$CONFIG/likeit_likeit.bundle" "$APP/Contents/Resources/"
+
+# Sparkle. Every build links it; only a release build starts it. Its XPC services are for
+# sandboxed apps, so they're left out.
+FRAMEWORK="$APP/Contents/Frameworks/Sparkle.framework"
+mkdir -p "$APP/Contents/Frameworks"
+cp -R ".build/$CONFIG/Sparkle.framework" "$APP/Contents/Frameworks/"
+rm -rf "$FRAMEWORK/XPCServices" "$FRAMEWORK/Versions/B/XPCServices"
+# Signed inside out, each part before what holds it, the app last. codesign's --deep would
+# miss Autoupdate.
+SPARKLE_CODE=("$FRAMEWORK/Versions/B/Autoupdate" "$FRAMEWORK/Versions/B/Updater.app" "$FRAMEWORK")
 
 # The agent skills the app installs in ~/.claude/skills (AgentTools.swift). The stamp
 # tells it a build brings new ones.
@@ -46,6 +80,16 @@ cp Info.plist "$APP/Contents/Info.plist"
 # release build goes to other people's Macs, where that path means nothing.
 if ! $RELEASE && git rev-parse --git-dir >/dev/null 2>&1; then
   plutil -insert LikeitSourceRepository -string "$PWD" "$APP/Contents/Info.plist"
+fi
+# Where a release build looks for new versions, and the key they must be signed with
+# (SparkleUpdater). Checks and automatic updates are on from the start, and a download is
+# verified before its disk image is opened.
+if $RELEASE; then
+  plutil -insert SUFeedURL -string "$SPARKLE_FEED_URL" "$APP/Contents/Info.plist"
+  plutil -insert SUPublicEDKey -string "$SPARKLE_PUBLIC_KEY" "$APP/Contents/Info.plist"
+  for KEY in SUEnableAutomaticChecks SUAutomaticallyUpdate SUVerifyUpdateBeforeExtraction; do
+    plutil -insert "$KEY" -bool true "$APP/Contents/Info.plist"
+  done
 fi
 cp AppIcon.icns AppIconDark.png "$APP/Contents/Resources/"
 # likeit's own license and those of the packages in its web bundles (editor/build.mjs).
@@ -67,11 +111,14 @@ if $RELEASE; then
   }
 
   # Hardened runtime and a secure timestamp, which notarization requires. The bundle's
-  # only Mach-O is the executable; the CLI in Templates/bin is a script and is sealed
-  # by the app's signature.
+  # Mach-Os are the executable and Sparkle's; the CLI in Templates/bin is a script and is
+  # sealed by the app's signature.
+  for CODE in "${SPARKLE_CODE[@]}"; do
+    codesign --force --options runtime --timestamp --sign "$RELEASE_IDENTITY" "$CODE"
+  done
   codesign --force --options runtime --timestamp --entitlements likeit.entitlements \
     --sign "$RELEASE_IDENTITY" "$APP"
-  codesign --verify --strict --verbose=2 "$APP"
+  codesign --verify --deep --strict --verbose=2 "$APP"
 
   ZIP=build/likeit-notarize.zip
   rm -f "$ZIP"
@@ -138,7 +185,9 @@ fi
 # the login keychain. Without it the build falls back to ad hoc.
 IDENTITY="likeit Local Signing"
 security find-identity -p codesigning | grep -q "\"$IDENTITY\"" || IDENTITY=-
-codesign --force --deep --sign "$IDENTITY" "$APP"
+for CODE in "${SPARKLE_CODE[@]}" "$APP"; do
+  codesign --force --sign "$IDENTITY" "$CODE"
+done
 
 RUNNING=/Applications/likeit.app/Contents/MacOS/likeit
 if $DEV && pgrep -qf "^$RUNNING"; then

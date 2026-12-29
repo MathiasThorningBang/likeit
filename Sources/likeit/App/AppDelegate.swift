@@ -46,6 +46,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        AppModel.shared.prepareToTerminate() ? .terminateNow : .terminateCancel
+        // Restart now has already asked.
+        if UpdateChecker.shared.takeRestartConfirmation() {
+            AppModel.shared.session.flushAll()
+            return .terminateNow
+        }
+        return AppModel.shared.prepareToTerminate() ? .terminateNow : .terminateCancel
     }
 }
