@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import WebKit
 
 /// A code file (tokens.css, a script, JSON) in a CodeMirror editor. Saved and synced
@@ -10,7 +9,6 @@ final class CodeEditorController: NSObject, DocumentViewController, WKNavigation
     let webView: EditorWebView
     private let document: OpenDocument
     private let messageProxy = WeakMessageHandler()
-    private var subscriptions: Set<AnyCancellable> = []
     private(set) var isReady = false
     var onReady: (() -> Void)?
 
@@ -24,14 +22,11 @@ final class CodeEditorController: NSObject, DocumentViewController, WKNavigation
         messageProxy.target = self
         webView.navigationDelegate = self
         webView.fileURL = { [document] in document.url }
+        webView.copyReference = { [document] selection in document.copyReference(to: selection) }
         document.onReload = { [weak self] in
             guard let self else { return }
             webView.evaluateJavaScript("window.setCode(\(jsonString(document.text)))")
         }
-        ThemeSettings.shared.objectWillChange
-            .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
-            .sink { [weak self] _ in self?.applyTheme() }
-            .store(in: &subscriptions)
 
         let webDir = Bundle.module.url(forResource: "Web", withExtension: nil)!
         webView.loadFileURL(webDir.appendingPathComponent("code.html"), allowingReadAccessTo: webDir)

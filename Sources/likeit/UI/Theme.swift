@@ -14,8 +14,8 @@ enum Theme {
     /// Title bar behind the tabs; the darkest chrome in dark mode.
     static let tabBar = Color(light: 0xF1F1F1, dark: 0x121212)
 
-    /// File-type tags, tab squares and the unsaved dot; same values as
-    /// `--type-*` in likeit/screens/window/app.css. md is `--color-blue`.
+    /// File-type tags and Home's minimaps; same values as `--type-*` in
+    /// likeit/screens/window/app.css. md is `--color-blue`.
     static func fileType(_ ext: String) -> Color {
         switch ext {
         case "html", "htm": Color(light: 0xC4621C, dark: 0xE8914F)
@@ -94,9 +94,6 @@ final class ThemeSettings: ObservableObject {
 
     var accent: Color { Color(hex: Brand.accentHex) }
 
-    /// CSS form for the editor web views, e.g. "#2f6bff".
-    var accentCSS: String { String(format: "#%06x", Brand.accentHex) }
-
     private init() {
         appearance = UserDefaults.standard.string(forKey: "appearance").flatMap(AppearanceMode.init) ?? .system
     }
@@ -108,7 +105,7 @@ final class ThemeSettings: ObservableObject {
     /// CSS custom properties for the editor web views.
     var cssVariables: [String: String] {
         [
-            "--color-primary": accentCSS,
+            "--color-primary": String(format: "#%06x", Brand.accentHex),
             "--font-heading": "'\(Brand.font)', system-ui, sans-serif",
             "--font-body": "'\(Brand.font)', system-ui, sans-serif",
             "--font-mono": "'\(Brand.monoFont)', ui-monospace, monospace",

@@ -1,6 +1,6 @@
 ---
 name: likeit-canvas
-description: How to design with the likeit app, covering screens, pages, components and variants as HTML on a .canvas board, a running localhost project (Next.js, React, Vite) as live frames, and the user's selections, edges and annotations (.design/selection.json, .design/annotations.json). Use it whenever the project has a likeit/ folder or a .canvas file and the user asks for anything visual — a new screen, a variant, "make this bigger", "fix the annotations", "show the app on the board" — even if they don't mention likeit. Also use it when a pasted text starts with "Fix … annotations" or has a "Flow on the board" block. Covers both ways of working, the board format, and how to check and show the result.
+description: How to design with the likeit app, covering screens, pages, components and variants as HTML on a .canvas board, a running localhost project (Next.js, React, Vite) as live frames, and the user's selections, edges and annotations (.design/selection.json, .design/annotations.json). Use it whenever the project has a likeit/ folder or a .canvas file and the user asks for anything visual — a new screen, a variant, "make this bigger", "fix the annotations", "show the app on the board" — even if they don't mention likeit. Also use it when a pasted text starts with "Fix … from …/annotations.json" or "Handle these annotations from …", or has a "Flow on the board" block. Covers both ways of working, the board format, and how to check and show the result.
 ---
 
 # likeit
@@ -94,17 +94,17 @@ or "make it smaller", read `.design/selection.json` next to the `.canvas` file:
 
 `{"selection": null}` means nothing is selected. `text` is only there for text elements.
 `edges` lists the board's edges in and out of the selected element's page, by file, when
-there are any. A pasted "Fix … annotations" text has the same flow, when there is one.
+there are any. A pasted "Fix …" text has the same flow, when there is one.
 
 ## Annotations
 
 In both ways of working the user pins annotations to elements (A, click, type a note), on the board or in a page opened in its own tab.
 They live in `.design/annotations.json` next to the `.canvas` file. "Fix the annotations",
-or a pasted text that starts with "Fix … from …/.design/annotations.json", means: work
-through those annotations. A pasted text lists the ids to handle; otherwise take every
-`"status": "open"` one. The `note` in the file is the current text: the user can edit a
-note after copying it, so it wins over the text in a pasted prompt. Find annotations by
-`id`; `n` is the number on the pin, which the
+or a pasted text that starts with "Fix … from …/.design/annotations.json" (or, from Copy
+all, "Handle these annotations from …"), means: work through those annotations. A pasted
+text lists the ids to handle; otherwise take every `"status": "open"` one. The `note` in
+the file is the current text: the user can edit a note after copying it, so it wins over
+the text in a pasted prompt. Find annotations by `id`; `n` is the number on the pin, which the
 user may say ("annotation 2"). When it ends with "Use the right model for the task…", the
 user has named a model per size of task in Settings: judge the size and use that model,
 through a subagent when you can't switch your own. "Use <model> for this task…" names one.

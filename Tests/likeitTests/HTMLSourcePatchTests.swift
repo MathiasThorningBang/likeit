@@ -28,6 +28,8 @@ struct HTMLSourcePatchTests {
         let source = #"<p data-id="t">Hi</p>"#
         let result = HTMLSourcePatch.setStyle(in: source, id: "t", prop: "font-family", value: #""Geist", sans-serif"#)
         #expect(result == #"<p data-id="t" style="font-family: &quot;Geist&quot;, sans-serif">Hi</p>"#)
+        #expect(HTMLSourcePatch.setStyle(in: #"<p data-id="t" style="gap: 0">Hi</p>"#, id: "t", prop: "font-family", value: #""Geist""#)
+            == #"<p data-id="t" style="gap: 0; font-family: &quot;Geist&quot;">Hi</p>"#)
     }
 
     // MARK: setText
@@ -44,6 +46,21 @@ struct HTMLSourcePatchTests {
 
     @Test func setTextRefusesAVoidElement() {
         #expect(HTMLSourcePatch.setText(in: #"<img data-id="pic" src="a.png">"#, id: "pic", text: "x") == nil)
+    }
+
+    @Test func setTextWritesLineBreaksAndTakesThemAway() throws {
+        let source = #"<p data-id="t">One two</p>"#
+        let broken = try #require(HTMLSourcePatch.setText(in: source, id: "t", text: "One\ntwo"))
+        #expect(broken == #"<p data-id="t">One<br>two</p>"#)
+        #expect(HTMLSourcePatch.setText(in: broken, id: "t", text: "One\ntwo <3\nthree")
+            == #"<p data-id="t">One<br>two &lt;3<br>three</p>"#)
+        #expect(HTMLSourcePatch.setText(in: broken, id: "t", text: "One two") == source)
+        // A trailing ⇧Return is two breaks; an emptied element can be typed in again.
+        #expect(HTMLSourcePatch.setText(in: source, id: "t", text: "One\n\n") == #"<p data-id="t">One<br><br></p>"#)
+        #expect(HTMLSourcePatch.setText(in: broken, id: "t", text: "") == #"<p data-id="t"></p>"#)
+        #expect(HTMLSourcePatch.setText(in: #"<p data-id="t"></p>"#, id: "t", text: "One two") == source)
+        #expect(HTMLSourcePatch.setText(in: #"<p data-id="t">a<BR />b</p>"#, id: "t", text: "ab") == #"<p data-id="t">ab</p>"#)
+        #expect(HTMLSourcePatch.setText(in: #"<p data-id="t">a<br><b>b</b></p>"#, id: "t", text: "x") == nil)
     }
 
     // MARK: Ambiguous targets
@@ -72,6 +89,7 @@ struct HTMLSourcePatchTests {
     @Test func removeInlineLeavesTheRestOfTheLine() {
         let source = #"<p>One <span data-id="s">two</span> three</p>"#
         #expect(HTMLSourcePatch.remove(in: source, id: "s") == "<p>One  three</p>")
+        #expect(HTMLSourcePatch.remove(in: #"<p>One <span data-id="s">two</span>"#, id: "s") == "<p>One ")
     }
 
     @Test func removeTakesNestedElements() {
@@ -123,5 +141,77 @@ struct HTMLSourcePatchTests {
         let styled = try #require(HTMLSourcePatch.setStyle(in: source, id: "p", prop: "color", value: "blue"))
         #expect(styled == "<h1>Æøå 🎨</h1>\n<p data-id=\"p\" style=\"color: blue\">Blåbær</p>\n<footer>Ü</footer>\n")
         #expect(HTMLSourcePatch.remove(in: source, id: "p") == "<h1>Æøå 🎨</h1>\n<footer>Ü</footer>\n")
+    }
+
+    // MARK: Bytes and entities
+
+    @Test func aSecondStyleEditKeepsAQuotedValueWhole() throws {
+        let source = #"<p data-id="t">Hi</p>"#
+        let quoted = try #require(HTMLSourcePatch.setStyle(in: source, id: "t", prop: "font-family", value: #""Geist Mono", monospace"#))
+        let red = try #require(HTMLSourcePatch.setStyle(in: quoted, id: "t", prop: "color", value: "red"))
+        #expect(red == #"<p data-id="t" style="font-family: &quot;Geist Mono&quot;, monospace; color: red">Hi</p>"#)
+        #expect(HTMLSourcePatch.setStyle(in: red, id: "t", prop: "font-family", value: "serif")
+            == #"<p data-id="t" style="font-family: serif; color: red">Hi</p>"#)
+        #expect(HTMLSourcePatch.setStyle(in: red, id: "t", prop: "font-family", value: nil)
+            == #"<p data-id="t" style="color: red">Hi</p>"#)
+    }
+
+    @Test func aSemicolonInsideEntityQuotesDoesntSplit() {
+        let source = #"<p data-id="t" style="content: &#34;a;b&#34;; color: red">Hi</p>"#
+        #expect(HTMLSourcePatch.setStyle(in: source, id: "t", prop: "color", value: "blue")
+            == #"<p data-id="t" style="content: &#34;a;b&#34;; color: blue">Hi</p>"#)
+    }
+
+    @Test func aSingleQuotedStyleKeepsItsQuotes() {
+        let source = #"<p data-id="t" style='font-family: "Geist", serif'>Hi</p>"#
+        #expect(HTMLSourcePatch.setStyle(in: source, id: "t", prop: "color", value: "red")
+            == #"<p data-id="t" style='font-family: "Geist", serif; color: red'>Hi</p>"#)
+    }
+
+    @Test func anUnquotedStyleGetsQuotes() {
+        #expect(HTMLSourcePatch.setStyle(in: "<p data-id=t style=color:red>Hi</p>", id: "t", prop: "gap", value: "4px")
+            == #"<p data-id=t style="color:red; gap: 4px">Hi</p>"#)
+    }
+
+    /// Undo of a structural edit compares the file byte for byte.
+    @Test(arguments: ["padding:8px", "padding: 8px;", "color:red;", "color: red;  padding:8px", ""])
+    func undoingAStyleEditGivesBackTheSameBytes(style: String) throws {
+        let source = "<p data-id=\"t\" style=\"\(style)\">Hi</p>"
+        let added = try #require(HTMLSourcePatch.setStyle(in: source, id: "t", prop: "margin", value: "4px"))
+        let removed = try #require(HTMLSourcePatch.setStyle(in: added, id: "t", prop: "margin", value: nil))
+        #expect(removed == (style.isEmpty ? #"<p data-id="t">Hi</p>"# : source))
+        if style.hasPrefix("padding") {
+            let changed = try #require(HTMLSourcePatch.setStyle(in: source, id: "t", prop: "padding", value: "20px"))
+            #expect(HTMLSourcePatch.setStyle(in: changed, id: "t", prop: "padding", value: "8px") == source)
+        }
+    }
+
+    @Test func aBareLessThanIsText() throws {
+        let source = "<div class=\"wrap\">\n  <div data-id=\"a\">1 < 2</div>\n  <div>keep me</div>\n</div>\n<p>after</p>\n"
+        #expect(HTMLSourcePatch.remove(in: source, id: "a") == "<div class=\"wrap\">\n  <div>keep me</div>\n</div>\n<p>after</p>\n")
+        #expect(HTMLSourcePatch.remove(in: #"<p data-id="a">under < 5 min</p>"#, id: "a") == "")
+        #expect(HTMLSourcePatch.setText(in: #"<p data-id="a">1 < 2</p>"#, id: "a", text: "2 < 3") == #"<p data-id="a">2 &lt; 3</p>"#)
+    }
+
+    @Test func aTagInsideAnAttributeValueIsNotATag() {
+        #expect(HTMLSourcePatch.remove(in: #"<div data-id="box"><div data-tip="<br/>">x</div></div>"#, id: "box") == "")
+    }
+
+    @Test func aCopyOfTheLastLineGoesOnItsOwnLine() {
+        let source = #"  <p data-id="a">A</p>"#
+        #expect(HTMLSourcePatch.duplicate(in: source, id: "a")?.source == "  <p data-id=\"a\">A</p>\n  <p data-id=\"a-2\">A</p>")
+        #expect(HTMLSourcePatch.insert(in: source, id: "a", html: #"<p data-id="{id}">b</p>"#, base: "text")?.source
+            == "  <p data-id=\"a\">A</p>\n  <p data-id=\"text\">b</p>")
+    }
+
+    @Test func tabsInRawTextDontIndentWithTabs() {
+        let source = "<pre>\n\tcode\n</pre>\n<div data-id=\"d\">\n  <p>a</p>\n</div>\n"
+        #expect(HTMLSourcePatch.insert(in: source, id: "d", html: #"<p data-id="{id}">b</p>"#, base: "text")?.source
+            == "<pre>\n\tcode\n</pre>\n<div data-id=\"d\">\n  <p>a</p>\n  <p data-id=\"text\">b</p>\n</div>\n")
+    }
+
+    /// "</colgroup>" starts with "</col", so only the void element guard says no.
+    @Test func setTextRefusesAVoidElementBeforeALongerClosingTag() {
+        #expect(HTMLSourcePatch.setText(in: #"<colgroup><col data-id="c"> </colgroup>"#, id: "c", text: "x") == nil)
     }
 }

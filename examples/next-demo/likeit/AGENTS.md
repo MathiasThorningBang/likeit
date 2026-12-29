@@ -52,7 +52,8 @@ assets/           images, local fonts, icons
 
 - [ ] Every viewport on the board, light and dark
 - [ ] Every new animation has its `prefers-reduced-motion` rule
-- [ ] Each frame on the board is tall enough for its page
+- [ ] Each node on the board is viewport size (1440 × 900, 768 × 1024, 390 × 844); the board shows
+  the whole page, so never make a node taller to fit it
 
 ## Don't
 

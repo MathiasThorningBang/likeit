@@ -23,6 +23,9 @@ going until the user says stop.
   Settings, for large and complex tasks, standard work and light style changes.
 - Then one JSON line per open annotation: those already open when you start, then each
   new one as it's saved. A note the user edits or reopens comes again.
+- A project can also have notes in its root's `.design/` (a board or a markdown file
+  outside `likeit/`). Their line has `in`, the annotations file they're in: their paths
+  are relative to the folder above that `.design/`, and `n` is counted per file.
 
 ```json
 {"id":"mgq3k2a","n":3,"note":"Make this the primary button","file":"app/pricing/page.tsx","frame":"http://localhost:3000/pricing","route":"/pricing","element":{"components":["PricingCard","CardFooter"],"text":"Vælg Bureau"}}
@@ -40,7 +43,7 @@ likeit-docs skill describes.
    a light style change, a component or a section is standard work, a new flow or a
    change across several screens is large. Without models, use your own judgment.
 3. **Hand it to a subagent** on that model, in the background. Give it the JSON line, the
-   annotations file's path, which skill describes the work (likeit-canvas for boards and
+   path of the annotations file (`in`, else the first line's), which skill describes the work (likeit-canvas for boards and
    pages, likeit-docs for markdown) and these rules:
    - Make the change in the annotation's file. A note that's a question gets an answer.
    - Unclear? Make the most likely change and say what you assumed. Don't wait for

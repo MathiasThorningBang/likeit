@@ -22,9 +22,11 @@ struct UsageDataTests {
         #expect(UsageData.sizeRange(0) == "0")
         #expect(UsageData.sizeRange(10) == "1-10")
         #expect(UsageData.sizeRange(11) == "11-50")
+        #expect(UsageData.sizeRange(50) == "11-50")
+        #expect(UsageData.sizeRange(51) == "51-200")
         #expect(UsageData.sizeRange(200) == "51-200")
         #expect(UsageData.sizeRange(201) == "200+")
-        #expect(UsageData.nodeCount(#"{"nodes":[{"id":"a"},{"id":"b"}],"edges":[]}"#) == 2)
+        #expect(UsageData.nodeCount(#"{"nodes":[{"id":"a"},{"id":"b"}],"edges":[{"id":"e"}]}"#) == 2)
         #expect(UsageData.nodeCount("not json") == 0)
     }
 

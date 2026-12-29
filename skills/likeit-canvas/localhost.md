@@ -22,11 +22,11 @@ convention here; follow the project's own conventions and its CLAUDE.md or AGENT
 ## The board
 
 The user makes it with File › Board from Next.js Project… (or + › Board from Next.js
-Project…). If there's no board yet and the user asks you to show the app, write it
-yourself with the viewports they asked for (all three when they don't say), and every
-static route. It reads the routes, and per route makes a `group` labeled with the route and
-the chosen viewports side by side inside it. You may write or extend it yourself:
-`<project>/<project>.canvas`, next to `package.json`.
+Project…). It reads the static routes, and per route makes a `group` labeled with the route,
+the chosen viewports side by side inside it. If there's no board yet and the user asks you
+to show the app, or one needs more pages, write or extend `<project>/<project>.canvas`, next
+to `package.json`, the same way: every static route, in the viewports they asked for (all
+three when they don't say).
 
 ```json
 {

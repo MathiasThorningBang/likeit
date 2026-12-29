@@ -1,5 +1,3 @@
-import { mountMermaid } from './mermaid.js'
-
 // Inlined at build time (build.mjs): Chart.js and the shared theme runtime.
 /* global CHART_SRC, RUNTIME_SRC, FONT_FACES_SRC */
 
@@ -22,11 +20,48 @@ export function renderPreview(language, content) {
 
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
+// Mermaid is over 3 MB, so it isn't in editor.bundle.js: canvas-mermaid.js, the file the board
+// uses too, is added the first time a document has a diagram. One load is shared by every slot;
+// a failed one is forgotten, so the next draw tries again.
+let mermaidLoaded = null
+function loadMermaid() {
+  return mermaidLoaded ??= new Promise((done, fail) => {
+    const script = document.createElement('script')
+    // From the editor page, not <base>: that is the document's folder.
+    script.src = new URL('canvas-mermaid.js', location.href).href
+    const failed = () => {
+      mermaidLoaded = null
+      script.remove()
+      fail(new Error("Couldn't load the diagram renderer (canvas-mermaid.js)"))
+    }
+    script.onload = () => (window.mountMermaid ? done() : failed())
+    script.onerror = failed
+    document.head.append(script)
+  })
+}
+
+// Starts the load alongside the editor when the text already has a diagram; initEditor waits
+// for it, so the diagram follows the text closely. A failure shows in the slot.
+export function preloadMermaid(markdown) {
+  if (/(```|~~~)[ \t]*mermaid/i.test(markdown)) return loadMermaid().catch(() => {})
+}
+
+function drawMermaid(slot, source) {
+  loadMermaid().then(
+    () => window.mountMermaid(slot, source, matchMedia('(prefers-color-scheme: dark)').matches),
+    (err) => {
+      const error = document.createElement('pre')
+      error.className = 'md-preview-error'
+      error.textContent = err.message
+      if (slot.isConnected) slot.replaceChildren(error)
+    })
+}
+
 function mount(slot) {
   const entry = slot.mdPreview
   slot.replaceChildren()
   if (entry.kind === 'html') mountHTML(slot, entry.content)
-  else mountMermaid(slot, entry.content, matchMedia('(prefers-color-scheme: dark)').matches)
+  else drawMermaid(slot, entry.content)
 }
 
 function mountHTML(slot, html) {
