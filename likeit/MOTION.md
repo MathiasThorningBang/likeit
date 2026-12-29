@@ -51,6 +51,10 @@ Before anything moves, answer two questions. If either has no answer, it doesn't
 - **Entrances:** fade up 16px in `--duration-slow`, once, when 20% is in view. Siblings
   stagger, at most six. Never re-run when scrolling back.
 
+- **An `.html` tab's size (Desktop, Tablet, Mobile):** the frame moves to its new size in 280 ms on
+  the sidebar's curve (`cubic-bezier(0.32, 0.72, 0, 1)`) while a picture of the old page fades over
+  the new one, laid out once. Reduced motion keeps the fade only (`PageTabView`).
+
 ## Never
 
 - `transition: all`. Name the properties.
