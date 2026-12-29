@@ -1274,65 +1274,45 @@ function restoreView() {
   try { return JSON.parse(sessionStorage.getItem(`view:${path}`)) } catch { return null }
 }
 
-// All of the board in the middle of the screen. When not every node can be on screen at
-// MIN_ZOOM, the middle could be empty: then the part (see parts) nearest what's on screen,
-// or before there is a view, the part with the first node.
+// All of the board in the middle of the screen. Nodes far apart don't all fit at MIN_ZOOM,
+// which can leave that empty: then the nodes around one of them, those nearest what's on
+// screen, or before there is a view, where there are most.
 function fitView() {
   const all = canvas.nodes.filter((n) => boxes.has(n.id))
   if (!all.length) return { x: 0, y: 0, z: 1 }
   const pad = 64
   const width = viewport.clientWidth, height = viewport.clientHeight // the board, beside the panel
-  const around = (rects) => {
-    const minX = Math.min(...rects.map((r) => r.x)), minY = Math.min(...rects.map((r) => r.y)) - LABEL
-    const maxX = Math.max(...rects.map((r) => r.x + r.width)), maxY = Math.max(...rects.map((r) => r.y + r.height))
-    return { minX, minY, maxX, maxY }
+  const around = (rects) => ({
+    minX: Math.min(...rects.map((r) => r.x)), minY: Math.min(...rects.map((r) => r.y)) - LABEL,
+    maxX: Math.max(...rects.map((r) => r.x + r.width)), maxY: Math.max(...rects.map((r) => r.y + r.height)),
+  })
+  const fit = ({ minX, minY, maxX, maxY }) => {
+    const z = clampZoom(Math.min(1, (width - pad * 2) / (maxX - minX), (height - pad * 2) / (maxY - minY)))
+    return {
+      z,
+      x: (width - (maxX - minX) * z) / 2 - minX * z,
+      y: (height - (maxY - minY) * z) / 2 - minY * z,
+    }
   }
-  // At MIN_ZOOM the padding and the outer edges may go past the screen: the rects fit when
-  // the middle of each is on it.
-  const fits = (rects, f = around(rects)) => rects.every((r) =>
-    Math.abs(2 * r.x + r.width - f.minX - f.maxX) * MIN_ZOOM <= width &&
-    Math.abs(2 * r.y + r.height - f.minY - f.maxY) * MIN_ZOOM <= height)
-  // Without the groups: one stretched around far nodes is as empty as the middle.
+  const whole = fit(around(all.map(box)))
+  // A group stretched around far nodes is as empty as the gap: it doesn't count.
   const nodes = all.filter((n) => n.type !== 'group')
   const rects = (nodes.length ? nodes : all).map(box)
-  let fit = around(all.map(box))
-  if (!fits(rects, fit)) {
-    const found = parts(rects, fits)
-    fit = around(found.find((list) => list.includes(rects[0])))
-    if (view) {
-      const x = (width / 2 - view.x) / view.z, y = (height / 2 - view.y) / view.z
-      // How far the middle of the screen is from a part, and then from its middle: the part
-      // just fitted is nearest on both, so ⌘0 again stays there.
-      const far = (f) => [Math.hypot(Math.max(f.minX - x, 0, x - f.maxX), Math.max(f.minY - y, 0, y - f.maxY)),
-        Math.hypot((f.minX + f.maxX) / 2 - x, (f.minY + f.maxY) / 2 - y)]
-      fit = found.map(around).map((f) => ({ f, d: far(f) })).sort((a, b) => a.d[0] - b.d[0] || a.d[1] - b.d[1])[0].f
-    }
-  }
-  const { minX, minY, maxX, maxY } = fit
-  const z = clampZoom(Math.min(1, (width - pad * 2) / (maxX - minX), (height - pad * 2) / (maxY - minY)))
-  return {
-    z,
-    x: (width - (maxX - minX) * z) / 2 - minX * z,
-    y: (height - (maxY - minY) * z) / 2 - minY * z,
-  }
-}
-
-// Which nodes belong together: a set too big to fit is cut in two at its widest empty
-// band, across or down (of equal ones, the most even cut), until each part fits or is
-// one node. It doesn't depend on the view.
-function parts(rects, fits) {
-  if (rects.length < 2 || fits(rects)) return [rects]
-  let cut = { gap: -Infinity }
-  for (const [at, size] of [['x', 'width'], ['y', 'height']]) {
-    const sorted = [...rects].sort((a, b) => a[at] - b[at])
-    let end = sorted[0][at] + sorted[0][size]
-    for (let i = 1; i < sorted.length; i++) {
-      const gap = sorted[i][at] - end, uneven = Math.abs(sorted.length - 2 * i)
-      if (gap > cut.gap || (gap === cut.gap && uneven < cut.uneven)) cut = { gap, uneven, sorted, i }
-      end = Math.max(end, sorted[i][at] + sorted[i][size])
-    }
-  }
-  return [...parts(cut.sorted.slice(0, cut.i), fits), ...parts(cut.sorted.slice(cut.i), fits)]
+  const { x, y, z } = whole
+  if (rects.some((r) => r.x * z + x < width && (r.x + r.width) * z + x > 0 &&
+    r.y * z + y < height && (r.y + r.height) * z + y > 0)) return whole
+  // Those with their middle within a quarter screen of c's: fitted, all of them are on screen.
+  const near = (c) => rects.filter((r) =>
+    Math.abs(2 * (r.x - c.x) + r.width - c.width) * MIN_ZOOM <= width / 2 &&
+    Math.abs(2 * (r.y - c.y) + r.height - c.height) * MIN_ZOOM <= height / 2)
+  const parts = rects.map(near).map((part) => ({ count: part.length, ...around(part) }))
+  if (view) {
+    // By their middles, where a fit puts the screen's: ⌘0 again stays.
+    const cx = (width / 2 - view.x) / view.z, cy = (height / 2 - view.y) / view.z
+    const far = (p) => Math.hypot((p.minX + p.maxX) / 2 - cx, (p.minY + p.maxY) / 2 - cy)
+    parts.sort((a, b) => far(a) - far(b))
+  } else parts.sort((a, b) => b.count - a.count)
+  return fit(parts[0])
 }
 
 const MIN_ZOOM = 0.05
