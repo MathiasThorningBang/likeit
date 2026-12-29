@@ -121,7 +121,6 @@ window.setCanvas = ({ text: newText, path: newPath, folder: newFolder, files: ne
   render()
   canvas.nodes.forEach(syncFrame) // edges from elements: where those are
   renderPanel()
-  renderViewportButtons()
   if (!view) {
     view = restoreView() ?? fitView()
     applyView()
@@ -195,7 +194,7 @@ function showSnapshot(node, img) {
 const SMALL_PIXELS = 500_000 // smallPixels in FrameSnapshotter
 function showPicture(node, img, near = view && placement(node).near) {
   const file = snapshots.get(img.dataset.key) ?? img.dataset.file
-  if (!file) return
+  if (!file || img.closest('.node')?.hidden) return
   img.dataset.file = file
   const b = box(node)
   const smallWidth = Math.sqrt(SMALL_PIXELS * b.width / b.height)
@@ -298,7 +297,9 @@ window.addFiles = (dropped, px, py) => {
       size = [Math.round(width * scale), Math.round(height * scale)]
     }
     const id = newId()
-    canvas.nodes.push({ id, type: 'file', file, x, y, width: size[0], height: size[1] })
+    const node = { id, type: 'file', file, x, y, width: size[0], height: size[1] }
+    canvas.nodes.push(node)
+    if (isHidden(node)) setViewportHidden(viewportOf(node), false) // what was just dropped shows
     x += size[0] + 40
   }
   render()
@@ -354,6 +355,7 @@ function render() {
   renderBrowsing()
   renderServerBanner()
   updateSelection()
+  renderViewportButtons()
   updateStill()
   wantPictures()
 }
@@ -384,8 +386,14 @@ const grouped = new Set() // nodes inside a group
 let frozen = null // node id -> { x, y }
 
 const growthOf = (n) => (liveHeights.has(n.id) ? Math.max(0, Math.min(liveHeights.get(n.id), MAX_PAGE) - n.height) : 0)
-const viewportOf = (n) => (n.width >= 1024 ? 'desktop' : n.width >= 600 ? 'tablet' : 'mobile')
-const isHidden = (n) => isLive(n) && hiddenViewports.has(viewportOf(n))
+const isPage = (n) => n.type === 'file' && /\.html?$/i.test(n.file ?? '')
+// Live frames by width. An .html frame only at the sizes screens are made at: a card or a
+// component of another width is no viewport, so it's never hidden.
+const SCREEN_WIDTHS = [1440, 768, 390]
+const viewportOf = (n) => (isLive(n) || (isPage(n) && SCREEN_WIDTHS.includes(n.width))
+  ? n.width >= 1024 ? 'desktop' : n.width >= 600 ? 'tablet' : 'mobile'
+  : null)
+const isHidden = (n) => hiddenViewports.has(viewportOf(n))
 const overlapsY = (a, b) => a.y < b.y + b.height && a.y + a.height > b.y
 
 function layout() {
@@ -901,7 +909,7 @@ function renderEdges() {
   const covering = canvas.nodes.filter((n) => n.type !== 'group' && boxes.has(n.id)).map(box) // what a line runs under
   for (const edge of canvas.edges) {
     const from = byId.get(edge.fromNode), to = byId.get(edge.toNode)
-    if (!from || !to || edge === reconnecting) continue
+    if (!from || !to || edge === reconnecting || !boxes.has(from.id) || !boxes.has(to.id)) continue
     const { a, b } = edgeEnds(edge, from, to)
     const { d, c1, c2 } = edgeCurve(a, b)
     const chosen = edge.id === selectedEdge
@@ -1186,7 +1194,8 @@ function updateStill() {
   for (const node of canvas.nodes) {
     const el = elements.get(node.id)?.el
     if (!el?.classList.contains('frame') || el.classList.contains('building')) continue
-    const spot = placement(node)
+    // A hidden frame is nowhere near the screen: no page for it, and no place among the live.
+    const spot = el.hidden ? { near: false, onScreen: false } : placement(node)
     if (isLive(node)) setStill(node, el, node.id !== entered && node.id !== gestureFrame && !spot.near)
     else pages.push({ node, el, ...spot })
   }
@@ -1693,7 +1702,10 @@ function endGesture() {
   cancelGesture()
   if (done.type === 'connect') return endConnect(done)
   if (!done.moved) return
-  if (done.type === 'resize') place(done.node)
+  if (done.type === 'resize') {
+    place(done.node)
+    renderViewportButtons() // its width may be another viewport's now
+  }
   if (done.type === 'move') wantPictures() // frames moved into view
   if (done.type === 'move' || done.type === 'resize') commit()
   else if (done.type === 'draw' && done.rect.width >= 40 && done.rect.height >= 40) addGroup(done.rect)
@@ -2583,17 +2595,18 @@ function setViewportHidden(key, hidden) {
   if (hidden) hiddenViewports.add(key)
   else hiddenViewports.delete(key)
   try { localStorage.setItem(`viewports:${path}`, JSON.stringify([...hiddenViewports])) } catch {}
-  if (entered && isHidden(nodeById(entered))) leaveFrame()
+  // What's hidden can't stay selected: ⌫ or a drag would act on it unseen.
+  select([...selection].filter((id) => !isHidden(nodeById(id))))
+  if (woken && isHidden(nodeById(woken))) woken = null
   renderViewportButtons()
   relayout()
+  wantPictures()
 }
 
 // Board-wide: hide a viewport on this board. Display only.
 function renderViewportButtons() {
-  const live = canvas.nodes.filter(isLive)
-  viewportsEl.hidden = !live.length
-  if (!live.length) return
-  const present = new Set(live.map(viewportOf))
+  const present = new Set(canvas.nodes.map(viewportOf).filter(Boolean))
+  viewportsEl.hidden = !present.size
   viewportsEl.replaceChildren(...VIEWPORTS.filter(([key]) => present.has(key)).map(([key, name]) => h('span', {
     class: hiddenViewports.has(key) ? '' : 'on',
     title: `${hiddenViewports.has(key) ? 'Show' : 'Hide'} ${name.toLowerCase()} frames on this board`,
@@ -2676,7 +2689,6 @@ function setPageViewport(url, key, on) {
     }
   }
   render()
-  renderViewportButtons()
   commit()
 }
 
@@ -2916,7 +2928,8 @@ function renderComments() {
 // `likeit show` (CanvasController.show) can name the node `id` instead, and `fit` zooms so
 // the frame fills the screen (its width, for a page much taller than the screen), at most 100 %.
 window.showFile = (abs, id, fit) => {
-  const node = (id && canvas.nodes.find((n) => n.id === id)) || canvas.nodes.find((n) => n.type === 'file' && resolve(n.file) === abs)
+  const frames = canvas.nodes.filter((n) => n.type === 'file' && resolve(n.file) === abs)
+  const node = (id && canvas.nodes.find((n) => n.id === id)) || frames.find((n) => !isHidden(n)) || frames[0]
   if (!node) return false
   if (isHidden(node)) setViewportHidden(viewportOf(node), false)
   select([node.id])
