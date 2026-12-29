@@ -657,12 +657,12 @@ function waitForServer(el, iframe, url) {
   }, 4000)
 }
 
-// Signed in or out of the dev server (Swift watches its cookies): its other frames load
-// their page again. The entered one is where that happened, and stays where it is.
-window.reloadLive = (hostname) => {
+// Signed in or out of the dev server: its frames load their page again, but for the one
+// it happened in (`except`), which stays where it is.
+window.reloadLive = (hostname, except = entered) => {
   let rebuild = false
   for (const node of canvas.nodes) {
-    if (!isLive(node) || node.id === entered || new URL(node.url).hostname !== hostname) continue
+    if (!isLive(node) || node.id === except || new URL(node.url).hostname !== hostname) continue
     const el = elements.get(node.id)?.el
     const iframe = el?.querySelector('iframe')
     if (!iframe) continue
@@ -675,10 +675,6 @@ window.reloadLive = (hostname) => {
   }
   if (rebuild) render()
 }
-// Or just left one: Esc can come before Swift has seen the sign-in's cookies.
-let leftLive = 0
-window.inLiveFrame = () => (!!entered && isLive(nodeById(entered) ?? {})) || Date.now() - leftLive < 3000
-
 // The page is about to move to the dev server's address (Swift), which starts it over and
 // gives it storage of its own. keepState hands Swift what would be lost, or null while a
 // frame is entered or something is being written or dragged; the new page takes it back.
@@ -1491,7 +1487,18 @@ function select(ids) {
   renderEdges()
 }
 
+// Swift compares the dev server's cookies from when a live frame is entered to when it's left.
+let liveEntered = null
+function reportLiveFrame() {
+  const node = entered && nodeById(entered)
+  const id = node && isLive(node) ? entered : null
+  if (id === liveEntered) return
+  post('liveFrame', { left: liveEntered, entered: id })
+  liveEntered = id
+}
+
 function updateSelection() {
+  reportLiveFrame()
   for (const [id, { el }] of elements) {
     el.classList.toggle('selected', selection.has(id))
     el.classList.toggle('entered', id === entered)
@@ -1857,7 +1864,6 @@ function enterFrame(node) {
 function leaveFrame() {
   if (!entered) return
   const node = nodeById(entered)
-  if (node && isLive(node)) leftLive = Date.now()
   const frame = node && frameOf(node) // its path even if it has no page
   closePicker()
   frameSend(frame, { mdEdit: false })

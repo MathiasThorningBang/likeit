@@ -28,7 +28,6 @@ final class EditorPool {
 
     /// Drop the controller for a closed document and take its web view down.
     func close(_ id: UUID) {
-        (controllers[id] as? CanvasController)?.close()
         controllers.removeValue(forKey: id)?.webView.removeFromSuperview()
     }
 
