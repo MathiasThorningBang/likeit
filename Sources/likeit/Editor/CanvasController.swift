@@ -19,6 +19,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
 
     /// The dev server's host, which the canvas page has as its own (load()); nil: a file page.
     private var pageHost: String?
+    /// The load started here, until WebKit asks about it: the only one the board's page makes.
+    private var ownLoad: URL?
     /// What the page keeps while it moves to another host (moveToLiveHost()).
     private var movingState: String?
     private var isMoving = false
@@ -112,6 +114,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
                 load()
             } else {
                 // Fail closed: without the rules the frames could reach the network.
+                ownLoad = URL(string: "about:blank")
                 webView.loadHTMLString(
                     "<meta name=color-scheme content='light dark'><p style='font: 16px system-ui; padding: 32px'>This canvas can't be shown because network blocking couldn't be turned on.</p>",
                     baseURL: nil
@@ -143,7 +146,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         pageHost = liveHost
         entryCookies = nil
         guard let pageHost else {
-            webView.loadFileURL(webDir.appendingPathComponent("canvas.html"), allowingReadAccessTo: webDir)
+            ownLoad = webDir.appendingPathComponent("canvas.html")
+            webView.loadFileURL(ownLoad!, allowingReadAccessTo: webDir)
             return
         }
         // With live frames, to WebKit the page is on the dev server's host, so the app in a live
@@ -153,7 +157,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         let base = "mdfile" + webDir.absoluteString.dropFirst("file".count)
         let html = try! String(contentsOf: webDir.appendingPathComponent("canvas.html"), encoding: .utf8)
             .replacingOccurrences(of: "<head>", with: "<head>\n  <base href=\"\(base)\">")
-        webView.loadSimulatedRequest(URLRequest(url: URL(string: "http://\(pageHost):1/canvas.html")!), responseHTML: html)
+        ownLoad = URL(string: "http://\(pageHost):1/canvas.html")
+        webView.loadSimulatedRequest(URLRequest(url: ownLoad!), responseHTML: html)
     }
 
     /// Where the page must be for its live frames; nil without any. 127.0.0.1 when every one
@@ -901,29 +906,31 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
 
     // MARK: - Navigation
 
-    // The canvas page never navigates. A link inside a frame may move that frame to
-    // another local screen (a clickable prototype), and a dev server's page (a live
-    // frame) may move to another of its pages; web links open in the browser.
+    // The board's own page never navigates, whatever asks (a link, a form, a script): its main
+    // frame holds only what load() put there, so only that page reaches Swift. A link inside a
+    // frame may move that frame to another local screen (a clickable prototype), and a dev
+    // server's page (a live frame) may move to another of its pages; web links open in the browser.
     // (Keep the handler @MainActor like WebKit's, or under Swift 6 this silently
     // stops matching the protocol.)
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         let isMain = navigationAction.targetFrame?.isMainFrame ?? true
-        // Reload (the context menu) and Back would ask the network for the page's made-up address.
-        if isMain, navigationAction.navigationType == .backForward { return decisionHandler(.cancel) }
-        if isMain, pageHost != nil, navigationAction.navigationType == .reload {
-            decisionHandler(.cancel)
-            return load()
+        let type = navigationAction.navigationType
+        let target = navigationAction.request.url
+        if isMain, type == .other, target != nil, target == ownLoad {
+            ownLoad = nil
+            return decisionHandler(.allow)
         }
-        guard navigationAction.navigationType == .linkActivated, let target = navigationAction.request.url else {
-            decisionHandler(.allow)
-            return
+        // A frame's own loads, forms and scripts.
+        if !isMain, type != .linkActivated { return decisionHandler(.allow) }
+        if !isMain, let target, target.scheme == "mdfile" || Self.isLocalhost(target) {
+            return decisionHandler(.allow)
         }
-        if !isMain, target.scheme == "mdfile" || Self.isLocalhost(target) {
-            decisionHandler(.allow)
-        } else {
-            decisionHandler(.cancel)
-            if ["http", "https", "mailto"].contains(target.scheme ?? "") { NSWorkspace.shared.open(target) }
+        decisionHandler(.cancel)
+        // Reload (the context menu): the board is loaded again from here.
+        if isMain, type == .reload { return load() }
+        if type == .linkActivated, let target, ["http", "https", "mailto"].contains(target.scheme ?? "") {
+            NSWorkspace.shared.open(target)
         }
     }
 }

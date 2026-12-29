@@ -10,6 +10,9 @@ import '@fontsource/geist/600.css'
 import '@fontsource/geist/700.css'
 import '@fontsource/geist-mono/400.css'
 
+// A card or a doc from a file may hold HTML: a form in it does nothing.
+DOMPurify.setConfig({ FORBID_TAGS: ['form'] })
+
 // A JSON Canvas (jsoncanvas.org) on a pan/zoom surface. Swift owns the file:
 // it sends the text with setCanvas and gets the new JSON back (contentChanged)
 // after a change on the board. Unknown fields survive, since the parsed
