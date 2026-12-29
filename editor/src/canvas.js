@@ -675,7 +675,9 @@ window.reloadLive = (hostname) => {
   }
   if (rebuild) render()
 }
-window.inLiveFrame = () => !!entered && isLive(nodeById(entered) ?? {})
+// Or just left one: Esc can come before Swift has seen the sign-in's cookies.
+let leftLive = 0
+window.inLiveFrame = () => (!!entered && isLive(nodeById(entered) ?? {})) || Date.now() - leftLive < 3000
 
 // The page is about to move to the dev server's address (Swift), which starts it over and
 // gives it storage of its own. keepState hands Swift what would be lost, or null while a
@@ -1855,6 +1857,7 @@ function enterFrame(node) {
 function leaveFrame() {
   if (!entered) return
   const node = nodeById(entered)
+  if (node && isLive(node)) leftLive = Date.now()
   const frame = node && frameOf(node) // its path even if it has no page
   closePicker()
   frameSend(frame, { mdEdit: false })

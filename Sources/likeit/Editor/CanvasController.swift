@@ -164,13 +164,25 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         cookieNames = nil
         cookiesQuietUntil = Date() + 5
         mayLookLater = true
+        lateLook?.cancel()
+        lateLook = nil
         checkCookies()
     }
 
     /// Where the page must be for its live frames; nil without any. 127.0.0.1 when every one
     /// is on it, else localhost: cookies go by host. Live as isLive() in canvas.js has it.
     private var liveHost: String? {
-        guard hasLiveFrames, let data = document.text.data(using: .utf8),
+        let text = document.text
+        if let hostCache, hostCache.text == text { return hostCache.host }
+        let host = Self.liveHost(in: text)
+        hostCache = (text, host)
+        return host
+    }
+
+    private var hostCache: (text: String, host: String?)?
+
+    private static func liveHost(in text: String) -> String? {
+        guard let data = text.data(using: .utf8),
               let canvas = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let nodes = canvas["nodes"] as? [[String: Any]] else { return nil }
         let hosts = nodes.compactMap { node -> Substring? in
@@ -190,8 +202,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         isMoving = true
         webView.evaluateJavaScript("window.keepState()") { [weak self] result, _ in
             guard let self else { return }
-            isMoving = false
-            guard let state = result as? String else { return }
+            guard let state = result as? String else { return isMoving = false }
             movingState = state
             isReady = false
             load()
@@ -219,6 +230,9 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
                 .map { "\($0.name) \($0.path)" })
             // The first look, at load, only takes note.
             guard let before = cookieNames, names != before else { return cookieNames = names }
+            // A look is already due when the quiet ends.
+            if lateLook != nil, !late { return }
+            lateLook = nil
             let quiet = cookiesQuietUntil.timeIntervalSinceNow
             guard quiet <= 0 else {
                 // Someone in a frame can sign in or out right after a load: look again when
@@ -226,7 +240,6 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
                 webView.evaluateJavaScript("window.inLiveFrame()") { [weak self] inFrame, _ in
                     guard let self else { return }
                     guard inFrame as? Bool == true, mayLookLater else { return cookieNames = names }
-                    lateLook?.cancel()
                     lateLook = Task { [weak self] in
                         try? await Task.sleep(for: .seconds(quiet))
                         if !Task.isCancelled { self?.checkCookies(late: true) }
@@ -255,7 +268,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     /// The whole canvas, plus what the page can't read itself: file dates (to
     /// bust caches) and the text of .md nodes.
     private func sendCanvas() {
-        guard let url = document.url, let folderURL else { return }
+        // While the page is on its way to another host, canvasReady sends the text.
+        guard movingState == nil || !isMoving, let url = document.url, let folderURL else { return }
         fileDates = [:]
         var files: [String: Any] = [:]
         for path in referencedFiles() {
@@ -402,6 +416,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         case "canvasReady":
             // A new page has no highlight yet: send the front tabs again.
             browsing = []
+            isMoving = false
             applyShade(light: BoardDefaults.shared.lightShade, dark: BoardDefaults.shared.darkShade)
             sendCanvas()
         case "contentChanged":
