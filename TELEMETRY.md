@@ -51,16 +51,20 @@ extension itself is never sent.
 ## The update check
 
 Looking for a new version is not usage data and happens whether you said yes or no. It's a
-plain GET with no body, no ID and nothing about you, your Mac or your files. The server sees
-what any web request shows: your IP address, your language and a User-Agent with likeit's
-version.
+plain GET with no body, and likeit adds no ID and nothing about you or your files. The server
+sees your IP address, your language and a User-Agent, which differs by build. As a browser
+would, likeit sends back a cookie the server has set; likeit.website and the download from
+GitHub set none when this was checked.
 
 * A downloaded app fetches `https://www.likeit.website/appcast.xml` once a day, with
   [Sparkle](https://sparkle-project.org), whose system profile is off. A new version is
   downloaded from GitHub. Settings › About › Update automatically turns the downloading
-  off, not the check.
+  off, not the check. The User-Agent, to likeit.website and to GitHub alike, holds likeit's
+  and Sparkle's version (`likeit/1.1 Sparkle/2.11.1`), not macOS's.
 * An app built from a clone fetches `https://www.likeit.website/latest.json` at launch and
-  every 24 hours.
+  every 24 hours. Its User-Agent is macOS's default: likeit's build number and the versions
+  of CFNetwork and Darwin (`likeit/7 CFNetwork/… Darwin/…`), which give away your macOS
+  version.
 
 ## How long it is kept
 

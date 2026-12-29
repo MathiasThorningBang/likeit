@@ -1,5 +1,5 @@
 import * as esbuild from 'esbuild'
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 // Chart.js and the theme runtime are inlined into ```html preview iframes, and
 // shipped as files for Swift to inject into opened .html documents.
@@ -130,7 +130,9 @@ for (const dir of dirs) {
 // Sparkle, the app's updater, is a Swift package. Its LICENSE also covers the code it bundles
 // (bsdiff, sais-lite, ed25519, SUSignatureVerifier). `swift build` checks it out.
 const sparkle = JSON.parse(readFileSync('../Package.resolved', 'utf8')).pins.find((p) => p.identity === 'sparkle')
-const sparkleLicense = readFileSync('../.build/checkouts/Sparkle/LICENSE', 'utf8').trim()
+const sparkleFile = '../.build/checkouts/Sparkle/LICENSE'
+if (!existsSync(sparkleFile)) throw new Error(`${sparkleFile} is missing: run \`swift build\` in the repo's root first`)
+const sparkleLicense = readFileSync(sparkleFile, 'utf8').trim()
 notices.set(`Sparkle@${sparkle.state.version}`,
   `## Sparkle ${sparkle.state.version}\n\nLicense: MIT, and those below\n\n\`\`\`text\n${sparkleLicense}\n\`\`\`\n`)
 const sorted = [...notices].sort(([a], [b]) => a.localeCompare(b)).map(([, text]) => text)
