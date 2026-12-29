@@ -69,8 +69,8 @@ Besides the files you open, this is everything likeit touches, and why.
   User-Agent, which differs by build (below). As a browser would, likeit sends back a
   cookie the server has set; likeit.website and the download from GitHub set none when
   this was checked.
-  - A downloaded app uses [Sparkle](https://sparkle-project.org). Once a day it fetches
-    `https://www.likeit.website/appcast.xml`. A newer version is downloaded from GitHub in
+  - A downloaded app uses [Sparkle](https://sparkle-project.org). At launch and once a day it
+    fetches `https://www.likeit.website/appcast.xml`. A newer version is downloaded from GitHub in
     the background, checked against likeit's signing key and installed when you quit, and
     a small notice says so. Turn off Settings › About › Update automatically, and nothing
     is downloaded until you click Update. Sparkle's system profile is off. The

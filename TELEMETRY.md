@@ -56,8 +56,8 @@ sees your IP address, your language and a User-Agent, which differs by build. As
 would, likeit sends back a cookie the server has set; likeit.website and the download from
 GitHub set none when this was checked.
 
-* A downloaded app fetches `https://www.likeit.website/appcast.xml` once a day, with
-  [Sparkle](https://sparkle-project.org), whose system profile is off. A new version is
+* A downloaded app fetches `https://www.likeit.website/appcast.xml` at launch and once a
+  day, with [Sparkle](https://sparkle-project.org), whose system profile is off. A new version is
   downloaded from GitHub. Settings › About › Update automatically turns the downloading
   off, not the check. The User-Agent, to likeit.website and to GitHub alike, holds likeit's
   and Sparkle's version (`likeit/1.4.1 Sparkle/2.11.1`), not macOS's.

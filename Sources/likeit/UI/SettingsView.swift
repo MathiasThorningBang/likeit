@@ -200,7 +200,7 @@ struct SettingsView: View {
         case .idle: break
         }
         return switch updates.status {
-        case .idle: "Checks for a new version once a day."
+        case .idle: "Checks for a new version at launch and once a day."
         case .checking: "Checking…"
         case .latest: "You have the latest version."
         case .available(let version): "likeit \(version) is out."
