@@ -1,6 +1,6 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { h, notesList, panelTabs, agentPrompt, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase, written } from './notes-panel.js'
+import { h, notesList, panelTabs, agentPrompt, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase, written, replaceKeepingEdit } from './notes-panel.js'
 import './notes-panel.css'
 
 // likeit design tokens: fonts, bundled offline via esbuild dataurl loader
@@ -121,7 +121,6 @@ window.setCanvas = ({ text: newText, path: newPath, folder: newFolder, files: ne
   render()
   canvas.nodes.forEach(syncFrame) // edges from elements: where those are
   renderPanel()
-  renderViewportButtons()
   if (!view) {
     view = restoreView() ?? fitView()
     applyView()
@@ -298,7 +297,9 @@ window.addFiles = (dropped, px, py) => {
       size = [Math.round(width * scale), Math.round(height * scale)]
     }
     const id = newId()
-    canvas.nodes.push({ id, type: 'file', file, x, y, width: size[0], height: size[1] })
+    const node = { id, type: 'file', file, x, y, width: size[0], height: size[1] }
+    canvas.nodes.push(node)
+    if (isHidden(node)) setViewportHidden(viewportOf(node), false) // what was just dropped shows
     x += size[0] + 40
   }
   render()
@@ -348,12 +349,14 @@ function render() {
   for (const id of liveTick.keys()) if (!ids.has(id)) liveTick.delete(id)
   layout()
   canvas.nodes.forEach(place)
+  letGo()
   emptyHint.hidden = canvas.nodes.length > 0
   renderEdges()
   renderPins()
   renderBrowsing()
   renderServerBanner()
   updateSelection()
+  renderViewportButtons()
   updateStill()
   wantPictures()
 }
@@ -384,8 +387,15 @@ const grouped = new Set() // nodes inside a group
 let frozen = null // node id -> { x, y }
 
 const growthOf = (n) => (liveHeights.has(n.id) ? Math.max(0, Math.min(liveHeights.get(n.id), MAX_PAGE) - n.height) : 0)
-const viewportOf = (n) => (n.width >= 1024 ? 'desktop' : n.width >= 600 ? 'tablet' : 'mobile')
-const isHidden = (n) => isLive(n) && hiddenViewports.has(viewportOf(n))
+const isPage = (n) => n.type === 'file' && /\.html?$/i.test(n.file ?? '')
+// Live frames by width. An .html frame only at the sizes screens are made at: a card or a
+// component of another width is no viewport, so it's never hidden.
+const SCREEN_WIDTHS = [1440, 768, 390]
+const viewportOf = (n) => (isLive(n) || (isPage(n) && SCREEN_WIDTHS.includes(n.width))
+  ? n.width >= 1024 ? 'desktop' : n.width >= 600 ? 'tablet' : 'mobile'
+  : null)
+// Not the frame being resized: its width passes through other viewports on the way.
+const isHidden = (n) => hiddenViewports.has(viewportOf(n)) && !(gesture?.type === 'resize' && gesture.node === n)
 const overlapsY = (a, b) => a.y < b.y + b.height && a.y + a.height > b.y
 
 function layout() {
@@ -457,9 +467,22 @@ function layout() {
 
 const box = (n) => boxes.get(n.id) ?? { x: n.x, y: n.y, width: n.width, height: n.height }
 
+// What's no longer drawn (also a group of hidden frames), whatever hid it, is let go of:
+// ⌫, a drag or a key would act on it unseen. An empty note box on it closes.
+function letGo() {
+  for (const id of selection) if (!boxes.has(id)) selection.delete(id)
+  const edge = edgeById(selectedEdge)
+  if (edge && !(boxes.has(edge.fromNode) && boxes.has(edge.toNode))) selectedEdge = null
+  if (entered && !boxes.has(entered)) leaveFrame()
+  if (!boxes.has(woken)) woken = null
+  if (draft && !boxes.has(draft.node.id) && !written(draft.el)) closeDraft()
+  updateSelection()
+}
+
 function relayout() {
   layout()
   canvas.nodes.forEach(place)
+  letGo()
   renderEdges()
   renderPins()
   updateStill()
@@ -952,7 +975,7 @@ function renderEdges() {
   const covering = canvas.nodes.filter((n) => n.type !== 'group' && boxes.has(n.id)).map(box) // what a line runs under
   for (const edge of canvas.edges) {
     const from = byId.get(edge.fromNode), to = byId.get(edge.toNode)
-    if (!from || !to || edge === reconnecting) continue
+    if (!from || !to || edge === reconnecting || !boxes.has(from.id) || !boxes.has(to.id)) continue
     const { a, b } = edgeEnds(edge, from, to)
     const { d, c1, c2 } = edgeCurve(a, b)
     const chosen = edge.id === selectedEdge
@@ -1237,7 +1260,8 @@ function updateStill() {
   for (const node of canvas.nodes) {
     const el = elements.get(node.id)?.el
     if (!el?.classList.contains('frame') || el.classList.contains('building')) continue
-    const spot = placement(node)
+    // A hidden frame is nowhere near the screen: no page for it, and no place among the live.
+    const spot = el.hidden ? { near: false, onScreen: false } : placement(node)
     if (isLive(node)) setStill(node, el, node.id !== entered && node.id !== gestureFrame && !spot.near)
     else pages.push({ node, el, ...spot })
   }
@@ -1325,22 +1349,61 @@ function restoreView() {
   try { return JSON.parse(sessionStorage.getItem(`view:${path}`)) } catch { return null }
 }
 
+// All of the board in the middle of the screen. Nodes far apart don't all fit at MIN_ZOOM,
+// which can leave that empty: then the nodes around one of them, those nearest what's on
+// screen, or before there is a view, where there are most.
 function fitView() {
-  const nodes = canvas.nodes.filter((n) => boxes.has(n.id)).map(box)
-  if (!nodes.length) return { x: 0, y: 0, z: 1 }
-  const minX = Math.min(...nodes.map((n) => n.x)), minY = Math.min(...nodes.map((n) => n.y)) - LABEL
-  const maxX = Math.max(...nodes.map((n) => n.x + n.width)), maxY = Math.max(...nodes.map((n) => n.y + n.height))
+  const all = canvas.nodes.filter((n) => boxes.has(n.id))
+  if (!all.length) return { x: 0, y: 0, z: 1 }
   const pad = 64
   const width = viewport.clientWidth, height = viewport.clientHeight // the board, beside the panel
-  const z = clampZoom(Math.min(1, (width - pad * 2) / (maxX - minX), (height - pad * 2) / (maxY - minY)))
-  return {
-    z,
-    x: (width - (maxX - minX) * z) / 2 - minX * z,
-    y: (height - (maxY - minY) * z) / 2 - minY * z,
+  const around = (rects) => ({
+    minX: Math.min(...rects.map((r) => r.x)), minY: Math.min(...rects.map((r) => r.y)) - LABEL,
+    maxX: Math.max(...rects.map((r) => r.x + r.width)), maxY: Math.max(...rects.map((r) => r.y + r.height)),
+  })
+  const fit = ({ minX, minY, maxX, maxY }) => {
+    const z = clampZoom(Math.min(1, (width - pad * 2) / (maxX - minX), (height - pad * 2) / (maxY - minY)))
+    return {
+      z,
+      x: (width - (maxX - minX) * z) / 2 - minX * z,
+      y: (height - (maxY - minY) * z) / 2 - minY * z,
+    }
   }
+  const whole = fit(around(all.map(box)))
+  const nodes = all.filter((n) => n.type !== 'group')
+  const rects = (nodes.length ? nodes : all).map(box)
+  // A group on screen is something to see too, unless it's bigger than the screen: stretched
+  // around far nodes, its blank inside can be all there is.
+  const groups = all.filter((n) => n.type === 'group').map(box)
+    .filter((g) => g.width * MIN_ZOOM <= width && g.height * MIN_ZOOM <= height)
+  const { x, y, z } = whole
+  if ([...rects, ...groups].some((r) => r.x * z + x < width && (r.x + r.width) * z + x > 0 &&
+    r.y * z + y < height && (r.y + r.height) * z + y > 0)) return whole
+  // c and the nodes nearest it, as many as are wholly on screen together at MIN_ZOOM.
+  const near = (c) => {
+    const away = (r) => Math.hypot(r.x + r.width / 2 - c.x - c.width / 2, r.y + r.height / 2 - c.y - c.height / 2)
+    let part = { ...around([c]), count: 1 }
+    for (const r of rects.filter((r) => r !== c).sort((a, b) => away(a) - away(b))) {
+      const minX = Math.min(part.minX, r.x), minY = Math.min(part.minY, r.y - LABEL)
+      const maxX = Math.max(part.maxX, r.x + r.width), maxY = Math.max(part.maxY, r.y + r.height)
+      if ((maxX - minX) * MIN_ZOOM <= width && (maxY - minY) * MIN_ZOOM <= height) {
+        part = { minX, minY, maxX, maxY, count: part.count + 1 }
+      }
+    }
+    return part
+  }
+  const parts = rects.map(near)
+  if (view) {
+    // By their middles, where a fit puts the screen's: ⌘0 again stays.
+    const cx = (width / 2 - view.x) / view.z, cy = (height / 2 - view.y) / view.z
+    const far = (p) => Math.hypot((p.minX + p.maxX) / 2 - cx, (p.minY + p.maxY) / 2 - cy)
+    parts.sort((a, b) => far(a) - far(b))
+  } else parts.sort((a, b) => b.count - a.count)
+  return fit(parts[0])
 }
 
-const clampZoom = (z) => Math.min(4, Math.max(0.05, z))
+const MIN_ZOOM = 0.05
+const clampZoom = (z) => Math.min(4, Math.max(MIN_ZOOM, z))
 
 function zoomAt(z, cx, cy) {
   z = clampZoom(z)
@@ -1755,7 +1818,12 @@ function endGesture() {
   cancelGesture()
   if (done.type === 'connect') return endConnect(done)
   if (!done.moved) return
-  if (done.type === 'resize') place(done.node)
+  if (done.type === 'resize') {
+    // A width of a viewport that's off turns it on again: what was just resized shows.
+    if (isHidden(done.node)) setViewportHidden(viewportOf(done.node), false)
+    place(done.node)
+    renderViewportButtons() // its width may be another viewport's now
+  }
   if (done.type === 'move') wantPictures() // frames moved into view
   if (done.type === 'move' || done.type === 'resize') commit()
   else if (done.type === 'draw' && done.rect.width >= 40 && done.rect.height >= 40) addGroup(done.rect)
@@ -2621,7 +2689,7 @@ function renderPanel() {
   lastSelected = selected?.id ?? null
   renderPanelTabs()
   const frame = selected ? enteredFrame() : null
-  props.replaceChildren(...(
+  replaceKeepingEdit(props, ...(
     panelTab === 'annotations' ? renderComments()
       : panelTab === 'motion' ? renderMotion()
         : panelTab === 'agents' ? renderDoc('agents', 'AGENTS.md')
@@ -2645,17 +2713,15 @@ function setViewportHidden(key, hidden) {
   if (hidden) hiddenViewports.add(key)
   else hiddenViewports.delete(key)
   try { localStorage.setItem(`viewports:${path}`, JSON.stringify([...hiddenViewports])) } catch {}
-  if (entered && isHidden(nodeById(entered))) leaveFrame()
   renderViewportButtons()
   relayout()
+  wantPictures()
 }
 
 // Board-wide: hide a viewport on this board. Display only.
 function renderViewportButtons() {
-  const live = canvas.nodes.filter(isLive)
-  viewportsEl.hidden = !live.length
-  if (!live.length) return
-  const present = new Set(live.map(viewportOf))
+  const present = new Set(canvas.nodes.map(viewportOf).filter(Boolean))
+  viewportsEl.hidden = !present.size
   viewportsEl.replaceChildren(...VIEWPORTS.filter(([key]) => present.has(key)).map(([key, name]) => h('span', {
     class: hiddenViewports.has(key) ? '' : 'on',
     title: `${hiddenViewports.has(key) ? 'Show' : 'Hide'} ${name.toLowerCase()} frames on this board`,
@@ -2738,7 +2804,6 @@ function setPageViewport(url, key, on) {
     }
   }
   render()
-  renderViewportButtons()
   commit()
 }
 
@@ -2978,7 +3043,8 @@ function renderComments() {
 // `likeit show` (CanvasController.show) can name the node `id` instead, and `fit` zooms so
 // the frame fills the screen (its width, for a page much taller than the screen), at most 100 %.
 window.showFile = (abs, id, fit) => {
-  const node = (id && canvas.nodes.find((n) => n.id === id)) || canvas.nodes.find((n) => n.type === 'file' && resolve(n.file) === abs)
+  const frames = canvas.nodes.filter((n) => n.type === 'file' && resolve(n.file) === abs)
+  const node = (id && canvas.nodes.find((n) => n.id === id)) || frames.find((n) => !isHidden(n)) || frames[0]
   if (!node) return false
   if (isHidden(node)) setViewportHidden(viewportOf(node), false)
   select([node.id])
