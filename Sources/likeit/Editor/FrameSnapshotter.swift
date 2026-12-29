@@ -29,11 +29,16 @@ final class FrameSnapshotter: NSObject, WKNavigationDelegate {
     /// The most pixels in one picture. Part of its name: a change makes them again.
     private static let maxPixels = 4_000_000
     /// Beside it a small one (`-small.jpg`), which the board shows far out.
-    private static let smallPixels = 500_000
+    private nonisolated static let smallPixels = 500_000
 
     /// Waiting jobs, nearest first, each with the stamp of the file state it should show.
     private var queue: [(job: Job, stamp: String)] = []
     private var current: (job: Job, stamp: String)?
+    /// The current job's snapshot is being written: the page is done with, so the timeout
+    /// and what the web view does no longer matter to it.
+    private var isSaving = false
+    /// Encodes and writes one picture at a time, whichever snapshotter it's from.
+    private static let encoder = DispatchQueue(label: "likeit.pictures", qos: .userInitiated)
     /// The stamp each job was last wanted with: a picture of an older one isn't shown.
     private var latest: [Job: String] = [:]
     /// Counts loads, so a callback from an abandoned one is ignored.
@@ -52,7 +57,7 @@ final class FrameSnapshotter: NSObject, WKNavigationDelegate {
     /// is already on disk.
     func want(_ jobs: [(job: Job, stamp: String)], in directory: URL) {
         self.directory = directory
-        prepareFolder(directory)
+        Self.prepareFolder(directory)
         let manager = FileManager.default
         var found: [(job: Job, file: String, page: Int)] = []
         queue = []
@@ -81,7 +86,7 @@ final class FrameSnapshotter: NSObject, WKNavigationDelegate {
     }
 
     /// Made (again, if something deleted it) and kept out of git.
-    private func prepareFolder(_ directory: URL) {
+    private nonisolated static func prepareFolder(_ directory: URL) {
         let manager = FileManager.default
         let ignore = directory.appendingPathComponent(".gitignore")
         if !manager.fileExists(atPath: ignore.path) {
@@ -120,7 +125,7 @@ final class FrameSnapshotter: NSObject, WKNavigationDelegate {
         // A page that never settles (a script in a loop) mustn't hold up the rest.
         let started = generation
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
-            guard let self, generation == started, let job = current?.job else { return }
+            guard let self, generation == started, !isSaving, let job = current?.job else { return }
             close()
             onFailure?(job)
             next()
@@ -196,15 +201,15 @@ final class FrameSnapshotter: NSObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        if webView === self.webView { finish(nil, nil, generation) }
+        if webView === self.webView, !isSaving { finish(nil, generation) }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if webView === self.webView { finish(nil, nil, generation) }
+        if webView === self.webView, !isSaving { finish(nil, generation) }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        if webView === self.webView { finish(nil, nil, generation) }
+        if webView === self.webView, !isSaving { finish(nil, generation) }
     }
 
     /// The whole page in view before the picture: as tall as it measures. vh stays the job's
@@ -231,28 +236,43 @@ final class FrameSnapshotter: NSObject, WKNavigationDelegate {
         let aspect = Double(webView.bounds.height / max(webView.bounds.width, 1))
         let widest = (Double(Self.maxPixels) / max(aspect, 0.01)).squareRoot() / scale
         config.snapshotWidth = NSNumber(value: min(Double(job.width), 640, widest).rounded(.down))
-        webView.takeSnapshot(with: config) { [weak self] image, _ in
-            let picture = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
-            self?.finish(picture.flatMap { Self.jpegData($0) }, picture.flatMap { Self.jpegData(Self.shrunk($0)) }, loaded)
+        webView.takeSnapshot(with: config) { [weak self] image, _ in self?.save(image, loaded) }
+    }
+
+    /// Encoding and writing take tens of milliseconds, too long for the main thread. The job
+    /// stays current meanwhile, so the next page only loads once this one is on disk.
+    private func save(_ image: NSImage?, _ loaded: Int) {
+        guard let entry = current, loaded == generation else { return }
+        guard let image else { return finish(nil, loaded) }
+        isSaving = true
+        // Named here: `directory` may be another by the time it's written.
+        let url = file(for: entry.job, stamp: entry.stamp)
+        Self.encoder.async { [weak self] in
+            let written = Self.write(image, to: url)
+            DispatchQueue.main.async { self?.finish(written ? url : nil, loaded) }
         }
     }
 
+    private nonisolated static func write(_ image: NSImage, to url: URL) -> Bool {
+        guard let picture = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let data = jpegData(picture), let small = jpegData(shrunk(picture)) else { return false }
+        prepareFolder(url.deletingLastPathComponent())
+        return (try? small.write(to: Self.small(url), options: .atomic)) != nil
+            && (try? data.write(to: url, options: .atomic)) != nil
+    }
+
     /// Written even when the file changed meanwhile (it's named by its stamp), but only
-    /// shown if it's still the state the page wants.
-    private func finish(_ data: Data?, _ small: Data?, _ loaded: Int) {
+    /// shown if it's still the state the page wants. No file: no picture came of the job.
+    private func finish(_ file: URL?, _ loaded: Int) {
         guard let entry = current, loaded == generation else { return }
-        if let data, let small {
-            prepareFolder(directory)
-            let url = file(for: entry.job, stamp: entry.stamp)
-            if (try? small.write(to: Self.small(url), options: .atomic)) == nil
-                || (try? data.write(to: url, options: .atomic)) == nil {
-                onFailure?(entry.job)
-            } else if latest[entry.job] == entry.stamp {
-                onSnapshots?([(entry.job, url.path, Self.pageHeight(of: url, width: entry.job.width))])
+        if let file {
+            if latest[entry.job] == entry.stamp {
+                onSnapshots?([(entry.job, file.path, Self.pageHeight(of: file, width: entry.job.width))])
             }
         } else {
             onFailure?(entry.job)
         }
+        isSaving = false
         current = nil
         if queue.isEmpty {
             // Idle: let the web view's process go after a while.
@@ -286,12 +306,12 @@ final class FrameSnapshotter: NSObject, WKNavigationDelegate {
     }
 
     /// The small picture's file, next to the big one (canvas.js makes the same name).
-    private static func small(_ url: URL) -> URL {
+    private nonisolated static func small(_ url: URL) -> URL {
         url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + "-small.jpg")
     }
 
     /// The picture at no more than `smallPixels`; itself if it's that small already.
-    private static func shrunk(_ image: CGImage) -> CGImage {
+    private nonisolated static func shrunk(_ image: CGImage) -> CGImage {
         let factor = (Double(smallPixels) / Double(max(image.width * image.height, 1))).squareRoot()
         guard factor < 1 else { return image }
         // The height from the width, so both pictures have the same proportions.
@@ -307,7 +327,7 @@ final class FrameSnapshotter: NSObject, WKNavigationDelegate {
         return context.makeImage() ?? image
     }
 
-    private static func jpegData(_ cgImage: CGImage) -> Data? {
+    private nonisolated static func jpegData(_ cgImage: CGImage) -> Data? {
         return NSBitmapImageRep(cgImage: cgImage).representation(using: .jpeg, properties: [.compressionFactor: 0.8])
     }
 }

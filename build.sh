@@ -4,18 +4,29 @@ cd "$(dirname "$0")"
 
 # ./build.sh installs a local build in /Applications. ./build.sh --release signs with
 # Developer ID, notarizes and staples, and leaves the app and its disk image in build/ (#5).
+# ./build.sh --dev is for trying a change: a debug build, which compiles three to five
+# times faster, then it quits the running app, installs the new one and returns when its window is
+# up. Judge the speed of boards on a build without it.
 RELEASE=false
-[[ "${1:-}" == "--release" ]] && RELEASE=true
+DEV=false
+CONFIG=release
+# A mistyped flag stops here instead of installing.
+case "$*" in
+  "") ;;
+  --release) RELEASE=true ;;
+  --dev) DEV=true; CONFIG=debug ;;
+  *) echo "usage: ./build.sh [--dev | --release]" >&2; exit 2 ;;
+esac
 RELEASE_IDENTITY="${LIKEIT_RELEASE_IDENTITY:-Developer ID Application: BANG & CO. ApS (8CBRAVVAAQ)}"
 NOTARY_PROFILE="${LIKEIT_NOTARY_PROFILE:-likeit-notary}"
 
-swift build -c release
+swift build -c "$CONFIG"
 
 APP=build/likeit.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/likeit "$APP/Contents/MacOS/"
-cp -R .build/release/likeit_likeit.bundle "$APP/Contents/Resources/"
+cp ".build/$CONFIG/likeit" "$APP/Contents/MacOS/"
+cp -R ".build/$CONFIG/likeit_likeit.bundle" "$APP/Contents/Resources/"
 
 # The agent skills the app installs in ~/.claude/skills (AgentTools.swift). The stamp
 # tells it a build brings new ones.
@@ -129,6 +140,23 @@ IDENTITY="likeit Local Signing"
 security find-identity -p codesigning | grep -q "\"$IDENTITY\"" || IDENTITY=-
 codesign --force --deep --sign "$IDENTITY" "$APP"
 
+RUNNING=/Applications/likeit.app/Contents/MacOS/likeit
+if $DEV && pgrep -qf "^$RUNNING"; then
+  # A normal quit, so the app saves and can ask about drafts. Cancelled, nothing is replaced.
+  if ! osascript -e 'tell application id "com.mathiasbang.likeit" to quit' >/dev/null; then
+    echo "❌ likeit didn't quit, so the new build is not installed" >&2
+    exit 1
+  fi
+  DEADLINE=$((SECONDS + 10))
+  while pgrep -qf "^$RUNNING"; do
+    if ((SECONDS >= DEADLINE)); then
+      echo "❌ likeit is still running, so the new build is not installed" >&2
+      exit 1
+    fi
+    sleep 0.1
+  done
+fi
+
 rm -rf /Applications/likeit.app
 mv "$APP" /Applications/
 
@@ -140,3 +168,26 @@ LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchSe
 "$LSREGISTER" -u "$PWD/$APP" 2>/dev/null || true
 
 echo "✅ Installed /Applications/likeit.app"
+
+if $DEV; then
+  open /Applications/likeit.app
+  # Up means a normal window on screen; a board in it may still be loading its frames.
+  DEADLINE=$((SECONDS + 15))
+  while ((SECONDS < DEADLINE)); do
+    PID=$(pgrep -nf "^$RUNNING" || true)
+    if [[ -n "$PID" ]] && osascript -l JavaScript - "$PID" <<'EOF' | grep -q true
+ObjC.import('CoreGraphics')
+function run([pid]) {
+  const windows = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)))
+  return windows.some((w) => w.kCGWindowOwnerPID === Number(pid) && w.kCGWindowLayer === 0)
+}
+EOF
+    then
+      echo "✅ Running, process $PID"
+      exit 0
+    fi
+    sleep 0.1
+  done
+  echo "❌ likeit was opened but shows no window after 15 s" >&2
+  exit 1
+fi

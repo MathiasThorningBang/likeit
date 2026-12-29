@@ -145,15 +145,30 @@ through a subagent when you can't switch your own. "Use <model> for this task…
 
 ## Checking your work
 
-Look at the result before you hand over. Headless Chrome renders a frame to a PNG:
+Look at the result before you hand over. Headless Chrome renders a page to a PNG. Take
+every viewport in one go: each Chrome gets a profile of its own, so they run side by side.
 
 ```sh
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
-  --hide-scrollbars --window-size=1440,2400 --screenshot="$TMPDIR/check.png" \
-  "<file:// path of the .html, or the localhost URL>"
+url="file://$PWD/screens/pricing.html"   # or the localhost URL
+out=$(mktemp -d)
+for size in 1440,2400 768,2400 390,2400; do
+  page=$url
+  if [ ${size%,*} -lt 500 ]; then   # Chrome's window stops at 500 px wide: frame the page
+    page="file://$out/frame.html"
+    echo "<body style=\"margin:0\"><iframe src=\"$url\" style=\"border:0;width:${size%,*}px;height:${size#*,}px\"></iframe>" > "$out/frame.html"
+  fi
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
+    --hide-scrollbars --window-size=$size --user-data-dir="$out/profile-$size" \
+    --screenshot="$out/$size.png" "$page" &
+done; wait; ls "$out"/*.png
 ```
 
-Read the image. The tall window shows the whole page; the node on the board stays at
+With several pages, run the block once per page: each run makes its own folder, so nothing
+is overwritten and nothing needs cleaning up (an `rm -rf` on a variable can stop at a
+permission prompt). A missing PNG or an empty 390 one means the page didn't load, or, for
+390, that the server refuses to be framed.
+
+Read the images. The tall window shows the whole page; the node on the board stays at
 viewport size. Check every viewport the board shows, not only desktop.
 
 ## Showing it
