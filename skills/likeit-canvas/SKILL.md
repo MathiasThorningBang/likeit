@@ -38,7 +38,9 @@ Write it with tab indentation, as the app does.
 | `file` → image | The image, fitted |
 | `group` | Labeled area behind the nodes inside it |
 
-- Viewport sizes: desktop 1440 × 900, tablet 768 × 1024, mobile 390 × 844.
+- Viewport sizes: desktop 1440 × 900, tablet 768 × 1024, mobile 390 × 844. The board's
+  Desktop / Tablet / Mobile buttons hide `.html` frames 1440, 768 and 390 wide too, so use
+  those widths for screens.
 - Frames of one page or screen side by side, 80 px apart, inside a `group` with 40 px
   padding. Groups 240 px apart. Flows left to right with edges.
 - Frames in a row share one `y`. A frame is drawn as tall as its page and the board moves
