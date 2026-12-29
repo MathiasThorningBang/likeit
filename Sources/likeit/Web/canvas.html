@@ -85,14 +85,15 @@
     .frame.waking .still-image { z-index: 1; pointer-events: none; }
     .frame.still iframe { visibility: hidden; }
     .frame.entered .shield { display: none; }
-    /* No dev server: the frame waits quietly, the banner (#server) says what to do. Its text
-       keeps its size on screen, as the labels do, and only shrinks to fit a narrow frame. */
+    /* No page yet: the frame says quietly that it waits its turn, or that the dev server isn't
+       running (then the banner, #server, says what to do). Its text keeps its size on screen,
+       as the labels do, and only shrinks to fit a narrow frame. */
     .frame .offline { display: none; }
-    .frame.no-server .offline {
+    .frame.no-server .offline, .frame.waiting .offline {
       position: absolute; inset: 0; container-type: size; display: flex; flex-direction: column; justify-content: center; align-items: center;
       gap: calc(4px / var(--z, 1)); background: var(--color-card); text-align: center;
     }
-    .frame.no-server .offline p { margin: 0; white-space: nowrap; }
+    .frame .offline p { margin: 0; white-space: nowrap; }
     .offline .w-host { display: flex; align-items: center; gap: calc(6px / var(--z, 1)); font: min(calc(15px / var(--z, 1)), 8cqw) var(--font-mono); color: var(--color-secondary-foreground); }
     .offline .w-host::before { content: ""; flex: none; width: 0.4em; height: 0.4em; border-radius: 50%; background: var(--color-muted-foreground); }
     .offline .w-text { font: min(calc(13px / var(--z, 1)), 6cqw) var(--font-body); color: var(--color-muted-foreground); }

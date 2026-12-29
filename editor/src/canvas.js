@@ -511,7 +511,21 @@ function settle(moved) {
 function setLiveHeight(node, height) {
   if (Math.abs((liveHeights.get(node.id) ?? 0) - height) < 2) return
   liveHeights.set(node.id, height)
+  // Live frames load as they come near, so one above what's looked at may grow only now: the
+  // frame nearest the middle of the screen (its nearest point: a long page's own middle may be
+  // far off) stays where it is. Not for a board seen from its top.
+  const above = view && box(node).y * view.z + view.y < 0
+  const anchor = above && canvas.nodes.filter((n) => n.type !== 'group' && boxes.has(n.id) && placement(n).onScreen &&
+    (n !== node || placement(n).reach === 0)) // the growing page only when it's what's looked at
+    .sort((a, b) => placement(a).reach - placement(b).reach)[0]
+  const was = anchor && box(anchor).y
   relayout()
+  if (!anchor || box(anchor).y === was) return
+  const shift = (box(anchor).y - was) * view.z
+  view.y -= shift
+  if (pinAhead) pinAhead.view.y -= shift // not a move of the user's
+  if (gesture?.type === 'pan') gesture.y -= shift // a drag works from where it started
+  applyView()
 }
 
 function place(node) {
@@ -602,20 +616,28 @@ function createNode(node) {
     // Same origin as the dev server, not the canvas page: the app gets its storage
     // and cookies, and still can't reach the board or Swift.
     frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-same-origin')
-    frame.src = node.url
-    frame.addEventListener('load', () => frameLoaded(node.id))
+    due.add(frame) // its src comes when it's near the screen and its turn (loadLive)
+    frame.addEventListener('load', () => {
+      // Not for the empty page it starts with: that load can come after the src is set. A dev
+      // server's page is another origin, and can't be read.
+      try {
+        if (frame.contentWindow.location.href === 'about:blank') return
+      } catch {}
+      arrived(frame)
+      frameLoaded(node.id)
+    })
+    el.classList.add('waiting')
     const shield = document.createElement('div')
     shield.className = 'shield'
     const offline = document.createElement('div')
     offline.className = 'offline'
-    offline.innerHTML = '<p class="w-host"></p><p class="w-text">Not running</p>'
+    offline.innerHTML = '<p class="w-host"></p><p class="w-text"></p>'
     offline.querySelector('.w-host').textContent = new URL(node.url).host
     body.append(frame, offline, shield)
-    if (serversDown.has(new URL(node.url).host)) el.classList.add('no-server')
+    markServer(el, serversDown.has(new URL(node.url).host))
     const pageLabel = label(new URL(node.url).pathname, true)
     pageLabel.append(h('span', { class: 'in-browser' }, 'In browser'), viewportMenuButton(node.url))
     el.append(pageLabel)
-    waitForServer(el, frame, node.url)
   } else if (node.type === 'link') {
     el.classList.add('card')
     const host = (() => { try { return new URL(node.url).host } catch { return node.url } })()
@@ -668,19 +690,123 @@ function renderBrowsing() {
   }
 }
 
-// The page says hello (preview-runtime.js) once it loads. Without one the dev server
-// isn't running: say so, and try again until it is.
-const liveHellos = new WeakSet()
-const serversDown = new Set() // hosts that haven't answered: a frame made again starts waiting
-function waitForServer(el, iframe, url) {
+// Live frames load in turn: those near the screen, nearest its middle first, a few at a time.
+// A Next.js page calls history.replaceState as it starts, and WebKit allows 100 such calls in
+// 10 s to the board's page and all its frames together: past that, pages come up broken,
+// without their CSS. So no more than LOAD_RATE start in any LOAD_SPAN.
+const LOADING_AT_ONCE = 6
+const LOAD_RATE = 40
+const LOAD_SPAN = 10000
+const LOAD_PATIENCE = 8000 // then the next starts, and this one goes on loading
+const LOAD_GIVE_UP = 60000 // a dropped load says nothing: it's tried again, waiting twice as long
+const tries = new WeakMap() // live iframe -> loads given up on
+const liveHellos = new WeakSet() // live iframes that have had a page
+const due = new WeakSet() // live iframes to load: new ones, and after reloadLive
+const arriving = new WeakMap() // iframe -> its load under way, until a hello or load
+const slots = new Set() // the iframes among them that count towards LOADING_AT_ONCE
+let starts = [] // when the latest loads started
+let rateTimer = 0
+
+// Runs on every view change, relayout and render (updateStill), and as loads arrive.
+function loadLive() {
+  if (!view) return
+  for (const iframe of slots) if (!iframe.isConnected) slots.delete(iframe)
+  starts = starts.filter((at) => Date.now() - at < LOAD_SPAN)
+  const waiting = []
+  for (const node of canvas.nodes) {
+    if (!isLive(node) || serversDown.has(new URL(node.url).host)) continue
+    const el = elements.get(node.id)?.el
+    const iframe = el?.querySelector('iframe')
+    if (!iframe || el.hidden || !due.has(iframe)) continue
+    const spot = placement(node)
+    // The entered frame at once; the others once the view has settled.
+    if (node.id === entered) waiting.push({ node, iframe, distance: -1 })
+    else if (!moving && spot.near) waiting.push({ node, iframe, distance: spot.distance })
+  }
+  for (const { node, iframe } of waiting.sort((a, b) => a.distance - b.distance)) {
+    if (node.id !== entered && (slots.size >= LOADING_AT_ONCE || starts.length >= LOAD_RATE)) break
+    startLoad(iframe, node.url)
+  }
+  clearTimeout(rateTimer)
+  if (starts.length >= LOAD_RATE) rateTimer = setTimeout(loadLive, starts[0] + LOAD_SPAN - Date.now())
+}
+
+function startLoad(iframe, url) {
+  const load = {}
+  due.delete(iframe)
+  arriving.set(iframe, load)
+  slots.add(iframe)
+  starts.push(Date.now())
   setTimeout(() => {
-    if (!el.isConnected || liveHellos.has(iframe)) return
-    el.classList.add('no-server')
-    serversDown.add(new URL(url).host)
-    renderServerBanner()
-    iframe.src = url
-    waitForServer(el, iframe, url)
-  }, 4000)
+    if (arriving.get(iframe) === load && slots.delete(iframe)) loadLive()
+  }, LOAD_PATIENCE)
+  iframe.src = url
+  watchServer(iframe, url, load)
+}
+
+function arrived(iframe) {
+  if (!arriving.delete(iframe)) return
+  slots.delete(iframe)
+  tries.delete(iframe)
+  iframe.closest('.node')?.classList.remove('waiting')
+  loadLive()
+}
+
+// A load that fails gets no load event: while a page hasn't arrived, ask Swift whether the
+// server is there at all. One that is may be slow, and its page is left to load.
+const serversDown = new Map() // hosts that don't answer -> the timer that asks again
+const serverUp = (url) => webkit.messageHandlers.serverUp.postMessage(url)
+
+async function watchServer(iframe, url, load) {
+  const giveUp = Date.now() + LOAD_GIVE_UP * 2 ** (tries.get(iframe) ?? 0)
+  while (iframe.isConnected && arriving.get(iframe) === load) {
+    const up = await serverUp(url)
+    if (arriving.get(iframe) !== load) return
+    if (!up || Date.now() > giveUp) {
+      arriving.delete(iframe)
+      slots.delete(iframe)
+      due.add(iframe)
+      if (up) tries.set(iframe, (tries.get(iframe) ?? 0) + 1)
+      else serverDown(url)
+      return loadLive() // its slot is free, for another server's frames too
+    }
+    await new Promise((resolve) => setTimeout(resolve, 4000))
+  }
+}
+
+function serverDown(url) {
+  const host = new URL(url).host
+  if (serversDown.has(host)) return
+  const retry = async () => {
+    const up = await serverUp(url)
+    if (!serversDown.has(host)) return // a hello came in meanwhile
+    if (up) serverBack(host)
+    else serversDown.set(host, setTimeout(retry, 4000))
+  }
+  serversDown.set(host, setTimeout(retry, 4000))
+  markServers()
+}
+
+function serverBack(host) {
+  clearTimeout(serversDown.get(host))
+  if (!serversDown.delete(host)) return
+  markServers()
+  loadLive()
+}
+
+// Only a frame without a page yet says so: one that has a page keeps showing it.
+function markServer(el, down) {
+  const iframe = el.querySelector('iframe')
+  el.classList.toggle('no-server', down && !liveHellos.has(iframe))
+  el.querySelector('.w-text').textContent = down ? 'Not running' : 'Waiting to load'
+}
+
+function markServers() {
+  for (const node of canvas.nodes) {
+    const el = isLive(node) && elements.get(node.id)?.el
+    if (el) markServer(el, serversDown.has(new URL(node.url).host))
+  }
+  renderServerBanner()
 }
 
 // Signed in or out of the dev server: its frames load their page again, but for the one
@@ -697,9 +823,15 @@ window.reloadLive = (hostname, except = entered) => {
       el.remove()
       elements.delete(node.id)
       rebuild = true
-    } else iframe.src = node.url
+    } else {
+      // In its turn: it shows its old page until then.
+      due.add(iframe)
+      arriving.delete(iframe)
+      slots.delete(iframe)
+    }
   }
   if (rebuild) render()
+  else loadLive()
 }
 // The page is about to move to the dev server's address (Swift), which starts it over and
 // gives it storage of its own. keepState hands Swift what would be lost, or null while a
@@ -767,14 +899,16 @@ addEventListener('message', (e) => {
   if (data.mdLiveHello) {
     const iframe = elements.get(node.id).el.querySelector('iframe')
     liveHellos.add(iframe)
-    iframe.closest('.node').classList.remove('no-server')
-    serversDown.delete(new URL(node.url).host)
+    arrived(iframe)
+    iframe.closest('.node').classList.remove('waiting', 'no-server')
+    serverBack(new URL(node.url).host)
     renderServerBanner()
     // vh in the page is the screen's height, not the grown frame's (also after its own reload).
     iframe.contentWindow.postMessage({ mdViewport: Math.round(node.height) }, '*')
     syncFrame(node)
   } else if (data.mdLiveHeight) {
     setLiveHeight(node, data.mdLiveHeight)
+    reachPin()
   } else if (data.mdStale) {
     elements.get(node.id).el.remove()
     elements.delete(node.id)
@@ -1290,6 +1424,7 @@ function updateStill() {
   }
   for (const { node, el, near } of pages) showPicture(node, el.querySelector('.still-image'), near)
   if (!moving) dropPages(pages)
+  loadLive()
 }
 
 function setStill(node, el, still) {
@@ -3008,21 +3143,38 @@ function flowOf(list) {
   return lines.length ? '\n\nFlow on the board, from its edges (context, not a task):\n' + lines.join('\n') : ''
 }
 
-// Shows a comment's pin in the middle of the board.
+// Shows a comment's pin in the middle of the board. A pin further down a live page than its
+// frame is drawn, as the page isn't in yet: the frame comes in first, so it loads, and the
+// view goes on to the pin once the frame has grown to it (reachPin).
+let pinAhead = null // { comment, node, view: as it was left for the frame to come in }
+const pinAt = (node, a) => pinSpots.get(spotKey(node.id, a.id)) ?? a.element.point
+
 function goToComment(a) {
   activeNote = a.id
+  pinAhead = null
   const frames = canvas.nodes.filter((n) => (n.type === 'file' || isLive(n)) && frameKey(n) === a.frame)
   const node = frames.find((n) => !isHidden(n)) ?? frames[0]
-  const at = (node && pinSpots.get(spotKey(node.id, a.id))) ?? a.element.point
+  const at = node ? pinAt(node, a) : a.element.point
   if (node && at && view) {
     if (isHidden(node)) setViewportHidden(viewportOf(node), false)
     const b = box(node) // where the frame is drawn, not where the file has it
     const z = Math.max(view.z, 0.5)
-    view = { z, x: viewport.clientWidth / 2 - (b.x + at[0]) * z, y: viewport.clientHeight / 2 - (b.y + at[1]) * z }
+    if (isLive(node) && at[1] > b.height) {
+      view = { z, x: viewport.clientWidth / 2 - (b.x + b.width / 2) * z, y: 80 - b.y * z }
+      pinAhead = { comment: a, node, view: { ...view } }
+    } else view = { z, x: viewport.clientWidth / 2 - (b.x + at[0]) * z, y: viewport.clientHeight / 2 - (b.y + at[1]) * z }
     applyView()
   }
   renderPins()
   renderPanel()
+}
+
+// Not once the view has been moved, a frame entered or another comment or pin picked.
+function reachPin() {
+  if (!pinAhead) return
+  const { comment, node, view: left } = pinAhead
+  if (entered || gesture || activeNote !== comment.id || view.x !== left.x || view.y !== left.y || view.z !== left.z) pinAhead = null
+  else if (boxes.has(node.id) && pinAt(node, comment)?.[1] <= box(node).height) goToComment(comment)
 }
 
 function renderComments() {
