@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import WebKit
 
 /// What the buttons of an .html tab show and do.
 @MainActor
@@ -25,8 +26,15 @@ final class PageTabState: ObservableObject {
 /// buttons in the middle under it, and its annotations beside it.
 final class PageTabView: NSView {
     private let state: PageTabState
-    private let page: NSView
+    private let page: WKWebView
+    /// What shows of the page: its rounded corners, and its size on the way to another.
+    private let clip = PageClip()
     private let device = DeviceBackdrop()
+    /// The size on screen: `state.viewport`, once the change to it has begun.
+    private var shown: PageViewport
+    /// Counts the changes, so a new one takes over from the one before.
+    private var change = 0
+    private var fading: NSView?
     private let buttons: NSHostingView<PageButtons>
     private let panelButton: NSHostingView<ShowPanelButton>
     private var subscription: AnyCancellable?
@@ -64,18 +72,22 @@ final class PageTabView: NSView {
     /// Before the page gets a new size: its zoom.
     var onZoom: ((CGFloat) -> Void)?
 
-    init(page: NSView, state: PageTabState) {
+    init(page: WKWebView, state: PageTabState) {
         self.page = page
         self.state = state
+        shown = state.viewport
         buttons = NSHostingView(rootView: PageButtons(state: state))
         panelButton = NSHostingView(rootView: ShowPanelButton(state: state))
         super.init(frame: .zero)
-        page.wantsLayer = true
-        page.layer?.masksToBounds = true
-        [device, page, buttons, panelButton].forEach(addSubview)
+        clip.addSubview(page)
+        [device, clip, buttons, panelButton].forEach(addSubview)
         // objectWillChange comes before the change; layout runs after it.
         subscription = state.objectWillChange.sink { [weak self] in
-            DispatchQueue.main.async { self?.needsLayout = true }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.needsLayout = true
+                if state.viewport != self.target { self.changeViewport() }
+            }
         }
     }
 
@@ -91,20 +103,23 @@ final class PageTabView: NSView {
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
+        endChange()
         needsLayout = true
     }
 
     override func layout() {
         super.layout()
         guard bounds.width > 0, bounds.height > 0 else { return }
-        let layout = PageLayout(tab: bounds.size, viewport: state.viewport, showsPanel: panel != nil)
+        let layout = PageLayout(tab: bounds.size, viewport: shown, showsPanel: panel != nil)
         let room = PageButtons.Room(width: layout.stage.width)
         if state.room != room { state.room = room }
 
         onZoom?(layout.zoom)
-        if page.frame != layout.page { page.frame = layout.page }
-        page.layer?.cornerRadius = state.viewport == .desktop ? 0 : DeviceBackdrop.radius
-        device.isHidden = state.viewport == .desktop
+        if clip.frame != layout.page { clip.frame = layout.page }
+        if page.frame != clip.bounds { page.frame = clip.bounds }
+        clip.layer?.cornerRadius = shown == .desktop ? 0 : DeviceBackdrop.radius
+        device.isHidden = shown == .desktop && fading == nil
+        device.alphaValue = shown == .desktop ? 0 : 1
         device.frame = layout.page.insetBy(dx: -1, dy: -1)
         panel?.frame = layout.panel
         // Over the page it would cover what's being annotated, and the box for the note.
@@ -119,6 +134,133 @@ final class PageTabView: NSView {
         let corner = panelButton.fittingSize
         panelButton.frame = CGRect(x: layout.stage.maxX - 8 - corner.width, y: 8, width: corner.width, height: corner.height)
     }
+
+    // MARK: From one size to another
+
+    /// As the sidebar opens (FileSidebar.motion), and under 300 ms (likeit/MOTION.md).
+    private static let duration = 0.28
+    private static let curve = CAMediaTimingFunction(controlPoints: 0.32, 0.72, 0, 1)
+    /// The size being changed to; differs from `shown` while the page is photographed.
+    private lazy var target = shown
+
+    /// The page is laid out once, at its new size, under a picture of it at the old one that
+    /// fades while the frame moves. Laying it out on every frame would stutter.
+    private func changeViewport() {
+        target = state.viewport
+        change += 1
+        let current = change
+        guard window != nil, !isHiddenOrHasHiddenAncestor else { return apply(nil) }
+        let config = WKSnapshotConfiguration()
+        config.afterScreenUpdates = false
+        page.takeSnapshot(with: config) { [weak self] image, _ in
+            guard let self, change == current, shown != target else { return }
+            apply(image)
+        }
+        // A page too busy to be photographed changes without it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            guard let self, change == current, shown != target else { return }
+            apply(nil)
+        }
+    }
+
+    private func apply(_ picture: NSImage?) {
+        // From where it is, also in the middle of the last change.
+        let was = clip.layer?.presentation().map { ($0.position, $0.bounds.size, $0.cornerRadius) }
+        let deviceWas = device.isHidden ? 0 : device.layer?.presentation()?.opacity ?? 1
+        let size = page.frame.size
+        endChange()
+        shown = target
+        let ghost = picture.map { PagePicture(image: $0) }
+        if let ghost { clip.addSubview(ghost) }
+        fading = ghost
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+        guard let ghost, let was, let clipLayer = clip.layer, let deviceLayer = device.layer, let ghostLayer = ghost.layer else { return }
+        // Centered over the page's middle and level with its top, as the page itself.
+        ghost.frame = CGRect(x: (clip.bounds.width - size.width) / 2, y: 0, width: size.width, height: size.height)
+
+        let current = change
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(Self.duration)
+        CATransaction.setAnimationTimingFunction(Self.curve)
+        CATransaction.setCompletionBlock { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.change == current else { return }
+                self.endChange()
+                self.needsLayout = true
+            }
+        }
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let (position, from, radius) = was
+            // The bounds' origin keeps the page centered in the frame while its width changes.
+            clipLayer.animate("position", from: position)
+            clipLayer.animate("bounds", from: CGRect(origin: CGPoint(x: (clip.bounds.width - from.width) / 2, y: 0), size: from))
+            clipLayer.animate("cornerRadius", from: radius)
+            deviceLayer.animate("position", from: CGPoint(x: position.x - 1, y: position.y - 1))
+            deviceLayer.animate("bounds", from: CGRect(x: 0, y: 0, width: from.width + 2, height: from.height + 2))
+        }
+        deviceLayer.animate("opacity", from: deviceWas)
+        // Whole until WebKit has drawn the page at its new size, a few frames later.
+        ghost.alphaValue = 0
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.beginTime = ghostLayer.convertTime(CACurrentMediaTime(), from: nil) + 0.06
+        fade.duration = Self.duration - 0.06
+        fade.fillMode = .backwards
+        ghostLayer.add(fade, forKey: "opacity")
+        CATransaction.commit()
+    }
+
+    /// At its end, or cut short by a new size of the tab.
+    private func endChange() {
+        fading?.removeFromSuperview()
+        fading = nil
+        for layer in [clip.layer, device.layer] {
+            for key in ["position", "bounds", "cornerRadius", "opacity"] { layer?.removeAnimation(forKey: key) }
+        }
+    }
+}
+
+private extension CALayer {
+    /// From a value to the one the layer has, with the transaction's duration and curve.
+    func animate(_ key: String, from value: Any) {
+        let animation = CABasicAnimation(keyPath: key)
+        animation.fromValue = value
+        add(animation, forKey: key)
+    }
+}
+
+private final class PageClip: NSView {
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.masksToBounds = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override var isFlipped: Bool { true }
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.backgroundColor = NSColor(Theme.background).cgColor
+    }
+}
+
+/// The page as it was, over the page as it is. Clicks go through it.
+private final class PagePicture: NSView {
+    init(image: NSImage) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.contents = image
+        layer?.contentsGravity = .resize
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 /// Behind a device's page: its outline and shadow, which the page's own layer would clip.
@@ -156,16 +298,21 @@ struct PageButtons: View {
     }
 
     @ObservedObject var state: PageTabState
+    @Namespace private var segments
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 4) {
             HStack(spacing: 0) {
                 ForEach(PageViewport.allCases) { viewport in
-                    ViewportButton(viewport: viewport, isOn: state.viewport == viewport, showsLabel: state.room == .full) {
+                    ViewportButton(viewport: viewport, isOn: state.viewport == viewport, showsLabel: state.room == .full,
+                                   segments: segments) {
                         state.viewport = viewport
                     }
                 }
             }
+            // The chosen one slides along with the page.
+            .animation(reduceMotion ? nil : .timingCurve(0.32, 0.72, 0, 1, duration: 0.28), value: state.viewport)
             .padding(2)
             .background(RoundedRectangle(cornerRadius: 7).fill(Theme.muted))
             .accessibilityElement(children: .contain)
@@ -188,6 +335,7 @@ private struct ViewportButton: View {
     let viewport: PageViewport
     let isOn: Bool
     let showsLabel: Bool
+    let segments: Namespace.ID
     let action: () -> Void
     @StateObject private var hover = HoverState()
     @Environment(\.colorScheme) private var colorScheme
@@ -212,6 +360,7 @@ private struct ViewportButton: View {
                     RoundedRectangle(cornerRadius: 5).fill(Theme.background)
                         .overlay(RoundedRectangle(cornerRadius: 5).fill(Theme.foreground.opacity(colorScheme == .dark ? 0.16 : 0)))
                         .shadow(color: .black.opacity(0.12), radius: 1, y: 1)
+                        .matchedGeometryEffect(id: "chosen", in: segments)
                 }
             }
             .contentShape(Rectangle())
