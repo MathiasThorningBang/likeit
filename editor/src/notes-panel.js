@@ -56,6 +56,9 @@ export function replyOf(source, openLink) {
 // changes; the textarea stays where it is, so an accent being composed isn't ended.
 let editing = null // { id, input, keep, slot }
 
+// A saved note's edit that would be lost with the page.
+export const unsavedEdit = () => !!editing && editing.input.value !== editing.from
+
 // Like parent.replaceChildren(...next) for what holds a list: the textarea being edited
 // and the elements around it stay in the document, and take the new ones' classes.
 export function replaceKeepingEdit(parent, ...next) {
@@ -88,7 +91,7 @@ function editBox(a, onEdit, onKeep, saved) {
     if (focused && e?.type !== 'focus' && e?.type !== 'blur') selection = [input.selectionStart, input.selectionEnd, input.selectionDirection]
     onKeep?.({ id: a.id, from, text: input.value, selection, focused })
   }
-  const box = { id: a.id, input, keep }
+  const box = { id: a.id, input, keep, from }
   const finish = (save) => {
     const text = input.value.trim()
     const changed = save && text && text !== from

@@ -17,6 +17,18 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     private(set) var isReady = false
     var onReady: (() -> Void)?
 
+    /// The dev server's host, which the canvas page has as its own (load()); nil: a file page.
+    private var pageHost: String?
+    /// The load started here, until WebKit asks about it: the only one the board's page makes.
+    private var ownLoad: URL?
+    /// What the page keeps while it moves to another host (moveToLiveHost()).
+    private var movingState: String?
+    private var isMoving = false
+    /// The host's cookies as they were when the live frame now entered was entered.
+    private var entryCookies: Task<Set<Int>, Never>?
+    /// The moment the look after leaving a live frame waits, cut short when another is entered.
+    private var lookDelay: Task<Void, Never>?
+
     /// Nothing loads until the offline rules are installed.
     private var isOffline = false
     /// Modification dates of the files the nodes point at, as the page last got them.
@@ -68,7 +80,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(LocalFileSchemeHandler(), forURLScheme: "mdfile")
         for name in ["canvasReady", "contentChanged", "openFile", "openLink", "toggleTask", "editFrame", "editStructure",
-                     "frameSelection", "annotation", "copyText", "copyAll", "snapshots"] {
+                     "frameSelection", "annotation", "copyText", "copyAll", "snapshots", "liveFrame"] {
             config.userContentController.add(messageProxy, name: name)
         }
         webView = EditorWebView(frame: .zero, configuration: config)
@@ -104,6 +116,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
                 load()
             } else {
                 // Fail closed: without the rules the frames could reach the network.
+                ownLoad = URL(string: "about:blank")
                 webView.loadHTMLString(
                     "<meta name=color-scheme content='light dark'><p style='font: 16px system-ui; padding: 32px'>This canvas can't be shown because network blocking couldn't be turned on.</p>",
                     baseURL: nil
@@ -132,7 +145,91 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
             forMainFrameOnly: false
         ))
         let webDir = Bundle.module.url(forResource: "Web", withExtension: nil)!
-        webView.loadFileURL(webDir.appendingPathComponent("canvas.html"), allowingReadAccessTo: webDir)
+        pageHost = liveHost
+        entryCookies = nil
+        guard let pageHost else {
+            ownLoad = webDir.appendingPathComponent("canvas.html")
+            webView.loadFileURL(ownLoad!, allowingReadAccessTo: webDir)
+            return
+        }
+        // With live frames, to WebKit the page is on the dev server's host, so the app in a live
+        // frame is first party: its session cookies are kept and sent, as in a browser tab. In a
+        // file page they were third party and dropped. Nothing is fetched from this address
+        // (WebKit never loads port 1): the page, its script and its style are read from disk.
+        let base = "mdfile" + webDir.absoluteString.dropFirst("file".count)
+        let html = try! String(contentsOf: webDir.appendingPathComponent("canvas.html"), encoding: .utf8)
+            .replacingOccurrences(of: "<head>", with: "<head>\n  <base href=\"\(base)\">")
+        ownLoad = URL(string: "http://\(pageHost):1/canvas.html")
+        webView.loadSimulatedRequest(URLRequest(url: ownLoad!), responseHTML: html)
+    }
+
+    /// Where the page must be for its live frames; nil without any. 127.0.0.1 when every one
+    /// is on it, else localhost: cookies go by host. Live as isLive() in canvas.js has it.
+    private var liveHost: String? {
+        let text = document.text
+        // Also stored on a hit, as in hasLiveFrames.
+        let host = hostCache.flatMap { $0.text == text ? $0 : nil }.map(\.host) ?? Self.liveHost(in: text)
+        hostCache = (text, host)
+        return host
+    }
+
+    private var hostCache: (text: String, host: String?)?
+
+    private static func liveHost(in text: String) -> String? {
+        guard let data = text.data(using: .utf8),
+              let canvas = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let nodes = canvas["nodes"] as? [[String: Any]] else { return nil }
+        let hosts = nodes.compactMap { node -> Substring? in
+            guard node["type"] as? String == "link", let url = node["url"] as? String else { return nil }
+            return url.firstMatch(of: #/^https?://(localhost|127\.0\.0\.1):\d+(/|$)/#)?.1
+        }
+        if hosts.isEmpty { return nil }
+        return hosts.allSatisfy { $0 == "127.0.0.1" } ? "127.0.0.1" : "localhost"
+    }
+
+    /// The first live frame came, or they're all on this Mac's other name now: the page moves
+    /// to their host, keeping the view, selection and undo. While a frame is entered or
+    /// something is being written it stays, and the disk check asks again. Without live
+    /// frames it stays where it is.
+    private func moveToLiveHost() {
+        guard isReady, !isMoving, let host = liveHost, host != pageHost else { return }
+        isMoving = true
+        webView.evaluateJavaScript("window.keepState()") { [weak self] result, _ in
+            guard let self else { return }
+            guard let state = result as? String else { return isMoving = false }
+            movingState = state
+            isReady = false
+            load()
+        }
+    }
+
+    /// A hash for each of the host's cookies, to tell whether any changed. Only compared, in
+    /// memory: values are never logged, stored or sent.
+    private func cookieMarks(_ host: String) async -> Set<Int> {
+        let cookies = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
+        // A cookie set with Domain=localhost is kept as .localhost.
+        return Set(cookies.filter { $0.domain == host || $0.domain == ".\(host)" }
+            .map { [$0.name, $0.path, $0.value].hashValue })
+    }
+
+    /// A live frame was left, entered, or both at once. Cookies that changed while it was
+    /// entered are a sign-in or a sign-out: the other frames on the host load again.
+    private func liveFrameChanged(left: String?, entered: Bool) {
+        guard let pageHost else { return }
+        // Another frame may be one to reload: look at once, before anything is typed in it.
+        if entered { lookDelay?.cancel() }
+        if let left, let before = entryCookies {
+            // Esc can come before the sign-in's answer: one look, a moment later.
+            let delay = entered ? nil : Task { _ = try? await Task.sleep(for: .seconds(1)) }
+            lookDelay = delay
+            Task { [weak self] in
+                await delay?.value
+                let before = await before.value
+                guard let self, await cookieMarks(pageHost) != before else { return }
+                _ = try? await webView.evaluateJavaScript("window.reloadLive(\(jsonString(pageHost)), \(jsonString(left))); null")
+            }
+        }
+        entryCookies = entered ? Task { await cookieMarks(pageHost) } : nil
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -144,7 +241,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     /// The whole canvas, plus what the page can't read itself: file dates (to
     /// bust caches) and the text of .md nodes.
     private func sendCanvas() {
-        guard let url = document.url, let folderURL else { return }
+        // While the page is on its way to another host, canvasReady sends the text.
+        guard movingState == nil || !isMoving, let url = document.url, let folderURL else { return }
         fileDates = [:]
         var files: [String: Any] = [:]
         for path in referencedFiles() {
@@ -161,10 +259,17 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         ]
         if hasLiveFrames { payload["devServer"] = devServer(from: folderURL) }
         let json = String(data: try! JSONSerialization.data(withJSONObject: payload), encoding: .utf8)!
+        // Only a send to the new page takes the state: one still on its way to the old page mustn't.
+        let moved = movingState != nil
         webView.evaluateJavaScript("window.setCanvas(\(json))") { [weak self] _, _ in
             guard let self else { return }
+            if moved, let state = movingState {
+                movingState = nil
+                webView.evaluateJavaScript("window.restoreState(\(state))")
+            }
             markReady()
             sendOtherNotes()
+            moveToLiveHost()
             if let pending = pendingShow {
                 pendingShow = nil
                 show(pending.url, node: pending.node)
@@ -183,6 +288,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     /// Reloads only the frames whose file changed since the page got it.
     private func reloadChangedFiles() {
         guard isReady else { return }
+        moveToLiveHost()
         // Frames link tokens.css, so a change to it resends the tokens and reloads every frame.
         if tokensModificationDate() != tokensDate {
             sendCanvas()
@@ -285,11 +391,13 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         case "canvasReady":
             // A new page has no highlight yet: send the front tabs again.
             browsing = []
+            isMoving = false
             applyShade(light: BoardDefaults.shared.lightShade, dark: BoardDefaults.shared.darkShade)
             sendCanvas()
         case "contentChanged":
             guard let text = message.body as? String else { return }
             document.textChanged(text)
+            moveToLiveHost()
         case "openFile":
             guard let path = message.body as? String else { return }
             openFile(URL(fileURLWithPath: path))
@@ -328,6 +436,9 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
                 return (.init(path: path, width: width, height: height), stamp)
             }
             snapshotter.want(jobs, in: folderURL.appendingPathComponent(".design/snapshots"))
+        case "liveFrame":
+            guard let body = message.body as? [String: Any] else { return }
+            liveFrameChanged(left: body["left"] as? String, entered: body["entered"] is String)
         case "copyAll":
             if let folderURL { PreviewNotes.copyAll(folder: folderURL) }
         case "copyText":
@@ -800,23 +911,31 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
 
     // MARK: - Navigation
 
-    // The canvas page never navigates. A link inside a frame may move that frame to
-    // another local screen (a clickable prototype), and a dev server's page (a live
-    // frame) may move to another of its pages; web links open in the browser.
+    // The board's own page never navigates, whatever asks (a link, a form, a script): its main
+    // frame holds only what load() put there, so only that page reaches Swift. A link inside a
+    // frame may move that frame to another local screen (a clickable prototype), and a dev
+    // server's page (a live frame) may move to another of its pages; web links open in the browser.
     // (Keep the handler @MainActor like WebKit's, or under Swift 6 this silently
     // stops matching the protocol.)
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         let isMain = navigationAction.targetFrame?.isMainFrame ?? true
-        guard navigationAction.navigationType == .linkActivated, let target = navigationAction.request.url else {
-            decisionHandler(.allow)
-            return
+        let type = navigationAction.navigationType
+        let target = navigationAction.request.url
+        if isMain, type == .other, target != nil, target == ownLoad {
+            ownLoad = nil
+            return decisionHandler(.allow)
         }
-        if !isMain, target.scheme == "mdfile" || Self.isLocalhost(target) {
-            decisionHandler(.allow)
-        } else {
-            decisionHandler(.cancel)
-            if ["http", "https", "mailto"].contains(target.scheme ?? "") { NSWorkspace.shared.open(target) }
+        // A frame's own loads, forms and scripts.
+        if !isMain, type != .linkActivated { return decisionHandler(.allow) }
+        if !isMain, let target, target.scheme == "mdfile" || Self.isLocalhost(target) {
+            return decisionHandler(.allow)
+        }
+        decisionHandler(.cancel)
+        // Reload (the context menu): the board is loaded again from here.
+        if isMain, type == .reload { return load() }
+        if type == .linkActivated, let target, ["http", "https", "mailto"].contains(target.scheme ?? "") {
+            NSWorkspace.shared.open(target)
         }
     }
 }

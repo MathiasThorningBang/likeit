@@ -19,6 +19,17 @@ convention here; follow the project's own conventions and its CLAUDE.md or AGENT
 - Suggest adding `.design/` to the project's `.gitignore`: it holds the board's
   selection and annotation state, not code.
 
+## Signing in
+
+If the app needs a login, the user enters one frame (double-click it), signs in there and
+leaves it (Esc). The other frames on that host then load again, signed in, and the session is
+kept like in a browser. Signing out works the same way. Another board that is already open
+follows when it's reloaded (context menu). Use
+`localhost` in every URL: `localhost` and `127.0.0.1` have separate cookies.
+The frames reach nothing but this Mac, so the sign-in has to go through the dev server (a
+server action or route handler) or a local auth server. A form that calls a hosted auth
+service from the browser, an OAuth provider or a link in an email doesn't work.
+
 ## The board
 
 The user makes it with File › Board from Next.js Project… (or + › Board from Next.js

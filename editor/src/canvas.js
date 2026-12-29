@@ -1,6 +1,6 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { h, notesList, panelTabs, agentPrompt, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase, written, replaceKeepingEdit } from './notes-panel.js'
+import { h, notesList, panelTabs, agentPrompt, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase, written, replaceKeepingEdit, unsavedEdit } from './notes-panel.js'
 import './notes-panel.css'
 
 // likeit design tokens: fonts, bundled offline via esbuild dataurl loader
@@ -9,6 +9,9 @@ import '@fontsource/geist/500.css'
 import '@fontsource/geist/600.css'
 import '@fontsource/geist/700.css'
 import '@fontsource/geist-mono/400.css'
+
+// A card or a doc from a file may hold HTML: a form in it does nothing.
+DOMPurify.setConfig({ FORBID_TAGS: ['form'] })
 
 // A JSON Canvas (jsoncanvas.org) on a pan/zoom surface. Swift owns the file:
 // it sends the text with setCanvas and gets the new JSON back (contentChanged)
@@ -678,6 +681,57 @@ function waitForServer(el, iframe, url) {
     iframe.src = url
     waitForServer(el, iframe, url)
   }, 4000)
+}
+
+// Signed in or out of the dev server: its frames load their page again, but for the one
+// it happened in (`except`), which stays where it is.
+window.reloadLive = (hostname, except = entered) => {
+  let rebuild = false
+  for (const node of canvas.nodes) {
+    if (!isLive(node) || node.id === except || new URL(node.url).hostname !== hostname) continue
+    const el = elements.get(node.id)?.el
+    const iframe = el?.querySelector('iframe')
+    if (!iframe) continue
+    if (node.url.includes('#')) {
+      // The same address with its #fragment only scrolls: a new frame loads.
+      el.remove()
+      elements.delete(node.id)
+      rebuild = true
+    } else iframe.src = node.url
+  }
+  if (rebuild) render()
+}
+// The page is about to move to the dev server's address (Swift), which starts it over and
+// gives it storage of its own. keepState hands Swift what would be lost, or null while a
+// frame is entered or something is being written or dragged; the new page takes it back.
+window.keepState = () => {
+  if (entered || draft || gesture || typing() || unsavedEdit()) return null
+  return JSON.stringify({
+    path, text, view, selection: [...selection], selectedEdge, annotating,
+    undoStack, redoStack, editStack, panelTab, hidden: [...hiddenViewports],
+    noPanel: document.body.classList.contains('no-panel'),
+  })
+}
+window.restoreState = (s) => {
+  if (s.path !== path) return
+  // Undo only for the file as it was: an outside change clears it, as in setCanvas.
+  if (s.text === text) {
+    undoStack.push(...s.undoStack)
+    redoStack.push(...s.redoStack)
+  }
+  editStack.push(...s.editStack)
+  setPanel(s.noPanel)
+  for (const [key] of VIEWPORTS) setViewportHidden(key, s.hidden.includes(key))
+  setPanelTab(s.panelTab)
+  view = s.view ?? view
+  applyView()
+  saveView()
+  relayout()
+  selection = new Set(s.selection.filter(nodeById))
+  selectedEdge = s.selectedEdge
+  updateSelection()
+  renderEdges()
+  if (s.annotating) setAnnotating(true)
 }
 
 // One banner for the board while frames wait for their dev server, with the command
@@ -1499,7 +1553,18 @@ function select(ids) {
   renderEdges()
 }
 
+// Swift compares the dev server's cookies from when a live frame is entered to when it's left.
+let liveEntered = null
+function reportLiveFrame() {
+  const node = entered && nodeById(entered)
+  const id = node && isLive(node) ? entered : null
+  if (id === liveEntered) return
+  post('liveFrame', { left: liveEntered, entered: id })
+  liveEntered = id
+}
+
 function updateSelection() {
+  reportLiveFrame()
   for (const [id, { el }] of elements) {
     el.classList.toggle('selected', selection.has(id))
     el.classList.toggle('entered', id === entered)

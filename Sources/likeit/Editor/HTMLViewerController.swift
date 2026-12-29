@@ -545,6 +545,10 @@ enum PreviewRuntime {
                            #"^wss?://localhost:"#, #"^wss?://127\\.0\\.0\\.1:"#] {
                 rules.append(#"{"trigger":{"url-filter":"\#(filter)"},"action":{"type":"ignore-previous-rules"}}"#)
             }
+            // The canvas page can be on the server's own host: an .html frame still sends it no cookies.
+            for scheme in ["^https?://", "^wss?://"] {
+                rules.append(#"{"trigger":{"url-filter":"\#(scheme)","if-frame-url":["^mdfile:"]},"action":{"type":"block-cookies"}}"#)
+            }
         }
         WKContentRuleListStore.default().compileContentRuleList(
             forIdentifier: allowLocalhost ? "md-offline-localhost" : "md-offline",
