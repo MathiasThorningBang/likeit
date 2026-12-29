@@ -218,8 +218,9 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         guard let pageHost else { return }
         if let left, let before = entryCookies {
             Task { [weak self] in
-                // Esc can come before the sign-in's answer: one look, a moment later.
-                try? await Task.sleep(for: .seconds(1))
+                // Esc can come before the sign-in's answer: one look, a moment later. Not when
+                // another frame was entered: it may be one to reload, before anything is typed.
+                if !entered { try? await Task.sleep(for: .seconds(1)) }
                 let before = await before.value
                 guard let self, await cookieMarks(pageHost) != before else { return }
                 _ = try? await webView.evaluateJavaScript("window.reloadLive(\(jsonString(pageHost)), \(jsonString(left))); null")
