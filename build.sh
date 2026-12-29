@@ -34,8 +34,8 @@ esac
 RELEASE_IDENTITY="${LIKEIT_RELEASE_IDENTITY:-Developer ID Application: BANG & CO. ApS (8CBRAVVAAQ)}"
 NOTARY_PROFILE="${LIKEIT_NOTARY_PROFILE:-likeit-notary}"
 SPARKLE_FEED_URL="https://www.likeit.website/appcast.xml"
-# PLACEHOLDER: the EdDSA public key from generate_keys. --release stops until it's here.
-SPARKLE_PUBLIC_KEY="REPLACE_WITH_SPARKLE_PUBLIC_KEY"
+# The public half of the key pair, from generate_keys.
+SPARKLE_PUBLIC_KEY="JfIkGDcdWm9fxQ/gBwsbw9X2o4UzQ4XJn3wcJtXXzFw="
 # A real key is 32 bytes in base64.
 if $RELEASE && ! [[ "$SPARKLE_PUBLIC_KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
   echo "❌ SPARKLE_PUBLIC_KEY in build.sh is not filled in, so this release could never update itself." >&2
