@@ -1,6 +1,6 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { h, notesList, panelTabs, agentPrompt, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase } from './notes-panel.js'
+import { h, notesList, panelTabs, agentPrompt, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase, written } from './notes-panel.js'
 import './notes-panel.css'
 
 // likeit design tokens: fonts, bundled offline via esbuild dataurl loader
@@ -1375,10 +1375,10 @@ const typing = () => {
 addEventListener('keydown', (e) => {
   if (!view || typing()) return
   if (e.key === 'Escape' && picker) { closePicker(); return }
-  if (e.key === 'Escape' && draft) { closeDraft(); return }
+  if (e.key === 'Escape' && draft) { written(draft.el) ? focusDraft() : closeDraft(); return }
   if (e.key === 'Escape' && annotating) { setAnnotating(false); return }
   if (e.key === 'Escape' && picked.size) { picked.clear(); renderPins(); renderPanel(); return }
-  if (e.key === 'a' && !e.metaKey && !e.ctrlKey && !e.altKey) { setAnnotating(!annotating); return }
+  if (e.key === 'a' && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); setAnnotating(!annotating); return }
   if (e.key === ' ') { setSpace(true); e.preventDefault(); return }
   if (e.key === 'Escape') {
     help.hidden = true
@@ -2752,6 +2752,8 @@ function syncFrame(node) {
 }
 
 function setAnnotating(on) {
+  // Turning it off would drop a written note: back to its box instead.
+  if (!on && written(draft?.el)) return focusDraft()
   annotating = on
   if (!on) {
     closeDraft()
@@ -2793,23 +2795,25 @@ function renderPins() {
 // Numbers run across the whole file, notes on markdown files too.
 const nextNumber = () => Math.max(0, otherNotes?.maxN ?? 0, ...annotations.map((a) => a.n || 0)) + 1
 
-// A click in comment mode: a pin and a field for the note, beside it on screen.
+const focusDraft = () => draft.el.querySelector('textarea').focus()
+
+// A click in comment mode: a pin and a field for the note, beside it on screen. A click
+// on another element moves the open card there, with its text and caret.
 function openDraft(node, { x, y, element }) {
-  closeDraft()
   const iframe = elements.get(node.id)?.el.querySelector('iframe')
   if (!iframe) return
   const rect = iframe.getBoundingClientRect()
   const scale = rect.width / (iframe.offsetWidth || 1)
-  const el = draftCard({
-    label: element.components?.at(-1) ?? element.tag,
+  const el = draft?.el ?? draftCard({
     // ⌘Enter saves the note and copies it for the agent, once Swift has saved it with
     // the page file behind a live frame.
     onSave: (value, copy) => { const a = saveDraft(value); if (a && copy) copyNext = a.id },
     onClose: closeDraft,
   })
+  el.querySelector('.note-actions span').textContent = element.components?.at(-1) ?? element.tag
   el.style.left = `${Math.min(rect.left + x * scale + 16, innerWidth - 300)}px`
   el.style.top = `${Math.min(rect.top + y * scale - 12, innerHeight - 140)}px`
-  document.body.append(el)
+  if (!draft) document.body.append(el)
   draft = { node, x, y, element, el }
   renderPins()
   el.querySelector('textarea').focus()

@@ -150,13 +150,18 @@ export function notesList({
 }
 
 // The note being written, by its pin or passage, as on the board: Enter saves, ⌘Enter
-// saves and copies it for the agent, Esc closes. `label` says what it's on.
+// saves and copies it for the agent, Esc closes. `label` says what it's on. Once it's
+// written, nothing else closes it: the caller moves it or gives its box focus back.
+export const written = (card) => !!card?.querySelector('textarea').value.trim()
+
 export function draftCard({ label, onSave, onClose }) {
   const input = h('textarea', { rows: 3, placeholder: 'Leave a note for your agent…' })
   const el = h('div', { class: 'note-draft' }, input,
     h('div', { class: 'note-actions' },
       h('span', {}, label),
       h('button', { type: 'button', onclick: () => onSave(input.value, false) }, 'Annotate')))
+  // The label and the space around the button don't take focus from the box.
+  el.addEventListener('mousedown', (e) => { if (e.target !== input) e.preventDefault() })
   input.addEventListener('keydown', (e) => {
     e.stopPropagation()
     if (e.key === 'Enter' && e.metaKey) { e.preventDefault(); onSave(input.value, true) }

@@ -5,7 +5,7 @@
 import { $prose } from '@milkdown/utils'
 import { Plugin, PluginKey } from '@milkdown/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/prose/view'
-import { h, notesList, draftCard, pick, toCopy, shorten, flashCopied, pulsePhase } from './notes-panel.js'
+import { h, notesList, draftCard, pick, toCopy, shorten, flashCopied, pulsePhase, written } from './notes-panel.js'
 import { setAnnotations, showTab } from './panel.js'
 import './notes-panel.css'
 
@@ -209,11 +209,11 @@ function startDraft(anchor, x, y, label) {
     post({ action: 'add', annotation: { anchor, note: '' } }) // Swift explains: save first
     return
   }
-  closeDraft()
-  const el = draftCard({
-    label,
+  // Another passage takes the open card, with its text and caret.
+  const el = draft?.el ?? draftCard({
     onSave: (value, copy) => {
       const note = value.trim()
+      const { anchor } = draft
       if (note) {
         post({ action: 'add', annotation: { anchor, note } })
         copyNext = copy ? { quote: anchor.quote, note } : null
@@ -224,6 +224,8 @@ function startDraft(anchor, x, y, label) {
     },
     onClose: () => { closeDraft(); view?.focus() },
   })
+  el.querySelector('.note-actions span').textContent = label
+  const moved = !!draft
   draft = { anchor, el }
   blockMode = false
   document.body.classList.remove('md-comment-mode')
@@ -234,7 +236,7 @@ function startDraft(anchor, x, y, label) {
   el.style.position = 'absolute'
   el.style.left = `${Math.max(8, Math.min(x - 16, innerWidth - right - 296)) + scrollX}px`
   el.style.top = `${Math.min(y, innerHeight - 160) + scrollY}px`
-  document.body.append(el)
+  if (!moved) document.body.append(el)
   redraw()
   el.querySelector('textarea').focus()
 }
@@ -246,9 +248,9 @@ function closeDraft() {
   redraw()
 }
 
-// A click elsewhere drops the note being written, as on the board.
+// A click elsewhere drops an empty card. A written one stays until it's saved or closed.
 document.addEventListener('mousedown', (e) => {
-  if (!draft || draft.el.contains(e.target)) return
+  if (!draft || draft.el.contains(e.target) || written(draft.el)) return
   draft.el.remove()
   draft = null
   // Redraw after the click: redrawing replaces the buttons, the pressed one included.
@@ -318,6 +320,10 @@ document.addEventListener('keydown', (e) => {
   } else if (e.metaKey && (e.shiftKey || plainCopy()) && !e.altKey && e.code === 'KeyC' && toCopy(comments, picked).length) {
     e.preventDefault()
     copyForAgent(toCopy(comments, picked), document.querySelector('.likeit-notes .copy'))
+  } else if (['Escape', 'a', 'A'].includes(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey && !typing() && written(draft?.el)) {
+    // They'd close or replace nothing now: back to the written note's box.
+    e.preventDefault()
+    draft.el.querySelector('textarea').focus()
   } else if (e.key === 'Escape' && (blockMode || picked.size)) {
     picked.clear()
     setBlockMode(false)

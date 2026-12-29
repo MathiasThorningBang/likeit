@@ -7,7 +7,7 @@
 // then annotated. Reload (⌘R) sits beside Annotate.
 // Expects window.__likeitNotes = { frame, folder, theme } and gets the list through
 // likeitNotes.set(list). Swift assigns id, n and dates and writes the file.
-import { h, notesList, notesPanel, showButton, draftCard, pick, toCopy, shorten, agentPrompt, flashCopied, copyable, pulsePhase } from './notes-panel.js'
+import { h, notesList, notesPanel, showButton, draftCard, pick, toCopy, shorten, agentPrompt, flashCopied, copyable, pulsePhase, written } from './notes-panel.js'
 import panelCSS from './notes-panel.css'
 
 (() => {
@@ -18,7 +18,7 @@ import panelCSS from './notes-panel.css'
   let others = null // open notes elsewhere in the file, for Copy all: { count, files }
   let on = false
   let hovered = null
-  let draft = null // { pin, card }
+  let draft = null // { pin, card, element }
   let copyNext = null // ⌘Enter: the note to copy for the agent once Swift has saved it
   let active = null
   let showResolved = false
@@ -181,34 +181,42 @@ import panelCSS from './notes-panel.css'
     flashCopied(button)
   }
 
-  // The card where the note is written, by the pin, as on the board.
+  // The card where the note is written, by the pin, as on the board. A click on another
+  // element moves the open card there, with its text and caret.
   function openDraft(x, y, element) {
     const close = () => setDraft(null)
-    const card = keep(draftCard({
-      label: element.dataId ?? element.tag,
+    const card = draft?.card ?? keep(draftCard({
       onSave: (value, copy) => {
         const note = value.trim()
         if (note) {
-          post({ action: 'add', annotation: { element, note } })
+          post({ action: 'add', annotation: { element: draft.element, note } })
           copyNext = copy ? note : null
         }
         close()
       },
       onClose: close,
     }))
+    card.querySelector('.note-actions span').textContent = element.dataId ?? element.tag
     const right = !hidden && notes.length ? 300 : 0
     card.style.left = `${Math.max(8, Math.min(x + 16, innerWidth - right - 296))}px`
     card.style.top = `${Math.max(8, Math.min(y - 12, innerHeight - 160))}px`
-    const pin = h('div', { class: 'pin draft' })
+    const pin = draft?.pin ?? h('div', { class: 'pin draft' })
     pin.style.left = `${x}px`
     pin.style.top = `${y}px`
-    setDraft({ pin, card })
+    // Only a new card goes in: adding it again would end a dead key's composition.
+    if (draft) draft.element = element
+    else setDraft({ pin, card, element })
     active = null
     renderPins()
     card.querySelector('textarea').focus()
   }
 
   function setOn(value) {
+    // Turning annotate mode off would drop a written note: back to its box instead.
+    if (!value && written(draft?.card)) {
+      redraw()
+      return draft.card.querySelector('textarea').focus()
+    }
     on = value
     hovered = null
     if (!on) setDraft(null)
