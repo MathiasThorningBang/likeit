@@ -187,6 +187,10 @@ Changes in `editor/src/` need a bundle rebuild before `./build.sh`:
 The built bundles, `Sources/likeit/Web/*.bundle.js`, are in the repo because `build.sh`
 doesn't run the JS build, so building the app needs only the Xcode tools.
 
+`./build.sh --dev` is for trying a change: a debug build, which compiles three to five times faster,
+then it quits likeit, installs the new build and opens it. Judge a board's speed on a build
+without it.
+
 likeit is early. The app started as a fork of
 [markdown-editor](https://github.com/MathiasThorningBang/markdown-editor) and had the working
 name LocalCanvas.
