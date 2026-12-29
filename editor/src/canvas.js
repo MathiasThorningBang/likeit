@@ -512,10 +512,11 @@ function setLiveHeight(node, height) {
   if (Math.abs((liveHeights.get(node.id) ?? 0) - height) < 2) return
   liveHeights.set(node.id, height)
   // Live frames load as they come near, so one above what's looked at may grow only now: the
-  // frame nearest the middle of the screen stays where it is. Not for a board seen from its top.
+  // frame nearest the middle of the screen (its nearest point: a long page's own middle may be
+  // far off) stays where it is. Not for a board seen from its top.
   const above = view && box(node).y * view.z + view.y < 0
   const anchor = above && canvas.nodes.filter((n) => n.type !== 'group' && boxes.has(n.id) && placement(n).onScreen)
-    .sort((a, b) => placement(a).distance - placement(b).distance)[0]
+    .sort((a, b) => placement(a).reach - placement(b).reach)[0]
   const was = anchor && box(anchor).y
   relayout()
   if (!anchor || box(anchor).y === was) return
@@ -762,9 +763,9 @@ async function watchServer(iframe, url, load) {
       arriving.delete(iframe)
       slots.delete(iframe)
       due.add(iframe)
-      if (!up) return serverDown(url)
-      tries.set(iframe, (tries.get(iframe) ?? 0) + 1)
-      return loadLive()
+      if (up) tries.set(iframe, (tries.get(iframe) ?? 0) + 1)
+      else serverDown(url)
+      return loadLive() // its slot is free, for another server's frames too
     }
     await new Promise((resolve) => setTimeout(resolve, 4000))
   }
