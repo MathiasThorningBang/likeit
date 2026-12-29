@@ -1,7 +1,7 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// One open markdown file: in-memory text with silent debounced autosave.
+/// One open file: in-memory text with silent debounced autosave.
 /// Untitled documents (url == nil) are only written once the user picks a
 /// location via the save panel.
 @MainActor
@@ -22,6 +22,8 @@ final class OpenDocument: ObservableObject, Identifiable {
     private var saveFailurePresented = false
     /// The file's modification date as this document last read or wrote it.
     private var diskDate: Date?
+    /// The date of a version on disk that couldn't be read: never written over.
+    private var unreadableDate: Date?
     private var conflictPresented = false
 
     init(url: URL, text: String) {
@@ -61,9 +63,30 @@ final class OpenDocument: ObservableObject, Identifiable {
         return ([location] + lines.map { "> \($0)" }).joined(separator: "\n")
     }
 
-    /// The first source line (1-based) holding the passage, a best guess as in `reference(to:)`.
-    func line(of passage: String) -> Int? {
-        sourceLines(of: passage.split(separator: "\n").map(String.init))?.start
+    /// The source line (1-based) the passage starts on, a best guess as in `reference(to:)`.
+    /// Where it occurs more than once, the text around it (`prefix`, `suffix`) decides.
+    func line(of passage: String, prefix: String = "", suffix: String = "") -> Int? {
+        let source = text.components(separatedBy: "\n").map(Self.plain)
+        let quoted = passage.split(separator: "\n").map { Self.plain(String($0)) }.filter { !$0.isEmpty }
+        guard let first = quoted.first else { return nil }
+        // The editor shows no list markers, and its line breaks aren't the file's.
+        let squash = { (lines: [String]) in
+            lines.map { $0.replacing(#/^(?:[-+]|\d+[.)])\s+/#, with: "") }.joined().filter { $0.isLetter || $0.isNumber }
+        }
+        let before = squash(prefix.components(separatedBy: "\n").map(Self.plain))
+        let after = squash(suffix.components(separatedBy: "\n").map(Self.plain))
+        var best: (line: Int, score: Int)?
+        for (index, line) in source.enumerated() {
+            guard let range = line.range(of: first) else { continue }
+            let above = squash(source[max(0, index - 4)..<index] + [String(line[..<range.lowerBound])])
+            var score = zip(above.reversed(), before.reversed()).prefix { $0 == $1 }.count
+            if quoted.count == 1 {
+                let below = squash([String(line[range.upperBound...])] + source[(index + 1)...].prefix(4))
+                score += zip(below, after).prefix { $0 == $1 }.count
+            }
+            if score > best?.score ?? -1 { best = (index + 1, score) }
+        }
+        return best?.line
     }
 
     /// The first source lines containing the passage's first and last line.
@@ -76,10 +99,13 @@ final class OpenDocument: ObservableObject, Identifiable {
         return (start + 1, end + 1)
     }
 
-    /// "1,240 words · ≈ 1.7k tokens" for the window subtitle. Words skip code
+    /// "1,240 words · ≈ 1.7k tokens" for the Contents panel. Words skip code
     /// blocks (charts and diagrams show as visuals); tokens cover the whole file,
     /// as an agent reads it, at a rough four characters per token.
     static func stats(for text: String) -> String {
+        // Text from the page with æ, ø or å is UTF-16 inside, which Swift reads about 3 times slower.
+        var text = text
+        text.makeContiguousUTF8()
         let prose = text.replacing(#/(?ms)^```.*?^```/#, with: "")
         let words = prose.split(whereSeparator: \.isWhitespace)
             .filter { $0.contains { $0.isLetter || $0.isNumber } }.count
@@ -123,6 +149,10 @@ final class OpenDocument: ObservableObject, Identifiable {
         guard let onDisk = Self.modificationDate(url) else {
             return reportFailure(CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: url.path]))
         }
+        if onDisk == unreadableDate {
+            return reportFailure(CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey:
+                "The version on disk isn't UTF-8 text, so it isn't written over. Save yours somewhere else."]))
+        }
         if onDisk != diskDate {
             syncWithDisk()
             return !isDirty
@@ -130,7 +160,7 @@ final class OpenDocument: ObservableObject, Identifiable {
         do {
             try write(to: url)
             saveFailurePresented = false
-            UsageData.shared.saved(id, url)
+            UsageData.shared.saved(url)
             return true
         } catch {
             return reportFailure(error)
@@ -142,7 +172,7 @@ final class OpenDocument: ObservableObject, Identifiable {
     func syncWithDisk() {
         onDiskCheck?()
         guard let url, !conflictPresented,
-              let onDisk = Self.modificationDate(url), onDisk != diskDate else { return }
+              let onDisk = Self.modificationDate(url), onDisk != diskDate, onDisk != unreadableDate else { return }
         if isDirty {
             resolveConflict(url, modified: onDisk)
         } else {
@@ -155,13 +185,14 @@ final class OpenDocument: ObservableObject, Identifiable {
     @discardableResult
     func saveAs(defaultDirectory: URL?) -> Bool {
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.markdown]
+        panel.allowedContentTypes = [url.flatMap { UTType(filenameExtension: $0.pathExtension) } ?? .markdown]
         panel.directoryURL = defaultDirectory ?? url?.deletingLastPathComponent()
         panel.nameFieldStringValue = url?.lastPathComponent ?? "Untitled.md"
         guard panel.runModal() == .OK, let destination = panel.url else { return false }
         do {
             try write(to: destination)
             url = destination
+            UsageData.shared.saved(destination)
             return true
         } catch {
             presentSaveFailure(error)
@@ -184,7 +215,8 @@ final class OpenDocument: ObservableObject, Identifiable {
         if !FolderScanner.isRendered(url) {
             guard let disk = try? String(contentsOf: url, encoding: .utf8) else {
                 // Keep our text, and don't re-read (or re-ask about) this version every second.
-                diskDate = modified
+                unreadableDate = modified
+                saveFailurePresented = false
                 Self.presentReadFailure(url)
                 return
             }
@@ -209,6 +241,12 @@ final class OpenDocument: ObservableObject, Identifiable {
             diskDate = modified
             flush()
         }
+    }
+
+    /// ⌘S: a failed save says so again, with Save As…, though autosave already has.
+    func save() {
+        saveFailurePresented = false
+        flush()
     }
 
     private func reportFailure(_ error: Error) -> Bool {

@@ -7,7 +7,7 @@
 // then annotated. Reload (⌘R) sits beside Annotate.
 // Expects window.__likeitNotes = { frame, folder, theme } and gets the list through
 // likeitNotes.set(list). Swift assigns id, n and dates and writes the file.
-import { h, notesList, notesPanel, showButton, draftCard, pick, toCopy, shorten, flashCopied, copyable, pulsePhase } from './notes-panel.js'
+import { h, notesList, notesPanel, showButton, draftCard, pick, toCopy, shorten, agentPrompt, flashCopied, copyable, pulsePhase } from './notes-panel.js'
 import panelCSS from './notes-panel.css'
 
 (() => {
@@ -30,7 +30,7 @@ import panelCSS from './notes-panel.css'
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647'
   const shadow = host.attachShadow({ mode: 'open' })
   // The panel uses the app's tokens, not the page's: a page may name its own the same.
-  // Light and dark as in editor.html; accent and fonts from Settings.
+  // Light and dark as in editor.html; accent and fonts from Brand.
   const theme = Object.entries(config.theme ?? {}).map(([k, v]) => `${k}: ${v};`).join(' ')
   const sheet = document.createElement('style')
   sheet.textContent = `
@@ -50,12 +50,7 @@ import panelCSS from './notes-panel.css'
     ${panelCSS}
     .likeit-notes, .notes-show, .tools, .pin, .note-draft { pointer-events: auto; }
     .box { position: fixed; box-sizing: border-box; border: 1px solid var(--color-primary); pointer-events: none; }
-    .pin { position: fixed; width: 26px; height: 26px; margin-top: -26px; display: grid; place-items: center;
-      box-sizing: border-box; border: 2px solid var(--color-background); border-radius: 50% 50% 50% 0;
-      background: var(--color-primary); color: var(--color-on-primary); font: 600 12px var(--font-body);
-      box-shadow: 0 2px 6px rgb(0 0 0 / .25); cursor: pointer; }
-    .pin.lost { outline: 2px dashed var(--color-primary); outline-offset: 2px; }
-    .pin.draft { opacity: .7; cursor: default; }
+    .pin { position: fixed; margin-top: -26px; }
     .pin.active { box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-primary); }
     .pin.picked { box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-primary), 0 2px 6px rgb(0 0 0 / .25); }
     .tools { position: fixed; right: 16px; bottom: 16px; display: flex; gap: 6px; }
@@ -181,18 +176,7 @@ import panelCSS from './notes-panel.css'
   // The board's Copy for agent, for the picked or open notes of this page.
   function copyForAgent(list, button) {
     if (!list.length) return
-    const lines = list.map((note) => {
-      const parts = [note.frame]
-      if (note.element?.dataId) parts.push(`[data-id="${note.element.dataId}"]`)
-      if (note.element?.text) parts.push(`"${shorten(note.element.text)}"`)
-      return `${note.n}. ${parts.join(' · ')}\n   ${note.note}`
-    })
-    const what = list.length === 1 ? `annotation ${list[0].n}` : 'these annotations'
-    const text = `Fix ${what} from ${config.folder}/.design/annotations.json (id: ${list.map((n) => n.id).join(', ')}). ` +
-      'Each has the file, the element\'s data-id and its text. ' +
-      'When one is done, set its "status" to "resolved", "resolvedBy" to "agent" and add a short "reply" ' +
-      'saying what you changed.\n\n' + lines.join('\n')
-    post({ action: 'copy', text, toast: list.length === 1 ? `Annotation ${list[0].n} copied for your agent` : `${list.length} annotations copied for your agent` })
+    post({ action: 'copy', ...agentPrompt(list, config.folder) })
     flashCopied(button)
   }
 
@@ -308,7 +292,7 @@ import panelCSS from './notes-panel.css'
   addEventListener('scroll', queue, true)
   addEventListener('resize', queue)
   new MutationObserver((records) => {
-    if (records.some((r) => !host.contains(r.target) && r.target !== host)) queue()
+    if (records.some((r) => !host.contains(r.target))) queue()
   }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true })
   setInterval(() => { if (notes.length) queue() }, 500)
 

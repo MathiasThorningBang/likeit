@@ -45,7 +45,7 @@ The full argument is in the [manifesto](https://www.likeit.website/manifesto).
   Comments live in `.design/annotations.json`. Copy them for your agent, and each pin
   turns grey with a short reply when it's fixed.
 - **Your Next.js app on the same canvas.** Point likeit at a Next.js project and every
-  route opens as a live frame from your dev server, with hot reload. Comments there
+  static route opens as a live frame from your dev server, with hot reload. Comments there
   carry the route, the file and the React components, so the last round lands on the
   real code.
 - **Design rules next to the board.** Put a `DESIGN.md`, `MOTION.md` or `AGENTS.md`
@@ -53,9 +53,9 @@ The full argument is in the [manifesto](https://www.likeit.website/manifesto).
 
 ## What it holds on to
 
-- **Your Mac, your files.** Nothing is uploaded. Frames can't reach the internet; only
-  your own localhost gets through. The one request likeit makes to the internet on its
-  own is the update check below, and it sends nothing about you or your files.
+- **Your Mac, your files.** No file, file name or content is uploaded. Frames can't reach
+  the internet; only your own localhost gets through. On its own, likeit makes the update
+  check and, if you said yes, sends usage data. Both are described below.
 - **Formats that outlive the app.** A board is JSON Canvas, a screen is HTML, a note is
   markdown. If likeit disappeared tomorrow, every file would still open.
 - **Bring your own agent.** likeit has no model of its own.
@@ -68,8 +68,10 @@ Besides the files you open, this is everything likeit touches, and why.
   `https://www.likeit.website/latest.json` to see if there's a newer version. It's a
   plain GET with no body, no ID and no data about you or your files. The site sees what
   any web request shows: your IP address and a User-Agent with likeit's and macOS's
-  version. If there's a newer version, a small notice links to the changelog. Nothing
-  is downloaded or installed.
+  version. If there's a newer version, a small notice links to the changelog, and a
+  downloaded app does no more than that. An app you built from a clone also offers Update.
+  Click it, and likeit fetches from the clone's origin, fast-forwards to the release tag,
+  runs `./build.sh` and relaunches. It only does that on `main` with no uncommitted changes.
 - **Usage data, if you say yes.** likeit asks once whether it may count how the app is
   used: that it was opened, which parts you use and what kinds of files you open. It's
   off until you say yes, and Settings › Usage data changes it. Events go to PostHog
@@ -128,8 +130,8 @@ renders, and `likeit-watch` hands each annotation to the agent the moment you sa
 `~/.agents/skills`. If it has no skills at all, the `AGENTS.md` that `likeit init` writes
 points it at the same files.
 
-`~/.local/bin` has to be on your `PATH` to run `likeit` by name. The app's home screen
-tells you when it isn't.
+`~/.local/bin` has to be on your `PATH` to run `likeit` by name. Settings › About shows
+when it isn't.
 
 ## Set up a project
 

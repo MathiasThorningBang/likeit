@@ -8,7 +8,7 @@
     /* Color and font tokens come from preview-runtime.js, injected by Swift
        (CanvasController), so the canvas and its frames share one copy. */
     :root {
-      /* JSON Canvas color presets 1-6: red, orange, yellow, green, cyan, purple */
+      /* JSON Canvas color presets 1-6: the accent (red in the spec), orange, yellow, green, blue, purple */
       --canvas-1: var(--color-primary);
       --canvas-2: #e07a2e;
       --canvas-3: #c99a2e;
@@ -44,7 +44,7 @@
       user-select: none;
     }
     #viewport img { -webkit-user-drag: none; }
-    body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
+    body.dragging, body.dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
     body.dragging iframe { pointer-events: none; }
 
     #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
@@ -141,29 +141,16 @@
     }
     /* Comment mode: frames take the click; pins keep their screen size */
     .annotating .frame .shield { display: none; }
+    /* The pin itself is in notes-panel.css, shared with pages in their own tab */
     .pin {
       position: absolute;
-      width: 26px;
-      height: 26px;
       margin: -26px 0 0 0;
       transform: scale(calc(1 / var(--z, 1)));
       transform-origin: 0 100%;
-      display: grid;
-      place-items: center;
-      box-sizing: border-box;
-      border: 2px solid var(--color-background);
-      border-radius: 50% 50% 50% 0;
-      background: var(--color-primary);
-      color: var(--color-on-primary);
-      font: 600 12px var(--font-body);
-      box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
-      cursor: pointer;
       z-index: 2;
     }
     .pin.resolved { background: var(--color-muted-foreground); }
-    .pin.lost { outline: 2px dashed var(--color-primary); outline-offset: 2px; }
     .pin.active { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 35%, transparent), 0 2px 6px rgb(0 0 0 / 0.25); }
-    .pin.draft { opacity: 0.7; cursor: default; }
     /* ⇧-clicked into a group to copy together */
     .pin.picked { box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-primary), 0 2px 6px rgb(0 0 0 / 0.25); }
 
@@ -179,7 +166,6 @@
       color: var(--color-secondary-foreground);
       white-space: nowrap;
       cursor: grab;
-      user-select: none;
     }
     .label .name { overflow: hidden; text-overflow: ellipsis; }
     /* Type tags, as in the app's tabs (Theme.fileType) */
@@ -196,8 +182,7 @@
     .card.live > .body { overflow: auto; cursor: auto; }
     .card.image > .body { padding: 0; background: transparent; }
     .card.image img { width: 100%; height: 100%; object-fit: contain; display: block; }
-    .node-file.card:not(.image) > .body,
-    .node-text > .body { border-left: 3px solid var(--node-color); }
+    .node-file.card:not(.image) > .body { border-left: 3px solid var(--node-color); }
     .node-text:not([style*="--node-color"]) > .body,
     .node-file.card:not([style*="--node-color"]) > .body { border-left-width: 1px; }
     /* A colored note is filled with its color, like a post-it: mixed with the card so the
@@ -378,12 +363,12 @@
       background: var(--color-background);
       box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
       font-size: 13px;
-      user-select: none;
+      -webkit-user-select: none;
     }
     #help dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
     #help dt { font-weight: 500; color: var(--color-secondary-foreground); white-space: nowrap; }
     #help dd { margin: 0; white-space: nowrap; }
-    #zoom, #help-button, #panel-button, #comment-button {
+    #zoom, #help-button, #comment-button {
       padding: 4px 10px;
       border-radius: 8px;
       border: 1px solid var(--color-border);
@@ -391,16 +376,16 @@
       color: var(--color-secondary-foreground);
       font: 13px var(--font-mono);
       cursor: pointer;
-      user-select: none;
+      -webkit-user-select: none;
     }
-    #panel-button, #comment-button { font-family: var(--font-body); }
+    #comment-button { font-family: var(--font-body); }
     #viewports { display: flex; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-background); }
-    #viewports span { padding: 3px 8px; border-radius: 6px; font: 13px var(--font-body); color: var(--color-muted-foreground); cursor: pointer; user-select: none; text-decoration: line-through; }
+    #viewports span { padding: 3px 8px; border-radius: 6px; font: 13px var(--font-body); color: var(--color-muted-foreground); cursor: pointer; -webkit-user-select: none; text-decoration: line-through; }
     #viewports span.on { background: var(--color-muted); color: var(--color-foreground); text-decoration: none; }
     .label .vp-menu { margin-left: calc(6px / var(--z, 1)); padding: 0 calc(4px / var(--z, 1)); border-radius: calc(4px / var(--z, 1)); color: var(--color-muted-foreground); cursor: pointer; }
     .label .vp-menu:hover { background: var(--color-muted); color: var(--color-foreground); }
     #comment-button.on { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
-    #panel-button.on, #help-button.on, #zoom.on { background: var(--color-muted); color: var(--color-foreground); }
+    #help-button.on, #zoom.on { background: var(--color-muted); color: var(--color-foreground); }
     #help-button { width: 30px; box-sizing: border-box; padding: 4px 0; text-align: center; font-family: var(--font-body); font-weight: 600; }
 
     /* Live frames without their dev server: one banner at the top, with the command to start it */
@@ -491,7 +476,6 @@
     /* Panel heads with their hide toggle, as in Figma; when hidden, the same
        toggle floats in the board's corner. */
     .panel-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--color-border); font-size: 13px; font-weight: 600; color: var(--color-foreground); }
-    .panel-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .panel-toggle, .panel-show { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--color-secondary-foreground); cursor: pointer; }
     .panel-toggle:hover { background: var(--color-muted); color: var(--color-foreground); }
     .panel-show { position: fixed; top: 8px; z-index: 3; display: none; border: 1px solid var(--color-border); background: var(--color-background); }
@@ -539,20 +523,16 @@
     #props .field.inherited .v::after { content: " inherited"; font-size: 12px; }
     #props .field.unset { background: transparent; outline: 1px dashed var(--color-border); outline-offset: -1px; }
     #props .field.unset .v { color: var(--color-muted-foreground); }
-    #props .field .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-foreground) 15%, transparent); }
     #props .seg { display: flex; padding: 2px; gap: 2px; border-radius: 6px; background: var(--color-muted); }
     #props .seg span { flex: 1 1 0; min-width: 0; height: 24px; display: grid; place-items: center; border-radius: 4px; font-size: 12px; color: var(--color-secondary-foreground); white-space: nowrap; overflow: hidden; cursor: pointer; }
     #props .seg span.on { background: var(--color-background); color: var(--color-foreground); font-weight: 500; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
-    #props .seg span.inherited { color: var(--color-muted-foreground); }
-    #props .seg span.tok { font: 12px var(--font-mono); }
     #props .seg span.off-token { font: 12px var(--font-mono); outline: 1px dashed var(--color-muted-foreground); outline-offset: -1px; }
     #props .add { justify-self: start; padding: 0; border: 0; background: none; color: var(--color-secondary-foreground); font: 12px var(--font-body); cursor: pointer; }
     #props .tok-row { display: flex; align-items: center; gap: 8px; height: 26px; min-width: 0; }
     #props .tok-row .name { flex: 1; min-width: 0; font: 12px var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-foreground); }
     #props .tok-row .value { font: 12px var(--font-mono); color: var(--color-muted-foreground); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #props .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-foreground) 15%, transparent); }
+    #props .sw, .picker .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-foreground) 15%, transparent); }
     /* The tabs in the panel head are in notes-panel.css, shared with markdown documents */
-    .panel-count { min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 9px; background: var(--color-primary); color: var(--color-on-primary); font-size: 12px; font-weight: 600; }
 
     /* DESIGN.md, MOTION.md, motion.js and tokens.css: a preview, and Open for the file */
     #props .file-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
@@ -592,6 +572,7 @@
     #props .doc-empty { display: grid; gap: 10px; padding: 20px 14px; }
     #props .doc-empty h5 { margin: 0; font-size: 14px; font-weight: 600; color: var(--color-foreground); }
     #props .doc-empty p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--color-secondary-foreground); }
+    #props .doc-empty .copy { justify-self: start; padding: 5px 12px; border: 0; border-radius: 6px; background: var(--color-primary); color: var(--color-on-primary); font: 500 13px var(--font-body); cursor: pointer; }
 
     /* Motion values from motion.js: a bar per duration, a curve per easing */
     #props .dur { display: grid; grid-template-columns: 64px 1fr 48px; align-items: center; gap: 8px; height: 24px; }

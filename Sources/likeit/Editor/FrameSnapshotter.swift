@@ -44,10 +44,8 @@ final class FrameSnapshotter: NSObject, WKNavigationDelegate {
     private var window: NSWindow?
     private var isOffline = false
     private var teardown: DispatchWorkItem?
-    /// The frames' theme: a change drops the web view, so the next one has it.
-    var appearance: NSAppearance? {
-        didSet { if appearance != oldValue { reset() } }
-    }
+    /// Pages are light on the board, whatever the app's theme.
+    private static let appearance = NSAppearance(named: .aqua)
 
     /// The pictures the page wants, nearest first, in place of what was waiting. `stamp`
     /// names the state of the file, its tokens and the theme: a picture of the same stamp
@@ -74,12 +72,6 @@ final class FrameSnapshotter: NSObject, WKNavigationDelegate {
         if !found.isEmpty { onSnapshots?(found) }
         if prunes, prunedDirectories.insert(directory).inserted { prune(directory) }
         next()
-    }
-
-    /// Drops the web view and what's waiting: its runtime script has the old theme.
-    func reset() {
-        queue.removeAll()
-        close()
     }
 
     private func file(for job: Job, stamp: String) -> URL {
@@ -141,17 +133,17 @@ final class FrameSnapshotter: NSObject, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(LocalFileSchemeHandler(), forURLScheme: "mdfile")
         config.userContentController.addUserScript(WKUserScript(
-            source: PreviewRuntime.script(fragment: false),
+            source: PreviewRuntime.script(),
             injectionTime: .atDocumentStart,
             forMainFrameOnly: false
         ))
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
-        webView.appearance = appearance
+        webView.appearance = Self.appearance
         // WebKit only draws a web view that is in a window: one far off screen.
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 100, height: 100),
                               styleMask: .borderless, backing: .buffered, defer: false)
-        window.appearance = appearance
+        window.appearance = Self.appearance
         window.isReleasedWhenClosed = false
         window.isExcludedFromWindowsMenu = true
         window.ignoresMouseEvents = true
@@ -252,8 +244,10 @@ final class FrameSnapshotter: NSObject, WKNavigationDelegate {
         if let data, let small {
             prepareFolder(directory)
             let url = file(for: entry.job, stamp: entry.stamp)
-            if (try? small.write(to: Self.small(url), options: .atomic)) != nil,
-               (try? data.write(to: url, options: .atomic)) != nil, latest[entry.job] == entry.stamp {
+            if (try? small.write(to: Self.small(url), options: .atomic)) == nil
+                || (try? data.write(to: url, options: .atomic)) == nil {
+                onFailure?(entry.job)
+            } else if latest[entry.job] == entry.stamp {
                 onSnapshots?([(entry.job, url.path, Self.pageHeight(of: url, width: entry.job.width))])
             }
         } else {

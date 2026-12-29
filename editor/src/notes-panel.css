@@ -46,6 +46,11 @@
 .notes-list .comment.resolved .comment-note { color: var(--color-muted-foreground); }
 .notes-list .comment-done { margin: 0; font-size: 12px; color: var(--color-muted-foreground); }
 
+/* A note's pin on a board's frame or a page; each places it and draws .active and .picked */
+.pin { width: 26px; height: 26px; display: grid; place-items: center; box-sizing: border-box; border: 2px solid var(--color-background); border-radius: 50% 50% 50% 0; background: var(--color-primary); color: var(--color-on-primary); font: 600 12px var(--font-body); box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); cursor: pointer; }
+.pin.lost { outline: 2px dashed var(--color-primary); outline-offset: 2px; }
+.pin.draft { opacity: 0.7; cursor: default; }
+
 /* A note the agent is working on (watch mode): a slow ring in the accent around its pin,
    its number in the panel and its number in markdown. A ring, not a scale: a board pin's
    transform keeps it at screen size. The phase comes from pulsePhase(). */

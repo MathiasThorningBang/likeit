@@ -5,63 +5,88 @@ import Foundation
 /// only the content of that element. Everything else stays byte for byte.
 /// Each function returns nil when the target isn't unambiguous.
 enum HTMLSourcePatch {
-    /// Sets one inline declaration of the element `id` (nil removes it).
+    /// Sets one inline declaration of the element `id` (nil removes it). The other
+    /// declarations keep their bytes, so setting a value back gives the file it was.
     static func setStyle(in source: String, id: String, prop: String, value: String?) -> String? {
         let bytes = Array(source.utf8)
         guard let tag = uniqueTag(in: bytes, id: id) else { return nil }
         let name = prop.lowercased()
         let styleAttribute = tag.attributes.first { $0.name == "style" }
-        var declarations = styleAttribute?.value.map { parseDeclarations(String(decoding: bytes[$0], as: UTF8.self)) } ?? []
+        let raw = styleAttribute?.value
+        // The quote around the value: nil for a new or unquoted one, which gets double quotes.
+        var quote: UInt8?
+        if let raw, let attribute = styleAttribute, attribute.range.upperBound > raw.upperBound {
+            quote = bytes[raw.upperBound]
+        }
+        var css = raw.map { Array(bytes[$0]) } ?? []
+        if quote == nil { css = Array(String(decoding: css, as: UTF8.self).replacingOccurrences(of: "\"", with: "&quot;").utf8) }
         if let value {
-            if let index = declarations.firstIndex(where: { $0.name.lowercased() == name }) {
-                declarations[index].value = value
+            let escaped = escapeAttribute(value, quote: quote ?? dq)
+            var declarations = parseDeclarations(css)
+            if let index = declarations.firstIndex(where: { $0.name == name }) {
+                if let range = declarations[index].value {
+                    css.replaceSubrange(range, with: escaped.utf8)
+                } else {
+                    css.replaceSubrange(declarations[index].range, with: "\(prop): \(escaped)".utf8)
+                }
                 // A repeated declaration is dropped; the first one is the one that changes.
-                declarations = declarations.enumerated()
-                    .filter { $0.offset <= index || $0.element.name.lowercased() != name }
-                    .map(\.element)
+                declarations = parseDeclarations(css)
+                for other in declarations.indices.reversed() where other > index && declarations[other].name == name {
+                    removeDeclaration(other, from: &css)
+                }
+            } else if let end = declarations.last?.range.upperBound {
+                css.insert(contentsOf: "; \(prop): \(escaped)".utf8, at: end)
             } else {
-                declarations.append(Declaration(name: prop, value: value))
+                css = Array("\(prop): \(escaped)".utf8)
             }
         } else {
-            declarations.removeAll { $0.name.lowercased() == name }
+            while let index = parseDeclarations(css).firstIndex(where: { $0.name == name }) {
+                removeDeclaration(index, from: &css)
+            }
         }
-        let serialized = declarations.map { declaration in
-            declaration.value.map { "\(declaration.name): \($0)" } ?? declaration.name
-        }.joined(separator: "; ")
+        let text = String(decoding: css, as: UTF8.self)
+        let isEmpty = parseDeclarations(css).isEmpty
 
         if let attribute = styleAttribute {
-            var lower = attribute.range.lowerBound
-            var replacement = ""
-            if serialized.isEmpty {
+            if isEmpty {
                 // Drop the attribute and the space in front of it.
+                var lower = attribute.range.lowerBound
                 while lower > tag.range.lowerBound + 1, isSpace(bytes[lower - 1]) { lower -= 1 }
-            } else {
-                replacement = "style=\"\(escapeAttribute(serialized))\""
+                return splice(bytes, lower..<attribute.range.upperBound, "")
             }
-            return splice(bytes, lower..<attribute.range.upperBound, replacement)
+            if let raw, quote != nil { return splice(bytes, raw, text) }
+            return splice(bytes, attribute.range, "style=\"\(text)\"")
         }
-        guard !serialized.isEmpty, let last = tag.attributes.last else { return source }
-        let insertion = " style=\"\(escapeAttribute(serialized))\""
-        return splice(bytes, last.range.upperBound..<last.range.upperBound, insertion)
+        guard !isEmpty, let last = tag.attributes.last else { return source }
+        return splice(bytes, last.range.upperBound..<last.range.upperBound, " style=\"\(text)\"")
     }
 
-    /// Replaces the text of the element `id`. Only text leaves qualify: the
-    /// element's content must hold no child elements. `text` is escaped.
+    /// Replaces the text of the element `id`. Only text leaves qualify: the element's
+    /// content must hold no child elements but <br>. `text` is escaped, and its line
+    /// breaks become <br>.
     static func setText(in source: String, id: String, text: String) -> String? {
         let bytes = Array(source.utf8)
         guard let tag = uniqueTag(in: bytes, id: id) else { return nil }
-        let name = tagName(in: bytes, tag)
+        let name = tag.name
         guard !voidElements.contains(name) else { return nil }
-        // The content runs to the next "<", which must close this same element.
-        guard let close = bytes[tag.range.upperBound...].firstIndex(of: lt),
-              close + 1 < bytes.count, bytes[close + 1] == slash,
-              String(decoding: bytes[(close + 2)...].prefix(name.utf8.count), as: UTF8.self).lowercased() == name else {
+        // The content runs to the next "<" that starts markup other than a <br>,
+        // which must close this same element.
+        var i = tag.range.upperBound
+        while i + 1 < bytes.count {
+            let next = bytes[i + 1]
+            guard bytes[i] == lt, isLetter(next) || next == slash || next == UInt8(ascii: "!") else { i += 1; continue }
+            guard isLetter(next), let child = openingTag(in: bytes, at: i), child.name == "br" else { break }
+            i = child.range.upperBound
+        }
+        guard i + 1 < bytes.count, bytes[i + 1] == slash,
+              String(decoding: bytes[(i + 2)...].prefix(name.utf8.count), as: UTF8.self).lowercased() == name else {
             return nil
         }
         let escaped = text.replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
-        return splice(bytes, tag.range.upperBound..<close, escaped)
+            .replacingOccurrences(of: "\n", with: "<br>")
+        return splice(bytes, tag.range.upperBound..<i, escaped)
     }
 
     /// The line(s) holding the opening tag of the element `id`, for the agent.
@@ -102,7 +127,7 @@ enum HTMLSourcePatch {
         }
         let text = String(decoding: copy, as: UTF8.self)
         if let lines = wholeLines(bytes, range) {
-            return (splice(bytes, lines.upperBound..<lines.upperBound, indent(bytes, range.lowerBound) + text + "\n"), copyId)
+            return (lineAfter(bytes, lines, indent(bytes, range.lowerBound) + text), copyId)
         }
         return (splice(bytes, range.upperBound..<range.upperBound, text), copyId)
     }
@@ -116,15 +141,15 @@ enum HTMLSourcePatch {
         var used = dataIds(in: bytes)
         let newId = unusedId(base, &used)
         let element = html.replacingOccurrences(of: "{id}", with: escapeAttribute(newId))
-        let name = tagName(in: bytes, tag)
+        let name = tag.name
         guard containers.contains(name), range != tag.range else {
             if let lines = wholeLines(bytes, range) {
-                return (splice(bytes, lines.upperBound..<lines.upperBound, indent(bytes, range.lowerBound) + element + "\n"), newId)
+                return (lineAfter(bytes, lines, indent(bytes, range.lowerBound) + element), newId)
             }
             return (splice(bytes, range.upperBound..<range.upperBound, element), newId)
         }
         // Before the closing tag: on a line of its own, one step in, when the closing tag has one.
-        let close = closingTagStart(bytes, range)
+        let close = bytes[range].lastIndex(of: lt)!
         if let lines = wholeLines(bytes, close..<range.upperBound) {
             let own = indent(bytes, tag.range.lowerBound)
             let step = own.hasPrefix("\t") || indentUsesTabs(bytes) ? "\t" : "  "
@@ -141,7 +166,7 @@ enum HTMLSourcePatch {
     /// The element from its opening tag through its matching closing tag (the tag alone
     /// for void and self-closed elements), or nil when it never closes.
     private static func elementRange(in b: [UInt8], _ tag: OpeningTag) -> Range<Int>? {
-        let name = tagName(in: b, tag)
+        let name = tag.name
         if voidElements.contains(name) || b[tag.range.upperBound - 2] == slash { return tag.range }
         var depth = 1
         var i = tag.range.upperBound
@@ -154,29 +179,25 @@ enum HTMLSourcePatch {
             }
             let closing = i + 1 < b.count && b[i + 1] == slash
             let start = closing ? i + 2 : i + 1
-            var j = start
-            while j < b.count, !isSpace(b[j]), b[j] != gt, b[j] != slash { j += 1 }
-            let other = String(decoding: b[start..<j], as: UTF8.self).lowercased()
-            guard let end = b[j...].firstIndex(of: gt) else { return nil }
-            if other == name {
-                if closing {
+            // A "<" no name follows is text, as in "1 < 2".
+            guard start < b.count, isLetter(b[start]) else { i += 1; continue }
+            if closing {
+                var j = start
+                while j < b.count, !isSpace(b[j]), b[j] != gt, b[j] != slash { j += 1 }
+                guard let end = b[j...].firstIndex(of: gt) else { return nil }
+                if String(decoding: b[start..<j], as: UTF8.self).lowercased() == name {
                     depth -= 1
                     if depth == 0 { return tag.range.lowerBound..<(end + 1) }
-                } else if b[end - 1] != slash {
-                    depth += 1
                 }
+                i = end + 1
+            } else {
+                guard let other = openingTag(in: b, at: i) else { return nil }
+                if other.name == name, b[other.range.upperBound - 2] != slash { depth += 1 }
+                i = other.range.upperBound
+                if other.name == "script" || other.name == "style" { i = find(b, "</\(other.name)", from: i) ?? b.count }
             }
-            i = end + 1
-            if !closing, other == "script" || other == "style" { i = find(b, "</\(other)", from: i) ?? b.count }
         }
         return nil
-    }
-
-    /// Where the closing tag of an element `range` starts.
-    private static func closingTagStart(_ b: [UInt8], _ range: Range<Int>) -> Int {
-        var i = range.upperBound - 1
-        while i > range.lowerBound, b[i] != lt { i -= 1 }
-        return i
     }
 
     /// `range` widened to the whole lines it's on, through the newline, when nothing but
@@ -195,6 +216,13 @@ enum HTMLSourcePatch {
         return start..<min(end + 1, b.count)
     }
 
+    /// `bytes` with `line` as a line of its own after `lines`. The file's last line may
+    /// have no newline, and then the new one gets none either.
+    private static func lineAfter(_ bytes: [UInt8], _ lines: Range<Int>, _ line: String) -> String {
+        let end = lines.upperBound
+        return splice(bytes, end..<end, bytes[end - 1] == newline ? line + "\n" : "\n" + line)
+    }
+
     /// The whitespace the line holding `index` starts with.
     private static func indent(_ b: [UInt8], _ index: Int) -> String {
         var start = index
@@ -204,8 +232,9 @@ enum HTMLSourcePatch {
         return String(decoding: b[start..<end], as: UTF8.self)
     }
 
+    /// By the lines tags start on: a tab inside <pre> or a script says nothing.
     private static func indentUsesTabs(_ b: [UInt8]) -> Bool {
-        b.indices.dropLast().contains { b[$0] == newline && b[$0 + 1] == 9 }
+        openingTags(in: b).contains { indent(b, $0.range.lowerBound).hasPrefix("\t") }
     }
 
     private static func dataIds(in b: [UInt8]) -> Set<String> {
@@ -240,13 +269,15 @@ enum HTMLSourcePatch {
     }
 
     private struct OpeningTag {
+        let name: String        // lowercased
         let range: Range<Int>   // "<" through ">"
         let attributes: [Attribute]
     }
 
     private struct Declaration {
-        var name: String
-        var value: String?      // nil: a fragment without a colon, kept as it was
+        let name: String        // lowercased, entities decoded
+        let range: Range<Int>   // the declaration without the space around it
+        let value: Range<Int>?  // nil: a fragment without a colon, kept as it was
     }
 
     private static let lt = UInt8(ascii: "<"), gt = UInt8(ascii: ">"), slash = UInt8(ascii: "/")
@@ -280,83 +311,133 @@ enum HTMLSourcePatch {
             }
             // Closing tags, doctype and text like "a < b" aren't opening tags.
             guard i + 1 < n, isLetter(b[i + 1]) else { i += 1; continue }
-            var j = i + 1
-            while j < n, !isSpace(b[j]), b[j] != gt, b[j] != slash { j += 1 }
-            let name = String(decoding: b[(i + 1)..<j], as: UTF8.self).lowercased()
-            var attributes: [Attribute] = []
-            var end: Int?
-            while j < n {
-                if b[j] == gt { end = j + 1; break }
-                if isSpace(b[j]) || b[j] == slash { j += 1; continue }
-                let nameStart = j
-                while j < n, !isSpace(b[j]), b[j] != eq, b[j] != gt, b[j] != slash { j += 1 }
-                let attributeName = String(decoding: b[nameStart..<j], as: UTF8.self).lowercased()
-                var k = j
-                while k < n, isSpace(b[k]) { k += 1 }
-                guard k < n, b[k] == eq else {
-                    attributes.append(Attribute(name: attributeName, range: nameStart..<j, value: nil))
-                    continue
-                }
-                k += 1
-                while k < n, isSpace(b[k]) { k += 1 }
-                if k < n, b[k] == dq || b[k] == sq {
-                    guard let close = b[(k + 1)...].firstIndex(of: b[k]) else { return tags }
-                    attributes.append(Attribute(name: attributeName, range: nameStart..<(close + 1), value: (k + 1)..<close))
-                    j = close + 1
-                } else {
-                    var close = k
-                    while close < n, !isSpace(b[close]), b[close] != gt { close += 1 }
-                    attributes.append(Attribute(name: attributeName, range: nameStart..<close, value: k..<close))
-                    j = close
-                }
-            }
-            guard let end else { return tags }
-            tags.append(OpeningTag(range: i..<end, attributes: attributes))
-            i = end
-            if name == "script" || name == "style" {
+            guard let tag = openingTag(in: b, at: i) else { return tags }
+            tags.append(tag)
+            i = tag.range.upperBound
+            if tag.name == "script" || tag.name == "style" {
                 // Raw text: skip to the closing tag, so markup inside it isn't read as tags.
-                i = find(b, "</\(name)", from: i) ?? n
+                i = find(b, "</\(tag.name)", from: i) ?? n
             }
         }
         return tags
     }
 
-    private static func tagName(in b: [UInt8], _ tag: OpeningTag) -> String {
-        var j = tag.range.lowerBound + 1
-        while j < tag.range.upperBound, !isSpace(b[j]), b[j] != gt, b[j] != slash { j += 1 }
-        return String(decoding: b[(tag.range.lowerBound + 1)..<j], as: UTF8.self).lowercased()
-    }
-
-    /// Splits "a: b; c: d" at semicolons outside parentheses and quotes.
-    private static func parseDeclarations(_ css: String) -> [Declaration] {
-        var parts: [String] = []
-        var current = ""
-        var depth = 0
-        var quote: Character?
-        for character in css {
-            if let open = quote {
-                if character == open { quote = nil }
-            } else if character == "\"" || character == "'" {
-                quote = character
-            } else if character == "(" {
-                depth += 1
-            } else if character == ")" {
-                depth = max(0, depth - 1)
-            } else if character == ";" && depth == 0 {
-                parts.append(current)
-                current = ""
+    /// The opening tag starting at the "<" at `i`, or nil when it never ends.
+    private static func openingTag(in b: [UInt8], at i: Int) -> OpeningTag? {
+        let n = b.count
+        var j = i + 1
+        while j < n, !isSpace(b[j]), b[j] != gt, b[j] != slash { j += 1 }
+        let name = String(decoding: b[(i + 1)..<j], as: UTF8.self).lowercased()
+        var attributes: [Attribute] = []
+        var end: Int?
+        while j < n {
+            if b[j] == gt { end = j + 1; break }
+            if isSpace(b[j]) || b[j] == slash { j += 1; continue }
+            let nameStart = j
+            while j < n, !isSpace(b[j]), b[j] != eq, b[j] != gt, b[j] != slash { j += 1 }
+            let attributeName = String(decoding: b[nameStart..<j], as: UTF8.self).lowercased()
+            var k = j
+            while k < n, isSpace(b[k]) { k += 1 }
+            guard k < n, b[k] == eq else {
+                attributes.append(Attribute(name: attributeName, range: nameStart..<j, value: nil))
                 continue
             }
-            current.append(character)
+            k += 1
+            while k < n, isSpace(b[k]) { k += 1 }
+            if k < n, b[k] == dq || b[k] == sq {
+                guard let close = b[(k + 1)...].firstIndex(of: b[k]) else { return nil }
+                attributes.append(Attribute(name: attributeName, range: nameStart..<(close + 1), value: (k + 1)..<close))
+                j = close + 1
+            } else {
+                var close = k
+                while close < n, !isSpace(b[close]), b[close] != gt { close += 1 }
+                attributes.append(Attribute(name: attributeName, range: nameStart..<close, value: k..<close))
+                j = close
+            }
         }
-        parts.append(current)
-        return parts.compactMap { part -> Declaration? in
-            let trimmed = part.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return nil }
-            guard let colon = trimmed.firstIndex(of: ":") else { return Declaration(name: trimmed, value: nil) }
-            let name = trimmed[..<colon].trimmingCharacters(in: .whitespacesAndNewlines)
-            let value = trimmed[trimmed.index(after: colon)...].trimmingCharacters(in: .whitespacesAndNewlines)
-            return Declaration(name: name, value: value)
+        return end.map { OpeningTag(name: name, range: i..<$0, attributes: attributes) }
+    }
+
+    /// The declarations of a style attribute's raw value: split at semicolons outside
+    /// parentheses and quotes, reading it as CSS does, with entities decoded (the ";"
+    /// ending `&quot;` splits nothing). Ranges are into the raw bytes.
+    private static func parseDeclarations(_ raw: [UInt8]) -> [Declaration] {
+        var characters: [(byte: UInt8, range: Range<Int>)] = []
+        var i = 0
+        while i < raw.count {
+            let (byte, end) = entity(raw, at: i) ?? (raw[i], i + 1)
+            characters.append((byte, i..<end))
+            i = end
+        }
+        var declarations: [Declaration] = []
+        var start = 0, depth = 0
+        var colon: Int?
+        var quote: UInt8?
+        func close(_ end: Int) {
+            var lower = start, upper = end
+            while lower < upper, isSpace(characters[lower].byte) { lower += 1 }
+            while upper > lower, isSpace(characters[upper - 1].byte) { upper -= 1 }
+            guard lower < upper else { return }
+            var nameEnd = colon ?? upper
+            while nameEnd > lower, isSpace(characters[nameEnd - 1].byte) { nameEnd -= 1 }
+            let name = String(decoding: characters[lower..<nameEnd].map(\.byte), as: UTF8.self).lowercased()
+            let range = characters[lower].range.lowerBound..<characters[upper - 1].range.upperBound
+            let value = colon.map { colon in
+                var first = colon + 1
+                while first < upper, isSpace(characters[first].byte) { first += 1 }
+                return (first < upper ? characters[first].range.lowerBound : range.upperBound)..<range.upperBound
+            }
+            declarations.append(Declaration(name: name, range: range, value: value))
+        }
+        for (index, character) in characters.enumerated() {
+            let byte = character.byte
+            if let open = quote {
+                if byte == open { quote = nil }
+            } else if byte == dq || byte == sq {
+                quote = byte
+            } else if byte == UInt8(ascii: "(") {
+                depth += 1
+            } else if byte == UInt8(ascii: ")") {
+                depth = max(0, depth - 1)
+            } else if byte == UInt8(ascii: ":"), colon == nil {
+                colon = index
+            } else if byte == UInt8(ascii: ";"), depth == 0 {
+                close(index)
+                start = index + 1
+                colon = nil
+            }
+        }
+        close(characters.count)
+        return declarations
+    }
+
+    /// The character an entity at `i` stands for and where it ends, for the ones that can
+    /// matter to CSS syntax (ASCII); nil for anything else, which is read as written.
+    private static func entity(_ raw: [UInt8], at i: Int) -> (UInt8, Int)? {
+        guard raw[i] == UInt8(ascii: "&"),
+              let semicolon = raw[i...].prefix(10).firstIndex(of: UInt8(ascii: ";")) else { return nil }
+        let name = String(decoding: raw[(i + 1)..<semicolon], as: UTF8.self)
+        let named: [String: UInt8] = ["quot": dq, "apos": sq, "amp": UInt8(ascii: "&"), "lt": lt, "gt": gt]
+        var byte = named[name]
+        if byte == nil, name.hasPrefix("#") {
+            let number = name.dropFirst()
+            let code = number.first == "x" || number.first == "X" ? UInt8(number.dropFirst(), radix: 16) : UInt8(number)
+            byte = code.flatMap { $0 < 128 ? $0 : nil }
+        }
+        return byte.map { ($0, semicolon + 1) }
+    }
+
+    /// Takes declaration `index` out with one of the semicolons beside it: the one after
+    /// it when another declaration follows, else the one before.
+    private static func removeDeclaration(_ index: Int, from css: inout [UInt8]) {
+        let declarations = parseDeclarations(css)
+        let range = declarations[index].range
+        if index + 1 < declarations.count {
+            css.removeSubrange(range.lowerBound..<declarations[index + 1].range.lowerBound)
+        } else if index > 0 {
+            css.removeSubrange(declarations[index - 1].range.upperBound..<range.upperBound)
+        } else {
+            css.removeSubrange(range)
         }
     }
 
@@ -367,9 +448,11 @@ enum HTMLSourcePatch {
                as: UTF8.self)
     }
 
-    /// Attribute values are written in double quotes.
-    private static func escapeAttribute(_ value: String) -> String {
-        value.replacingOccurrences(of: "\"", with: "&quot;")
+    /// For an attribute value in `quote`s (double unless the file has single ones).
+    private static func escapeAttribute(_ value: String, quote: UInt8 = UInt8(ascii: "\"")) -> String {
+        let value = value.replacingOccurrences(of: "&", with: "&amp;")
+        return quote == sq ? value.replacingOccurrences(of: "'", with: "&#39;")
+            : value.replacingOccurrences(of: "\"", with: "&quot;")
     }
 
     private static func matches(_ b: [UInt8], at i: Int, _ text: String) -> Bool {
@@ -380,7 +463,6 @@ enum HTMLSourcePatch {
     /// Index of the first `needle` at or after `from`, ignoring ASCII case.
     private static func find(_ b: [UInt8], _ needle: String, from: Int) -> Int? {
         let pattern = Array(needle.lowercased().utf8)
-        guard pattern.count <= b.count else { return nil }
         var i = from
         while i + pattern.count <= b.count {
             if b[i..<(i + pattern.count)].map(lowercaseASCII).elementsEqual(pattern) { return i }

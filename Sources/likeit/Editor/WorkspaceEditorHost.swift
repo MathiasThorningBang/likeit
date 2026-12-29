@@ -41,7 +41,7 @@ final class EditorPool {
 
 /// Hosts the pool's web views in one container, showing the active document's
 /// view. A newly opened document's view stays hidden (the previous document
-/// remains visible) until Crepe reports it rendered — the swap then happens in
+/// remains visible) until its controller reports ready — the swap then happens in
 /// a single frame, with no blank flash.
 struct WorkspaceEditorHost: NSViewRepresentable {
     @ObservedObject var session: SessionModel
