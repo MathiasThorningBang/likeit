@@ -149,16 +149,24 @@ Look at the result before you hand over. Headless Chrome renders a page to a PNG
 every viewport in one go: each Chrome gets a profile of its own, so they run side by side.
 
 ```sh
+url="file://$PWD/screens/pricing.html"   # or the localhost URL
 out=$(mktemp -d)
 for size in 1440,2400 768,2400 390,2400; do
+  page=$url
+  if [ ${size%,*} -lt 500 ]; then   # Chrome's window stops at 500 px wide: frame the page
+    page="file://$out/frame.html"
+    echo "<body style=\"margin:0\"><iframe src=\"$url\" style=\"border:0;width:${size%,*}px;height:${size#*,}px\"></iframe>" > "$out/frame.html"
+  fi
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
     --hide-scrollbars --window-size=$size --user-data-dir="$out/profile-$size" \
-    --screenshot="$out/$size.png" "<file:// path of the .html, or the localhost URL>" &
+    --screenshot="$out/$size.png" "$page" &
 done; wait; ls "$out"/*.png
 ```
 
-With several pages, loop over them the same way, at most eight at a time. A new `mktemp -d`
-each time needs no cleaning up: an `rm -rf` on a variable can stop at a permission prompt.
+With several pages, run the block once per page: each run makes its own folder, so nothing
+is overwritten and nothing needs cleaning up (an `rm -rf` on a variable can stop at a
+permission prompt). A missing PNG or an empty 390 one means the page didn't load, or, for
+390, that the server refuses to be framed.
 
 Read the images. The tall window shows the whole page; the node on the board stays at
 viewport size. Check every viewport the board shows, not only desktop.

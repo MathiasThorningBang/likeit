@@ -85,15 +85,9 @@ all sizes.
 
 ## Checking your work
 
-Headless Chrome against the dev server, once per viewport the board shows:
-
-```sh
-for size in 1440,900 768,1024 390,844; do
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
-    --hide-scrollbars --window-size=$size --screenshot="$TMPDIR/pricing-${size%,*}.png" \
-    http://localhost:3000/pricing
-done
-```
+Headless Chrome against the dev server, every viewport the board shows: use the block under
+"Checking your work" in SKILL.md, with `url` set to the page
+(`http://localhost:3000/pricing`) and `for size in 1440,900 768,1024 390,844`.
 
 Read the images. A screenshot shows one window height; for the rest of a long page,
 raise the height (`1440,3000`), keeping in mind that `100vh` sections grow with it. The board itself is the user's view; you don't need to open it after
