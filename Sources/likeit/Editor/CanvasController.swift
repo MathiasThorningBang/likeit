@@ -246,7 +246,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
                 // the quiet ends. Otherwise the frames set these as they loaded.
                 webView.evaluateJavaScript("window.inLiveFrame()") { [weak self] inFrame, _ in
                     guard let self else { return }
-                    guard inFrame as? Bool == true || signInWindow != nil, mayLookLater else { return cookieNames = names }
+                    guard inFrame as? Bool == true, mayLookLater else { return cookieNames = names }
                     lateLook = Task { [weak self] in
                         try? await Task.sleep(for: .seconds(quiet))
                         if !Task.isCancelled { self?.checkCookies(late: true) }
@@ -273,15 +273,14 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         let window = SignInWindow(url: url, store: webView.configuration.websiteDataStore, over: webView.window)
         window.onClose = { [weak self] in
             self?.signInWindow = nil
-            // A session in localStorage sets no cookie for checkCookies() to see.
+            // Always, whatever the cookies say: a new sign-in can use the names that were there.
             self?.reloadFrames(on: url.host() ?? "")
         }
         signInWindow = window
     }
 
     private func reloadFrames(on host: String) {
-        cookiesQuietUntil = Date() + 5
-        webView.evaluateJavaScript("window.reloadLive(\(jsonString(host)))")
+        webView.evaluateJavaScript("window.reloadLive(\(jsonString(host)), true)")
     }
 
     /// The tab closed. The cookie store, which every board shares, doesn't retain its observers.

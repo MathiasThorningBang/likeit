@@ -658,11 +658,12 @@ function waitForServer(el, iframe, url) {
 }
 
 // Signed in or out of the dev server (Swift watches its cookies): its other frames load
-// their page again. The entered one is where that happened, and stays where it is.
-window.reloadLive = (hostname) => {
+// their page again. The entered one is where that happened, and stays where it is, unless
+// the sign-in window closed (all): then no frame is where it happened.
+window.reloadLive = (hostname, all = false) => {
   let rebuild = false
   for (const node of canvas.nodes) {
-    if (!isLive(node) || node.id === entered || new URL(node.url).hostname !== hostname) continue
+    if (!isLive(node) || (!all && node.id === entered) || new URL(node.url).hostname !== hostname) continue
     const el = elements.get(node.id)?.el
     const iframe = el?.querySelector('iframe')
     if (!iframe) continue
