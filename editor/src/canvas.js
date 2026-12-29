@@ -2657,10 +2657,10 @@ function renderViewportButtons() {
   }, name)))
 }
 
-// One page: ▾ on its label adds or removes a viewport, in the file.
+// One page: ▾ on its label adds or removes a viewport, in the file, or opens the sign-in window.
 function viewportMenuButton(url) {
   return h('span', {
-    class: 'vp-menu', title: 'Viewports of this page',
+    class: 'vp-menu', title: 'Viewports and sign-in',
     onpointerdown: (e) => e.stopPropagation(),
     onclick: (e) => { e.stopPropagation(); openViewportMenu(e.currentTarget, url) },
   }, '▾')
@@ -2681,6 +2681,11 @@ function openViewportMenu(anchor, url) {
     class: 'opt' + (has.has(key) ? ' on' : ''),
     onclick: () => { closePicker(); setPageViewport(url, key, !has.has(key)) },
   }, h('span', { class: 'tok' }, (has.has(key) ? '✓ ' : '  ') + name), h('span', { class: 'px' }, String(VIEWPORT_SIZE[key][0])))))
+  // The app's login in a window that may use the internet (Swift); frames stay on this Mac.
+  el.append(h('hr'), h('div', {
+    class: 'opt',
+    onclick: () => { closePicker(); post('signIn', url) },
+  }, h('span', { class: 'tok' }, '  Sign in…')))
   const box = anchor.getBoundingClientRect()
   el.style.left = `${Math.min(box.left, innerWidth - 240)}px`
   el.style.top = `${box.bottom + 6}px`

@@ -31,6 +31,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     /// Off after a late look, so a page that sets a new cookie on every load can't keep it going.
     private var mayLookLater = true
     private var lateLook: Task<Void, Never>?
+    /// The board's sign-in window, while it's open.
+    private(set) var signInWindow: SignInWindow?
 
     /// Nothing loads until the offline rules are installed.
     private var isOffline = false
@@ -83,7 +85,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(LocalFileSchemeHandler(), forURLScheme: "mdfile")
         for name in ["canvasReady", "contentChanged", "openFile", "openLink", "toggleTask", "editFrame", "editStructure",
-                     "frameSelection", "annotation", "copyText", "copyAll", "snapshots"] {
+                     "frameSelection", "annotation", "copyText", "copyAll", "snapshots", "signIn"] {
             config.userContentController.add(messageProxy, name: name)
         }
         webView = EditorWebView(frame: .zero, configuration: config)
@@ -187,10 +189,15 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
               let nodes = canvas["nodes"] as? [[String: Any]] else { return nil }
         let hosts = nodes.compactMap { node -> Substring? in
             guard node["type"] as? String == "link", let url = node["url"] as? String else { return nil }
-            return url.firstMatch(of: #/^https?://(localhost|127\.0\.0\.1):\d+(/|$)/#)?.1
+            return devServerHost(url)
         }
         if hosts.isEmpty { return nil }
         return hosts.allSatisfy { $0 == "127.0.0.1" } ? "127.0.0.1" : "localhost"
+    }
+
+    /// localhost or 127.0.0.1 for an address a live frame can have.
+    private static func devServerHost(_ url: String) -> Substring? {
+        url.firstMatch(of: #/^https?://(localhost|127\.0\.0\.1):\d+(/|$)/#)?.1
     }
 
     /// The first live frame came, or they're all on this Mac's other name now: the page moves
@@ -239,7 +246,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
                 // the quiet ends. Otherwise the frames set these as they loaded.
                 webView.evaluateJavaScript("window.inLiveFrame()") { [weak self] inFrame, _ in
                     guard let self else { return }
-                    guard inFrame as? Bool == true, mayLookLater else { return cookieNames = names }
+                    guard inFrame as? Bool == true || signInWindow != nil, mayLookLater else { return cookieNames = names }
                     lateLook = Task { [weak self] in
                         try? await Task.sleep(for: .seconds(quiet))
                         if !Task.isCancelled { self?.checkCookies(late: true) }
@@ -254,8 +261,34 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         }
     }
 
+    /// Only for the board's own "Sign in…": the message comes from the canvas page, never a
+    /// frame, and only a dev server's address is opened.
+    private func signIn(at address: String) {
+        guard Self.devServerHost(address) != nil, let url = URL(string: address) else { return }
+        if let window = signInWindow {
+            // Another page of the same app: the window stays where the user is in it.
+            if !window.failed, SignInWindow.host(of: window.url) == SignInWindow.host(of: url) { return window.show() }
+            window.close()
+        }
+        let window = SignInWindow(url: url, store: webView.configuration.websiteDataStore, over: webView.window)
+        window.onClose = { [weak self] in
+            self?.signInWindow = nil
+            // A session in localStorage sets no cookie for checkCookies() to see.
+            self?.reloadFrames(on: url.host() ?? "")
+        }
+        signInWindow = window
+    }
+
+    private func reloadFrames(on host: String) {
+        cookiesQuietUntil = Date() + 5
+        webView.evaluateJavaScript("window.reloadLive(\(jsonString(host)))")
+    }
+
     /// The tab closed. The cookie store, which every board shares, doesn't retain its observers.
     func close() {
+        signInWindow?.onClose = nil
+        signInWindow?.close()
+        signInWindow = nil
         webView.configuration.websiteDataStore.httpCookieStore.remove(self)
     }
 
@@ -461,6 +494,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
                 return (.init(path: path, width: width, height: height), stamp)
             }
             snapshotter.want(jobs, in: folderURL.appendingPathComponent(".design/snapshots"))
+        case "signIn":
+            if let address = message.body as? String { signIn(at: address) }
         case "copyAll":
             if let folderURL { PreviewNotes.copyAll(folder: folderURL) }
         case "copyText":
