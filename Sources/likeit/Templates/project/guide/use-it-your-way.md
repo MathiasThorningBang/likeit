@@ -25,7 +25,7 @@ file, not where it is.
 
 ## What the skills do
 
-Your agent has never seen likeit. When the app starts, it copies three skills to
+Your agent has never seen likeit. When the app starts, it copies four skills to
 `~/.claude/skills` and `~/.agents/skills`. Claude Code, Codex, OpenCode, Gemini CLI and
 Cursor look for them there.
 

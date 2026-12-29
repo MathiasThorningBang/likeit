@@ -22,7 +22,8 @@ Usage:
 
 Watch mode, for agents (the likeit-watch skill):
   likeit watch [dir]  Print each open annotation of the board in dir as it's saved, one
-                      JSON line each, after a line with the models chosen in Settings
+                      JSON line each, after a line with the models chosen in Settings.
+                      Includes those in dir/.design, of a board at the project's root
   likeit working <id> [dir]
                       Take an open annotation: the board shows the agent on it
   likeit resolve <id> [--reply text] [dir]
@@ -43,7 +44,7 @@ board_in() {
 }
 
 # .design/annotations.json in JavaScript for Automation, which every Mac has:
-# run(watch|working|resolve, file, id, reply). Changes are a fresh read, one entry
+# run(watch|working|resolve, id, reply, ...files). Changes are a fresh read, one entry
 # changed by id and an atomic write, as the app does (AnnotationsFile.swift).
 annotations_js() {
 	cat <<'JS'
@@ -83,39 +84,44 @@ function modelLine() {
 // Open and not taken: what Copy hands out too (AnnotationsFile.isOpen).
 const isOpen = (a) => a.status !== 'resolved' && a.status !== 'working'
 
-// What the agent needs to find the note; the rest is in the file by id.
-const line = (a) => JSON.stringify({
-	id: a.id, n: a.n, note: a.note, file: a.file, frame: a.frame, route: a.route,
+// What the agent needs to find the note; the rest is in the file by id. `from` is set
+// for a file other than the one the first line names.
+const line = (a, from) => JSON.stringify({
+	in: from, id: a.id, n: a.n, note: a.note, file: a.file, frame: a.frame, route: a.route,
 	element: a.element && { dataId: a.element.dataId ?? undefined, components: a.element.components, text: a.element.text },
 	anchor: a.anchor && { quote: a.anchor.quote, line: a.anchor.line },
 })
 
-function watch(path) {
+function watch(paths) {
 	const out = $.NSFileHandle.fileHandleWithStandardOutput
-	say(out, `Watching ${path}. ` + (modelLine() ?? 'No models chosen in likeit Settings.'))
+	say(out, `Watching ${paths[0]}. ` + (modelLine() ?? 'No models chosen in likeit Settings.'))
 	// Sent, by id and when it was last edited: a note edited or reopened goes again.
-	let sent = new Set()
-	let stamp = null
+	const files = paths.map((path, i) => ({ path, from: i ? path : undefined, sent: new Set(), stamp: null }))
 	for (;;) {
-		const date = $.NSFileManager.defaultManager.attributesOfItemAtPathError(path, null)
-		const now = date.isNil() ? null : ObjC.unwrap(date.fileModificationDate).getTime()
-		const doc = now !== stamp ? load(path) : null
-		if (doc) {
-			stamp = now
+		for (const file of files) {
+			const date = $.NSFileManager.defaultManager.attributesOfItemAtPathError(file.path, null)
+			const now = date.isNil() ? null : ObjC.unwrap(date.fileModificationDate).getTime()
+			const doc = now !== file.stamp ? load(file.path) : null
+			if (!doc) continue
+			file.stamp = now
 			const open = (doc.annotations || []).filter(isOpen)
 			const keys = new Set(open.map((a) => a.id + '|' + (a.edited ?? '')))
 			for (const a of open.toSorted((x, y) => x.n - y.n)) {
-				if (!sent.has(a.id + '|' + (a.edited ?? ''))) say(out, line(a))
+				if (!file.sent.has(a.id + '|' + (a.edited ?? ''))) say(out, line(a, file.from))
 			}
-			sent = keys
+			file.sent = keys
 		}
 		$.NSThread.sleepForTimeInterval(1)
 	}
 }
 
-function change(path, id, status, reply) {
-	const doc = load(path) ?? fail(`can't read ${path}`)
-	const a = (doc.annotations || []).find((x) => x.id === id) ?? fail(`no annotation ${id} in ${path}`)
+// Changes the note in whichever of the files holds it.
+function change(paths, id, status, reply) {
+	const docs = paths.map((path) => ({ path, doc: load(path) })).filter((f) => f.doc)
+	if (docs.length === 0) fail(`can't read ${paths.join(' or ')}`)
+	const has = (f) => (f.doc.annotations || []).some((x) => x.id === id)
+	const { path, doc } = docs.find(has) ?? fail(`no annotation ${id} in ${docs.map((f) => f.path).join(' or ')}`)
+	const a = doc.annotations.find((x) => x.id === id)
 	if (status === 'working') {
 		if (!isOpen(a)) fail(`annotation ${id} is ${a.status}`)
 		a.status = 'working'
@@ -129,20 +135,24 @@ function change(path, id, status, reply) {
 }
 
 function run(argv) {
-	const [command, path, id, reply] = argv
-	if (command === 'watch') watch(path)
-	else change(path, id, command === 'working' ? 'working' : 'resolved', reply)
+	const [command, id, reply, ...paths] = argv
+	if (command === 'watch') watch(paths)
+	else change(paths, id, command === 'working' ? 'working' : 'resolved', reply)
 }
 JS
 }
 
-# Runs annotations_js on the board in dir: $1 the command, $2 dir, then the id and reply.
+# Runs annotations_js on the notes of the board in dir, and on those in dir/.design: a
+# board or a markdown file at the project's root, beside the likeit/ folder.
+# $1 the command, $2 dir, $3 the id, $4 the reply.
 annotations() {
-	command=$1
 	dir=$(realpath "$2")
 	board=$(board_in "$dir")
-	shift 2
-	annotations_js | osascript -l JavaScript - "$command" "$(dirname "$board")/.design/annotations.json" "$@"
+	file="$(dirname "$board")/.design/annotations.json"
+	root="$dir/.design/annotations.json"
+	set -- "$1" "${3:-}" "${4:-}" "$file"
+	[ "$root" = "$file" ] || set -- "$@" "$root"
+	annotations_js | osascript -l JavaScript - "$@"
 }
 
 # Percent-encodes every byte, for a likeit:// link

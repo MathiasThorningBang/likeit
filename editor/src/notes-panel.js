@@ -100,7 +100,7 @@ export function notesList({
   // Gone, or taken by the agent while being edited: the note can't change any more.
   if (editing && !list.some((a) => a.id === editing.id && a.status !== 'working')) editing = null
   // Drawn again while typing: focus the textarea once it's back on the page.
-  if (editing && document.activeElement === editing.input) queueMicrotask(() => editing?.input.focus())
+  if (editing && editing.input.getRootNode().activeElement === editing.input) queueMicrotask(() => editing?.input.focus())
   if (!list.length) return h('section', { class: 'notes-list' }, h('p', { class: 'note' }, empty))
   const open = list.filter((a) => a.status !== 'resolved')
   const resolved = list.length - open.length
@@ -112,9 +112,10 @@ export function notesList({
     h('h4', {}, h('span', {}, 'Open ', h('small', {}, String(open.length))), resolved ? h('button', {
       class: 'add', type: 'button', onclick: onToggleResolved,
     }, showResolved ? 'Hide resolved' : `Show ${resolved} resolved`) : null),
-    copying.length ? h('div', { class: 'copy-row' },
-      h('button', { class: 'copy', type: 'button', title: '⇧⌘C, or ⌘C while annotating', onclick: (e) => onCopy(copying, e.currentTarget) },
-        picked.size ? `Copy ${copying.length} selected` : waiting === 1 ? 'Copy for agent' : `Copy ${waiting} open for agent`),
+    // Picked notes may all be resolved or working: Clear stays.
+    copying.length || picked.size ? h('div', { class: 'copy-row' },
+      copying.length ? h('button', { class: 'copy', type: 'button', title: '⇧⌘C, or ⌘C while annotating', onclick: (e) => onCopy(copying, e.currentTarget) },
+        picked.size ? `Copy ${copying.length} selected` : waiting === 1 ? 'Copy for agent' : `Copy ${waiting} open for agent`) : null,
       picked.size ? h('button', { class: 'add', type: 'button', onclick: onClearPicked }, 'Clear')
         : waiting > 1 ? h('span', { class: 'copy-hint' }, '⇧-click to pick') : null) : null,
     othersRow(others, waiting, onCopyAll),
@@ -189,6 +190,30 @@ export function showButton(count, onShow, title = 'Show annotations') {
   button.innerHTML = TOGGLE_ICON
   if (count) button.append(h('span', { class: 'panel-count' }, String(count)))
   return button
+}
+
+// Notes as a prompt: where each one is, and how to mark it done, so the next copy skips it.
+export function agentPrompt(list, folder) {
+  const lines = list.map((a) => {
+    const parts = [a.route ?? a.frame]
+    if (a.file && a.file !== a.frame) parts.push(a.file) // an .html frame is its own file
+    if (a.element?.dataId) parts.push(`[data-id="${a.element.dataId}"]`)
+    if (a.element?.components?.length) parts.push(a.element.components.join(' › '))
+    if (a.element?.text) parts.push(`"${shorten(a.element.text)}"`)
+    return `${a.n}. ${parts.join(' · ')}\n   ${a.note}`
+  })
+  // Say only what the lines carry: React components come from live frames.
+  const where = list.some((a) => a.element?.components?.length)
+    ? 'the page, its file, the React components around the element and its text'
+    : 'the file, the element\'s data-id and its text'
+  const one = list.length === 1
+  return {
+    text: `Fix ${one ? `annotation ${list[0].n}` : 'these annotations'} from ${folder}/.design/annotations.json ` +
+      `(id: ${list.map((a) => a.id).join(', ')}). Each has ${where}. ` +
+      'When one is done, set its "status" to "resolved", "resolvedBy" to "agent" and add a short "reply" ' +
+      'saying what you changed.\n\n' + lines.join('\n'),
+    toast: one ? `Annotation ${list[0].n} copied for your agent` : `${list.length} annotations copied for your agent`,
+  }
 }
 
 // The copy button says it worked for a moment, keeping its width.

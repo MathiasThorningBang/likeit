@@ -10,7 +10,7 @@ struct UpdateCheckerTests {
     }
 
     @Test func anythingElseIsNoTag() {
-        for tag in ["", "1.3", "v", "v1.", "v1.3; rm -rf ~", "v1.3 && true", "v1.3\nmain", "main", "v1.3-beta", "$(id)", "--upload-pack=x"] {
+        for tag in ["", "1.3", "v", "v1.", "v1.3; rm -rf ~", "v1.3 && true", "v1.3\nmain", "main", "v1.3-beta", "$(id)", "$(id) v1", "--upload-pack=x"] {
             #expect(!UpdateChecker.isReleaseTag(tag), "\(tag)")
         }
     }

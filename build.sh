@@ -10,9 +10,12 @@ cd "$(dirname "$0")"
 RELEASE=false
 DEV=false
 CONFIG=release
-case "${1:-}" in
+# A mistyped flag stops here instead of installing.
+case "$*" in
+  "") ;;
   --release) RELEASE=true ;;
   --dev) DEV=true; CONFIG=debug ;;
+  *) echo "usage: ./build.sh [--dev | --release]" >&2; exit 2 ;;
 esac
 RELEASE_IDENTITY="${LIKEIT_RELEASE_IDENTITY:-Developer ID Application: BANG & CO. ApS (8CBRAVVAAQ)}"
 NOTARY_PROFILE="${LIKEIT_NOTARY_PROFILE:-likeit-notary}"
@@ -35,7 +38,9 @@ for SKILL in likeit-canvas likeit-setup likeit-docs likeit-watch; do
 done
 # The example board Home opens (AppModel.openExample), without its snapshots and notes.
 rsync -a --exclude .design examples/landing/likeit/ "$APP/Contents/Resources/example/"
-chmod +x "$APP/Contents/Resources/likeit_likeit.bundle/Contents/Resources/Templates/bin/likeit" 2>/dev/null || true
+# SwiftPM copies Templates as it is on disk, git-ignored files too: notes made by opening
+# the template in likeit would go into every new project.
+find "$APP/Contents/Resources/likeit_likeit.bundle" -name .design -prune -exec rm -rf {} +
 cp Info.plist "$APP/Contents/Info.plist"
 # The clone this app is built from, so it can update itself there (UpdateChecker). A
 # release build goes to other people's Macs, where that path means nothing.
@@ -152,8 +157,7 @@ if $DEV && pgrep -qf "^$RUNNING"; then
   done
 fi
 
-# The app was called LocalCanvas before it became likeit.
-rm -rf /Applications/LocalCanvas.app /Applications/likeit.app
+rm -rf /Applications/likeit.app
 mv "$APP" /Applications/
 
 # Refresh LaunchServices so Finder picks up the document types. The build copy is moved,

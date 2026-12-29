@@ -33,8 +33,6 @@ final class HomeCovers: ObservableObject {
     private var attempt = 0
 
     private init() {
-        // Pages are light on the board, whatever the app's theme (CanvasController).
-        snapshotter.appearance = NSAppearance(named: .aqua)
         snapshotter.prunes = false
         snapshotter.onSnapshots = { [weak self] found in self?.made(found) }
         snapshotter.onFailure = { [weak self] job in

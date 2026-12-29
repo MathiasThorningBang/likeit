@@ -2,14 +2,14 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { label: "Oversigt", href: "/dashboard", active: true },
-  { label: "Jobs", href: "/dashboard", active: false },
-  { label: "Tidsregistrering", href: "/dashboard", active: false },
-  { label: "Fakturering", href: "/dashboard", active: false },
-  { label: "Indstillinger", href: "/settings", active: false },
+  { label: "Oversigt", href: "/dashboard" },
+  { label: "Jobs", href: "/dashboard" },
+  { label: "Tidsregistrering", href: "/dashboard" },
+  { label: "Fakturering", href: "/dashboard" },
+  { label: "Indstillinger", href: "/settings" },
 ];
 
-export function AppSidebar() {
+export function AppSidebar({ current }: { current: string }) {
   return (
     <aside className="flex w-full flex-col gap-6 border-b bg-sidebar p-4 md:w-60 md:border-r md:border-b-0 md:p-6">
       <Link href="/" className="flex items-center gap-2 font-semibold">
@@ -26,10 +26,10 @@ export function AppSidebar() {
           <Link
             key={item.label}
             href={item.href}
-            aria-current={item.active ? "page" : undefined}
+            aria-current={item.label === current ? "page" : undefined}
             className={cn(
               "rounded-md px-3 py-2 text-base transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-              item.active
+              item.label === current
                 ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
                 : "text-muted-foreground"
             )}

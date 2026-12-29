@@ -1,6 +1,6 @@
 ---
 name: likeit-landing-design
-description: Design system for the likeit website (landing, download, changelog, manifesto). Read before adding or changing a page in design/landing/. Covers concept, tokens, layout, components, imagery, motion, copy and the rules for how pages are written.
+description: Design system for the likeit website (landing, download, changelog, manifesto). Read before adding or changing a page. Covers concept, tokens, layout, components, imagery, motion, copy and the rules for how pages are written.
 ---
 
 # likeit landing: design

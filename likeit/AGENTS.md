@@ -26,14 +26,14 @@ this file.
 ## Layout
 
 ```
-likeit.canvas       the board: one group per feature (sidebar, headers, file types,
-                    settings, tabs, Home, properties panel, updates)
+likeit.canvas       the board: one group per feature
 tokens.css          the app's colors, fonts, radius and motion, copied (DESIGN.md › Source)
 motion.js           entrances via data-motion attributes (MOTION.md)
 screens/window/     the window: sidebar, tabs, documents, settings, empty states;
                     app.css and chrome.js draw the shared chrome
 screens/home/       the Home tab and the update states
-screens/panel/      the properties panel: Comments, Design, Motion
+screens/live/       frames of a running dev server
+screens/panel/      the properties panel: Annotations, Agents, Design, Motion
 screens/comments/   comments in markdown documents (comments.css), and the panel's Contents
                     and Annotations tabs (contents.css)
 screens/archive/    replaced screens, off the board
@@ -56,8 +56,8 @@ docs/research/      research and comparisons behind the design
 
 * Change elements by `data-id`. Never rename or reuse an id.
 
-* Screens are two levels deep: they link `../../tokens.css` and `../../assets/`.
-  Screens in one folder link each other by bare file name.
+* Screens are two levels deep: they link `../../assets/`, and may link
+  `../../tokens.css`. Screens in one folder link each other by bare file name.
 
 * Each folder in `screens/` has a group on the board, or more than one. A new feature
   gets a group with a note that says what the variants are and which is chosen.
