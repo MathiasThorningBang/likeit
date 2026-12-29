@@ -54,18 +54,33 @@ export function replyOf(source, openLink) {
 
 // The note being edited. The list is drawn again when the file or the selection
 // changes; the same textarea goes back in, with its text, caret and focus.
-let editing = null // { id, input }
+let editing = null // { id, input, keep }
 
-// Edit swaps the note for a textarea in place: Enter saves, ⇧Enter is a new line, Esc
-// leaves the note as it was. An empty note isn't saved.
-function startEdit(a, note, onEdit) {
+// The textarea of a note being edited: Enter saves, ⇧Enter is a new line, Esc leaves the
+// note as it was. An empty note isn't saved. `onKeep` gets the edit on every change and
+// null once it's over, for a page to hold through a reload; `saved` is such an edit.
+function editBox(a, onEdit, onKeep, saved) {
   const input = h('textarea', { class: 'comment-edit', rows: 3, onclick: (e) => e.stopPropagation() })
-  input.value = a.note
-  editing = { id: a.id, input }
+  // What the note said when the edit began: an untouched box never saves over a newer text.
+  const from = saved?.from ?? a.note
+  input.value = saved?.text ?? from
+  let selection = saved?.selection
+  if (selection) input.setSelectionRange(...selection)
+  const keep = (e) => {
+    if (editing !== box) return // over, or another note's since
+    const focused = input.getRootNode().activeElement === input
+    // On focus and blur WebKit can report the caret at 0: the last one stands.
+    if (focused && e?.type !== 'focus' && e?.type !== 'blur') selection = [input.selectionStart, input.selectionEnd, input.selectionDirection]
+    onKeep?.({ id: a.id, from, text: input.value, selection, focused })
+  }
+  const box = { id: a.id, input, keep }
   const finish = (save) => {
     const text = input.value.trim()
-    const changed = save && text && text !== a.note
-    editing = null
+    const changed = save && text && text !== from
+    if (editing === box) {
+      editing = null
+      onKeep?.(null)
+    }
     input.replaceWith(h('p', { class: 'comment-note' }, changed ? text : a.note))
     if (changed) onEdit(a, text)
   }
@@ -74,9 +89,26 @@ function startEdit(a, note, onEdit) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finish(true) }
     else if (e.key === 'Escape') { e.preventDefault(); finish(false) }
   })
+  for (const type of ['input', 'select', 'selectionchange', 'keyup', 'mouseup', 'focus', 'blur']) input.addEventListener(type, keep)
+  return box
+}
+
+// Edit swaps the note for its textarea in place.
+function startEdit(a, note, onEdit, onKeep) {
+  editing = editBox(a, onEdit, onKeep)
+  const { input, keep } = editing
   note.replaceWith(input)
   input.focus()
   input.setSelectionRange(input.value.length, input.value.length)
+  keep()
+}
+
+// An edit from before a reload: the next notesList shows it on its note. Returns the
+// box, to focus once it's on the page, or null when another edit has begun meanwhile.
+export function restoreEdit(a, saved, onEdit, onKeep) {
+  if (editing) return null
+  editing = editBox(a, onEdit, onKeep, saved)
+  return editing
 }
 
 // Open notes on other files in the same annotations.json, and Copy all: one prompt for
@@ -95,10 +127,10 @@ function othersRow(others, open, onCopyAll) {
 export function notesList({
   list, picked, showResolved, active, empty, whereOf, openLink,
   onToggleResolved, onClearPicked, onClick, onStatus, onDelete, onCopy, onEdit,
-  others, onCopyAll,
+  others, onCopyAll, onKeepEdit,
 }) {
   // Gone, or taken by the agent while being edited: the note can't change any more.
-  if (editing && !list.some((a) => a.id === editing.id && a.status !== 'working')) editing = null
+  if (editing && !list.some((a) => a.id === editing.id && a.status !== 'working')) { editing = null; onKeepEdit?.(null) }
   // Drawn again while typing: focus the textarea once it's back on the page.
   if (editing && editing.input.getRootNode().activeElement === editing.input) queueMicrotask(() => editing?.input.focus())
   if (!list.length) return h('section', { class: 'notes-list' }, h('p', { class: 'note' }, empty))
@@ -140,7 +172,7 @@ export function notesList({
       copyable(a) && onEdit ? h('button', {
         type: 'button', onclick: stop((e) => {
           const note = e.currentTarget.closest('.comment').querySelector('.comment-note')
-          if (note) startEdit(a, note, onEdit)
+          if (note) startEdit(a, note, onEdit, onKeepEdit)
         }),
       }, 'Edit') : null,
       // A working note can be taken back, should the agent have stopped.
