@@ -84,6 +84,7 @@ All chrome is drawn by `screens/window/chrome.js` from attributes on `<body>`
 | Tab bar | `UI/TabBarView.swift` | Home tab first, then documents. A tab shows a one-color type icon, blue when active |
 | Home: boards as cards, folders as a list | `UI/HomeView.swift`, `UI/HomeCovers.swift`, `screens/home/redesign.*` | A board's card shows its first page as a sheet on a gray ground (a minimap for localhost boards); hover lifts 2px in 200ms. A folder without a board is a row |
 | Properties panel: Annotations, Agents, Design, Motion | `editor/src/canvas.js` | `screens/panel/` |
+| An `.html` tab: Desktop, Tablet, Mobile | `Editor/PageTabView.swift`, `Editor/PageViewport.swift`, `editor/src/page-panel.js` | `screens/window/viewport-center-*`. A device is scaled down on a muted ground, never up; the buttons are centered under it, the annotations beside it |
 | Settings | `UI/SettingsView.swift` | A page in the editor area, not a window |
 | Update states | `App/UpdateChecker.swift`, `UI/SettingsView.swift` | Toast bottom right, updating, failed; Update in Settings › About |
 

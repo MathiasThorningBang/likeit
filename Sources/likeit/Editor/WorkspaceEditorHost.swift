@@ -29,13 +29,13 @@ final class EditorPool {
     /// Drop the controller for a closed document and take its web view down.
     func close(_ id: UUID) {
         (controllers[id] as? CanvasController)?.close()
-        controllers.removeValue(forKey: id)?.webView.removeFromSuperview()
+        controllers.removeValue(forKey: id)?.view.removeFromSuperview()
     }
 
-    /// Show exactly one document's web view; nil hides them all.
+    /// Show exactly one document's view; nil hides them all.
     func reveal(_ id: UUID?) {
         for (key, controller) in controllers {
-            controller.webView.isHidden = key != id
+            controller.view.isHidden = key != id
         }
     }
 }
@@ -56,11 +56,11 @@ struct WorkspaceEditorHost: NSViewRepresentable {
             return
         }
         let controller = pool.controller(for: doc)
-        if controller.webView.superview !== container {
-            controller.webView.frame = container.bounds
-            controller.webView.autoresizingMask = [.width, .height]
-            controller.webView.isHidden = true
-            container.addSubview(controller.webView)
+        if controller.view.superview !== container {
+            controller.view.frame = container.bounds
+            controller.view.autoresizingMask = [.width, .height]
+            controller.view.isHidden = true
+            container.addSubview(controller.view)
         }
         if controller.isReady {
             pool.reveal(doc.id)

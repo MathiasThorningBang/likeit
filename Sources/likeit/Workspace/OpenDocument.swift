@@ -18,6 +18,9 @@ final class OpenDocument: ObservableObject, Identifiable {
     /// other files, like a canvas's frames.
     var onDiskCheck: (() -> Void)?
 
+    /// An .html file's tab: the size its page is shown at, for as long as the tab is open.
+    var viewport = PageViewport.desktop
+
     private var saveTask: Task<Void, Never>?
     private var saveFailurePresented = false
     /// The file's modification date as this document last read or wrote it.

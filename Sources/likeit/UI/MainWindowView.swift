@@ -53,7 +53,8 @@ struct MainWindowView: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .background(Capsule().fill(Theme.foreground.opacity(0.92)))
-                        .padding(.bottom, 20)
+                        // Above the buttons in the middle of an .html tab.
+                        .padding(.bottom, session.activeDoc?.isHTML == true && !session.showSettings ? 72 : 20)
                 }
                 .transition(.opacity)
                 .allowsHitTesting(false)
