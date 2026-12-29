@@ -1295,9 +1295,8 @@ function fitView() {
     }
   }
   const whole = fit(around(all.map(box)))
-  // A group stretched around far nodes is as empty as the gap: it doesn't count.
-  const nodes = all.filter((n) => n.type !== 'group')
-  const rects = (nodes.length ? nodes : all).map(box)
+  // A group around nodes doesn't count: stretched around far ones it's as empty as the gap.
+  const rects = all.filter((n) => n.type !== 'group' || !contained(n).some((m) => m.type !== 'group')).map(box)
   const { x, y, z } = whole
   if (rects.some((r) => r.x * z + x < width && (r.x + r.width) * z + x > 0 &&
     r.y * z + y < height && (r.y + r.height) * z + y > 0)) return whole
