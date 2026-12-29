@@ -1274,13 +1274,41 @@ function restoreView() {
   try { return JSON.parse(sessionStorage.getItem(`view:${path}`)) } catch { return null }
 }
 
+// All of the board in the middle of the screen. When not every node can be on screen at
+// MIN_ZOOM, the middle could be empty: then the part (see parts) nearest what's on screen,
+// or before there is a view, the part with the first node.
 function fitView() {
-  const nodes = canvas.nodes.filter((n) => boxes.has(n.id)).map(box)
-  if (!nodes.length) return { x: 0, y: 0, z: 1 }
-  const minX = Math.min(...nodes.map((n) => n.x)), minY = Math.min(...nodes.map((n) => n.y)) - LABEL
-  const maxX = Math.max(...nodes.map((n) => n.x + n.width)), maxY = Math.max(...nodes.map((n) => n.y + n.height))
+  const all = canvas.nodes.filter((n) => boxes.has(n.id))
+  if (!all.length) return { x: 0, y: 0, z: 1 }
   const pad = 64
   const width = viewport.clientWidth, height = viewport.clientHeight // the board, beside the panel
+  const around = (rects) => {
+    const minX = Math.min(...rects.map((r) => r.x)), minY = Math.min(...rects.map((r) => r.y)) - LABEL
+    const maxX = Math.max(...rects.map((r) => r.x + r.width)), maxY = Math.max(...rects.map((r) => r.y + r.height))
+    return { minX, minY, maxX, maxY }
+  }
+  // At MIN_ZOOM the padding and the outer edges may go past the screen: the rects fit when
+  // the middle of each is on it.
+  const fits = (rects, f = around(rects)) => rects.every((r) =>
+    Math.abs(2 * r.x + r.width - f.minX - f.maxX) * MIN_ZOOM <= width &&
+    Math.abs(2 * r.y + r.height - f.minY - f.maxY) * MIN_ZOOM <= height)
+  // Without the groups: one stretched around far nodes is as empty as the middle.
+  const nodes = all.filter((n) => n.type !== 'group')
+  const rects = (nodes.length ? nodes : all).map(box)
+  let fit = around(all.map(box))
+  if (!fits(rects, fit)) {
+    const found = parts(rects, fits)
+    fit = around(found.find((list) => list.includes(rects[0])))
+    if (view) {
+      const x = (width / 2 - view.x) / view.z, y = (height / 2 - view.y) / view.z
+      // How far the middle of the screen is from a part, and then from its middle: the part
+      // just fitted is nearest on both, so ⌘0 again stays there.
+      const far = (f) => [Math.hypot(Math.max(f.minX - x, 0, x - f.maxX), Math.max(f.minY - y, 0, y - f.maxY)),
+        Math.hypot((f.minX + f.maxX) / 2 - x, (f.minY + f.maxY) / 2 - y)]
+      fit = found.map(around).map((f) => ({ f, d: far(f) })).sort((a, b) => a.d[0] - b.d[0] || a.d[1] - b.d[1])[0].f
+    }
+  }
+  const { minX, minY, maxX, maxY } = fit
   const z = clampZoom(Math.min(1, (width - pad * 2) / (maxX - minX), (height - pad * 2) / (maxY - minY)))
   return {
     z,
@@ -1289,7 +1317,26 @@ function fitView() {
   }
 }
 
-const clampZoom = (z) => Math.min(4, Math.max(0.05, z))
+// Which nodes belong together: a set too big to fit is cut in two at its widest empty
+// band, across or down (of equal ones, the most even cut), until each part fits or is
+// one node. It doesn't depend on the view.
+function parts(rects, fits) {
+  if (rects.length < 2 || fits(rects)) return [rects]
+  let cut = { gap: -Infinity }
+  for (const [at, size] of [['x', 'width'], ['y', 'height']]) {
+    const sorted = [...rects].sort((a, b) => a[at] - b[at])
+    let end = sorted[0][at] + sorted[0][size]
+    for (let i = 1; i < sorted.length; i++) {
+      const gap = sorted[i][at] - end, uneven = Math.abs(sorted.length - 2 * i)
+      if (gap > cut.gap || (gap === cut.gap && uneven < cut.uneven)) cut = { gap, uneven, sorted, i }
+      end = Math.max(end, sorted[i][at] + sorted[i][size])
+    }
+  }
+  return [...parts(cut.sorted.slice(0, cut.i), fits), ...parts(cut.sorted.slice(cut.i), fits)]
+}
+
+const MIN_ZOOM = 0.05
+const clampZoom = (z) => Math.min(4, Math.max(MIN_ZOOM, z))
 
 function zoomAt(z, cx, cy) {
   z = clampZoom(z)
