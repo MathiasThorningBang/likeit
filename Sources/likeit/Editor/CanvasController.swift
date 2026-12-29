@@ -8,7 +8,8 @@ import WebKit
 /// document's text, so autosave, disk reload and conflicts work as for markdown;
 /// the page posts the updated JSON when a frame is moved or resized.
 @MainActor
-final class CanvasController: NSObject, DocumentViewController, WKNavigationDelegate, WKScriptMessageHandler {
+final class CanvasController: NSObject, DocumentViewController, WKNavigationDelegate, WKScriptMessageHandler,
+    WKHTTPCookieStoreObserver {
     let webView: EditorWebView
     private let document: OpenDocument
     private let messageProxy = WeakMessageHandler()
@@ -16,6 +17,14 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     private var appearanceObservation: NSKeyValueObservation?
     private(set) var isReady = false
     var onReady: (() -> Void)?
+
+    /// The dev server's host, which the canvas page has as its own (load()).
+    private var pageHost = ""
+    /// The names, never the values, of that host's cookies: a change is a sign-in or a sign-out.
+    private var cookieNames: Set<String>?
+    private var cookieCheck: Task<Void, Never>?
+    /// Cookies a page sets as it loads mustn't make the frames load again and again.
+    private var cookiesQuietUntil = Date.distantPast
 
     /// Nothing loads until the offline rules are installed.
     private var isOffline = false
@@ -77,6 +86,7 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         super.init()
         messageProxy.target = self
         webView.navigationDelegate = self
+        config.websiteDataStore.httpCookieStore.add(self)
         webView.fileURL = { [document] in document.url }
         webView.copyReference = { [weak self] _ in self?.copyReference() }
         webView.fileDrop = { [weak self] files, point in self?.drop(files, at: point) ?? false }
@@ -132,7 +142,46 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
             forMainFrameOnly: false
         ))
         let webDir = Bundle.module.url(forResource: "Web", withExtension: nil)!
-        webView.loadFileURL(webDir.appendingPathComponent("canvas.html"), allowingReadAccessTo: webDir)
+        // To WebKit the page is on the dev server's host, so the app in a live frame is first
+        // party: its session cookies are kept and sent, as in a browser tab. In a file page
+        // they were third party and dropped. Nothing is fetched from this address (WebKit
+        // never loads port 1): the page, its script and its style are read from disk.
+        pageHost = liveHost
+        let base = "mdfile" + webDir.absoluteString.dropFirst("file".count)
+        let html = try! String(contentsOf: webDir.appendingPathComponent("canvas.html"), encoding: .utf8)
+            .replacingOccurrences(of: "<head>", with: "<head>\n  <base href=\"\(base)\">")
+        webView.loadSimulatedRequest(URLRequest(url: URL(string: "http://\(pageHost):1/canvas.html")!), responseHTML: html)
+        cookieNames = nil
+        cookiesQuietUntil = Date() + 5
+        checkCookies()
+    }
+
+    /// 127.0.0.1 when every live frame is on it, else localhost: cookies go by host.
+    private var liveHost: String {
+        let text = document.text
+        return text.contains(#/"https?://127\.0\.0\.1:/#) && !text.contains(#/"https?://localhost:/#) ? "127.0.0.1" : "localhost"
+    }
+
+    func cookiesDidChange(in cookieStore: WKHTTPCookieStore) {
+        // A sign-in sets several: look once they've settled.
+        cookieCheck?.cancel()
+        cookieCheck = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { self?.checkCookies() }
+        }
+    }
+
+    /// Signed in or out in one frame: the others load their page again.
+    private func checkCookies() {
+        webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
+            guard let self else { return }
+            let names = Set(cookies.filter { $0.domain == self.pageHost }.map { "\($0.name) \($0.path)" })
+            defer { cookieNames = names }
+            // The first look, at load, only takes note.
+            guard let cookieNames, names != cookieNames, Date() > cookiesQuietUntil else { return }
+            cookiesQuietUntil = Date() + 5
+            webView.evaluateJavaScript("window.reloadLive(\(jsonString(pageHost)))")
+        }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -145,6 +194,8 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     /// bust caches) and the text of .md nodes.
     private func sendCanvas() {
         guard let url = document.url, let folderURL else { return }
+        // Frames on this Mac's other name came or went: the page moves to their host.
+        if liveHost != pageHost { return load() }
         fileDates = [:]
         var files: [String: Any] = [:]
         for path in referencedFiles() {
@@ -806,6 +857,11 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         let isMain = navigationAction.targetFrame?.isMainFrame ?? true
+        // Reload (the context menu) would ask the network for the page's made-up address.
+        if isMain, navigationAction.navigationType == .reload {
+            decisionHandler(.cancel)
+            return load()
+        }
         guard navigationAction.navigationType == .linkActivated, let target = navigationAction.request.url else {
             decisionHandler(.allow)
             return

@@ -657,6 +657,16 @@ function waitForServer(el, iframe, url) {
   }, 4000)
 }
 
+// Signed in or out of the dev server (Swift watches its cookies): its other frames load
+// their page again. The entered one is where that happened, and stays where it is.
+window.reloadLive = (hostname) => {
+  for (const node of canvas.nodes) {
+    if (!isLive(node) || node.id === entered || new URL(node.url).hostname !== hostname) continue
+    const iframe = elements.get(node.id)?.el.querySelector('iframe')
+    if (iframe) iframe.src = node.url
+  }
+}
+
 // One banner for the board while frames wait for their dev server, with the command
 // for the project (devServer, from Swift). Copy puts a `cd` in front of it.
 let serverBannerText = ''
