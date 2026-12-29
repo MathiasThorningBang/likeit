@@ -519,7 +519,9 @@ function setLiveHeight(node, height) {
   const was = anchor && box(anchor).y
   relayout()
   if (!anchor || box(anchor).y === was) return
-  view.y -= (box(anchor).y - was) * view.z
+  const shift = (box(anchor).y - was) * view.z
+  view.y -= shift
+  if (gesture?.type === 'pan') gesture.y -= shift // a drag works from where it started
   applyView()
 }
 
@@ -693,9 +695,11 @@ const LOADING_AT_ONCE = 6
 const LOAD_RATE = 40
 const LOAD_SPAN = 10000
 const LOAD_PATIENCE = 8000 // then the next starts, and this one goes on loading
+const LOAD_GIVE_UP = 60000 // a dropped load says nothing: it's tried again, waiting twice as long
+const tries = new WeakMap() // live iframe -> loads given up on
 const liveHellos = new WeakSet() // live iframes that have had a page
 const due = new WeakSet() // live iframes to load: new ones, and after reloadLive
-const arriving = new Map() // iframe -> its load under way, until a hello or load
+const arriving = new WeakMap() // iframe -> its load under way, until a hello or load
 const slots = new Set() // the iframes among them that count towards LOADING_AT_ONCE
 let starts = [] // when the latest loads started
 let rateTimer = 0
@@ -744,20 +748,23 @@ function arrived(iframe) {
   loadLive()
 }
 
-// A refused connection gets no load event: while a page hasn't arrived, ask Swift whether the
+// A load that fails gets no load event: while a page hasn't arrived, ask Swift whether the
 // server is there at all. One that is may be slow, and its page is left to load.
-const serversDown = new Set() // hosts that don't answer
+const serversDown = new Map() // hosts that don't answer -> the timer that asks again
 const serverUp = (url) => webkit.messageHandlers.serverUp.postMessage(url)
 
 async function watchServer(iframe, url, load) {
+  const giveUp = Date.now() + LOAD_GIVE_UP * 2 ** (tries.get(iframe) ?? 0)
   while (iframe.isConnected && arriving.get(iframe) === load) {
     const up = await serverUp(url)
     if (arriving.get(iframe) !== load) return
-    if (!up) {
+    if (!up || Date.now() > giveUp) {
       arriving.delete(iframe)
       slots.delete(iframe)
       due.add(iframe)
-      return serverDown(url)
+      if (!up) return serverDown(url)
+      tries.set(iframe, (tries.get(iframe) ?? 0) + 1)
+      return loadLive()
     }
     await new Promise((resolve) => setTimeout(resolve, 4000))
   }
@@ -766,17 +773,18 @@ async function watchServer(iframe, url, load) {
 function serverDown(url) {
   const host = new URL(url).host
   if (serversDown.has(host)) return
-  serversDown.add(host)
-  markServers()
   const retry = async () => {
-    if (!serversDown.has(host)) return
-    if (await serverUp(url)) serverBack(host)
-    else setTimeout(retry, 4000)
+    const up = await serverUp(url)
+    if (!serversDown.has(host)) return // a hello came in meanwhile
+    if (up) serverBack(host)
+    else serversDown.set(host, setTimeout(retry, 4000))
   }
-  setTimeout(retry, 4000)
+  serversDown.set(host, setTimeout(retry, 4000))
+  markServers()
 }
 
 function serverBack(host) {
+  clearTimeout(serversDown.get(host))
   if (!serversDown.delete(host)) return
   markServers()
   loadLive()
