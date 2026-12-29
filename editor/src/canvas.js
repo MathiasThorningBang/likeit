@@ -1,6 +1,6 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { h, notesList, panelTabs, agentPrompt, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase, written } from './notes-panel.js'
+import { h, notesList, panelTabs, agentPrompt, draftCard, pick as pickNote, toCopy as notesToCopy, flashCopied, pulsePhase, written, replaceKeepingEdit } from './notes-panel.js'
 import './notes-panel.css'
 
 // likeit design tokens: fonts, bundled offline via esbuild dataurl loader
@@ -2559,7 +2559,7 @@ function renderPanel() {
   lastSelected = selected?.id ?? null
   renderPanelTabs()
   const frame = selected ? enteredFrame() : null
-  props.replaceChildren(...(
+  replaceKeepingEdit(props, ...(
     panelTab === 'annotations' ? renderComments()
       : panelTab === 'motion' ? renderMotion()
         : panelTab === 'agents' ? renderDoc('agents', 'AGENTS.md')

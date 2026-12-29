@@ -8,7 +8,7 @@
 // Expects window.__likeitNotes = { frame, folder, theme } and gets the list through
 // likeitNotes.set(list). Swift assigns id, n and dates and writes the file. It also holds
 // the note being written, and hands it back through likeitNotes.restore after a reload.
-import { h, notesList, notesPanel, showButton, draftCard, pick, toCopy, shorten, agentPrompt, flashCopied, copyable, pulsePhase, written } from './notes-panel.js'
+import { h, notesList, notesPanel, showButton, draftCard, pick, toCopy, shorten, agentPrompt, flashCopied, copyable, pulsePhase, written, replaceKeepingEdit } from './notes-panel.js'
 import panelCSS from './notes-panel.css'
 
 (() => {
@@ -166,7 +166,7 @@ import panelCSS from './notes-panel.css'
       parts.push(keep(showButton(open, () => setHidden(false))))
     }
     const scroll = panelLayer.querySelector('.notes-body')?.scrollTop ?? 0
-    panelLayer.replaceChildren(...parts)
+    replaceKeepingEdit(panelLayer, ...parts)
     const body = panelLayer.querySelector('.notes-body')
     if (body) body.scrollTop = scroll
   }

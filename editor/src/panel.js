@@ -2,14 +2,14 @@
 // Annotations (comments.js). Each hands this file its part; this file decides what shows.
 // Contents is there from two headings on and is the tab a document opens on. Without it the
 // panel is Annotations alone, shown while there are notes or block mode is on.
-import { notesPanel, panelTabs, showButton } from './notes-panel.js'
+import { notesPanel, panelTabs, showButton, replaceKeepingEdit } from './notes-panel.js'
 
 let tab = 'contents' // not remembered: every document opens on Contents
 let hidden = false // the panel, hidden with its toggle; remembered
 try { hidden = !!localStorage.getItem('notes-hidden') } catch {}
 let contents = null // () => the Contents body, while the document has two headings or more
 let annotations = { open: 0, total: 0, active: false, body: () => [] }
-let shown = null // the panel, or its show button while hidden
+const layer = document.createElement('div') // holds the panel, or its show button while hidden
 let shownTab = null
 
 export function setContents(body) {
@@ -50,11 +50,10 @@ function renderPanel() {
     next = showButton(annotations.open, () => setHidden(false), contents ? 'Show panel' : 'Show annotations')
   }
   // Keep the list's scroll: a click in it redraws the panel. Another tab starts at the top.
-  const scroll = current === shownTab ? shown?.querySelector('.notes-body')?.scrollTop ?? 0 : 0
-  shown?.remove()
-  shown = next
+  const scroll = current === shownTab ? layer.querySelector('.notes-body')?.scrollTop ?? 0 : 0
   shownTab = current
-  if (next) document.body.append(next)
-  const body = next?.querySelector('.notes-body')
+  if (!layer.isConnected) document.body.append(layer)
+  replaceKeepingEdit(layer, ...(next ? [next] : []))
+  const body = layer.querySelector('.notes-body')
   if (body) body.scrollTop = scroll
 }

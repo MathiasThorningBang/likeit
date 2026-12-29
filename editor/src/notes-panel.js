@@ -53,8 +53,23 @@ export function replyOf(source, openLink) {
 }
 
 // The note being edited. The list is drawn again when the file or the selection
-// changes; the same textarea goes back in, with its text, caret and focus.
-let editing = null // { id, input }
+// changes; the textarea stays where it is, so an accent being composed isn't ended.
+let editing = null // { id, input, slot }
+
+// Like parent.replaceChildren(...next) for what holds a list: the textarea being edited
+// and the elements around it stay in the document, and take the new ones' classes.
+export function replaceKeepingEdit(parent, ...next) {
+  const held = editing && [...parent.childNodes].find((node) => node.contains(editing.input))
+  const i = held ? next.findIndex((node) => node.contains?.(editing.slot)) : -1
+  if (i < 0) return parent.replaceChildren(...next)
+  if (held !== editing.input) {
+    held.className = next[i].className
+    replaceKeepingEdit(held, ...next[i].childNodes)
+  }
+  for (const node of [...parent.childNodes]) if (node !== held) node.remove()
+  held.before(...next.slice(0, i))
+  held.after(...next.slice(i + 1))
+}
 
 // Edit swaps the note for a textarea in place: Enter saves, ⇧Enter is a new line, Esc
 // leaves the note as it was. An empty note isn't saved.
@@ -99,8 +114,8 @@ export function notesList({
 }) {
   // Gone, or taken by the agent while being edited: the note can't change any more.
   if (editing && !list.some((a) => a.id === editing.id && a.status !== 'working')) editing = null
-  // Drawn again while typing: focus the textarea once it's back on the page.
-  if (editing && editing.input.getRootNode().activeElement === editing.input) queueMicrotask(() => editing?.input.focus())
+  // On the page already: replaceKeepingEdit() keeps it there, in the place the slot marks.
+  if (editing) editing.slot = editing.input.isConnected ? h('div') : null
   if (!list.length) return h('section', { class: 'notes-list' }, h('p', { class: 'note' }, empty))
   const open = list.filter((a) => a.status !== 'resolved')
   const resolved = list.length - open.length
@@ -128,7 +143,7 @@ export function notesList({
     h('div', { class: 'comment-head' },
       h('span', { class: 'comment-n', style: a.status === 'working' ? pulsePhase() : null }, a.status === 'resolved' ? '✓' : String(a.n)),
       h('span', { class: 'comment-where' }, whereOf(a))),
-    editing?.id === a.id ? editing.input : h('p', { class: 'comment-note' }, a.note),
+    editing?.id === a.id ? editing.slot ?? editing.input : h('p', { class: 'comment-note' }, a.note),
     a.status === 'resolved' ? h('p', { class: 'comment-done' },
       a.resolvedBy === 'agent' ? 'Resolved by the agent' : 'Resolved') : null,
     a.status === 'working' ? h('p', { class: 'comment-done' }, 'Agent working') : null,
