@@ -27,9 +27,10 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
     private let messageProxy = WeakMessageHandler()
     private(set) var isReady = false
     var onReady: (() -> Void)?
-    /// The note being written and not yet saved, by the page it's on: preview-comments.js
-    /// sends it as it changes and gets it back after a reload. Gone with the tab.
-    private var drafts: [String: [String: Any]] = [:]
+    /// What isn't saved yet, by the page it's on: the note being written ("draft") and the
+    /// edit of a saved one ("editDraft"). preview-comments.js sends each as it changes and
+    /// gets them back after a reload. Gone with the tab.
+    private var drafts: [String: [String: [String: Any]]] = [:]
 
     /// Nothing loads until the offline rules are installed.
     private var isOffline = false
@@ -117,20 +118,22 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
         }
         // Named by the sender: the old page's last message can arrive once the next is loading.
         let page = body["page"] as? String ?? ""
-        if body["action"] as? String == "draft" {
-            drafts[page] = body["draft"] as? [String: Any]
+        if let kind = body["action"] as? String, kind == "draft" || kind == "editDraft" {
+            drafts[page, default: [:]][kind] = body["draft"] as? [String: Any]
             return
         }
         if body["action"] as? String != "ready" { notes.apply(body) }
         sendNotes()
-        if body["action"] as? String == "ready", let draft = drafts[page] { restore(draft) }
+        if body["action"] as? String == "ready", let kept = drafts[page] { restore(kept) }
     }
 
-    private func restore(_ draft: [String: Any]) {
-        var draft = draft
-        // Focusing the box would take the keyboard from whatever else in the window has it.
-        if webView.window?.firstResponder !== webView { draft["focused"] = false }
-        let json = String(data: try! JSONSerialization.data(withJSONObject: draft), encoding: .utf8)!
+    private func restore(_ kept: [String: [String: Any]]) {
+        var kept = kept
+        // Focusing a box would take the keyboard from whatever else in the window has it.
+        if webView.window?.firstResponder !== webView {
+            for kind in kept.keys { kept[kind]?["focused"] = false }
+        }
+        let json = String(data: try! JSONSerialization.data(withJSONObject: kept), encoding: .utf8)!
         webView.evaluateJavaScript("window.likeitNotes?.restore(\(json))", in: nil, in: PreviewNotes.world) { _ in }
     }
 
