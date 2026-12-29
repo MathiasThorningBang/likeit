@@ -1301,11 +1301,20 @@ function fitView() {
   const { x, y, z } = whole
   if (rects.some((r) => r.x * z + x < width && (r.x + r.width) * z + x > 0 &&
     r.y * z + y < height && (r.y + r.height) * z + y > 0)) return whole
-  // Those with their middle within a quarter screen of c's: fitted, all of them are on screen.
-  const near = (c) => rects.filter((r) =>
-    Math.abs(2 * (r.x - c.x) + r.width - c.width) * MIN_ZOOM <= width / 2 &&
-    Math.abs(2 * (r.y - c.y) + r.height - c.height) * MIN_ZOOM <= height / 2)
-  const parts = rects.map(near).map((part) => ({ count: part.length, ...around(part) }))
+  // c and the nodes nearest it, as many as are wholly on screen together at MIN_ZOOM.
+  const near = (c) => {
+    const away = (r) => Math.hypot(r.x + r.width / 2 - c.x - c.width / 2, r.y + r.height / 2 - c.y - c.height / 2)
+    let part = { ...around([c]), count: 1 }
+    for (const r of rects.filter((r) => r !== c).sort((a, b) => away(a) - away(b))) {
+      const minX = Math.min(part.minX, r.x), minY = Math.min(part.minY, r.y - LABEL)
+      const maxX = Math.max(part.maxX, r.x + r.width), maxY = Math.max(part.maxY, r.y + r.height)
+      if ((maxX - minX) * MIN_ZOOM <= width && (maxY - minY) * MIN_ZOOM <= height) {
+        part = { minX, minY, maxX, maxY, count: part.count + 1 }
+      }
+    }
+    return part
+  }
+  const parts = rects.map(near)
   if (view) {
     // By their middles, where a fit puts the screen's: ⌘0 again stays.
     const cx = (width / 2 - view.x) / view.z, cy = (height / 2 - view.y) / view.z
