@@ -51,7 +51,7 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
     private var isPanelReady = false
     /// The page whose notes the panel has.
     private var panelPage: String?
-    /// The same in every tab, as each next shows its notes.
+    /// The same in every tab: the others follow when they're shown (tab.onShow).
     private var hidesPanel: Bool {
         get { UserDefaults.standard.bool(forKey: Self.hidesPanelKey) }
         set { UserDefaults.standard.set(newValue, forKey: Self.hidesPanelKey) }
@@ -81,6 +81,10 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
         state.annotate = { [weak self] in self?.press("annotate") }
         state.showPanel = { [weak self] in self?.setPanelHidden(false) }
         tab.onZoom = { [weak self] in self?.setZoom($0) }
+        tab.onShow = { [weak self] in
+            guard let self, isReady else { return }
+            sendNotes()
+        }
         webView.fileURL = { [url] in url }
         document.onReload = { [weak self] in self?.reload() }
         document.onDiskCheck = { [weak self] in
@@ -278,8 +282,8 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard webView === self.webView else { return }
-        // An image or a text file a link led to has no script to say it's ready.
-        if webView.url?.path != url.path { sendNotes() }
+        // An image a link led to has no script to say it's ready.
+        if let shown = webView.url, shown.scheme == "mdfile", shown.path != url.path { sendNotes() }
         guard !isReady else { return }
         isReady = true
         onReady?()
@@ -308,7 +312,10 @@ final class HTMLViewerController: NSObject, DocumentViewController, WKNavigation
 
     // A link to a missing page leaves the old one on screen.
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if webView === self.webView, let shown = webView.url, shown.scheme == "mdfile" { turnNotes(to: URL(fileURLWithPath: shown.path)) }
+        if webView === self.webView, let shown = webView.url, shown.scheme == "mdfile" {
+            turnNotes(to: URL(fileURLWithPath: shown.path))
+            sendNotes() // and the page says again whether it's being annotated
+        }
     }
 }
 

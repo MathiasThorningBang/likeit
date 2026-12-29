@@ -50,7 +50,7 @@ import panelCSS from './notes-panel.css'
     .pin, .note-draft { pointer-events: auto; }
     .box { position: fixed; box-sizing: border-box; border: calc(1px * var(--scale, 1)) solid var(--color-primary); pointer-events: none; }
     .pin { position: fixed; margin-top: -26px; zoom: var(--scale, 1); }
-    .note-draft { zoom: var(--scale, 1); }
+    .note-draft { zoom: var(--card-scale, 1); }
     .pin.active { box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-primary); }
     .pin.picked { box-shadow: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-primary), 0 2px 6px rgb(0 0 0 / .25); }
   `
@@ -178,12 +178,14 @@ import panelCSS from './notes-panel.css'
     const { card, pin } = draft
     draft.element = element
     card.querySelector('.note-actions span').textContent = element.dataId ?? element.tag
-    // Its usual size on screen, narrower where the page is.
-    const width = Math.min(280, (innerWidth - 16) / scale)
+    // Its usual size on screen, narrower where the page is, and smaller only when that's not enough.
+    const width = Math.max(180, Math.min(280, (innerWidth - 16) / scale))
+    const size = Math.min(scale, (innerWidth - 16) / width)
+    host.style.setProperty('--card-scale', size)
     card.style.width = `${width}px`
-    card.style.left = `${Math.max(8, Math.min(x + 16, innerWidth - (width + 16) * scale)) / scale}px`
+    card.style.left = `${Math.max(8, Math.min(x + 16, innerWidth - (width + 16) * size)) / size}px`
     // Clear of the app's buttons, which lie over the bottom of a page that fills the tab.
-    card.style.top = `${Math.max(8, Math.min(y - 12, innerHeight - 190 * scale)) / scale}px`
+    card.style.top = `${Math.max(8, Math.min(y - 12, innerHeight - 190 * size)) / size}px`
     pin.classList.toggle('lost', lost)
     putPin(pin, x, y)
   }

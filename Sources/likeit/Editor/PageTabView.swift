@@ -35,11 +35,7 @@ final class PageTabView: NSView {
     var panel: NSView? {
         didSet {
             guard panel !== oldValue else { return }
-            // The keyboard was in the panel (its toggle, its last note's Delete): the page has it now.
-            if let oldValue, let focused = window?.firstResponder as? NSView, focused.isDescendant(of: oldValue) {
-                window?.makeFirstResponder(page)
-            }
-            oldValue?.isHidden = true
+            if let oldValue { hide(oldValue) }
             if let panel {
                 // Under the buttons, which a narrow tab has over it.
                 if panel.superview !== self { addSubview(panel, positioned: .below, relativeTo: buttons) }
@@ -47,6 +43,22 @@ final class PageTabView: NSView {
             }
             needsLayout = true
         }
+    }
+
+    /// The keyboard may be in the panel (its toggle, its last note's Delete): the page has it then.
+    private func hide(_ panel: NSView) {
+        if let focused = window?.firstResponder as? NSView, focused.isDescendant(of: panel) {
+            window?.makeFirstResponder(page)
+        }
+        panel.isHidden = true
+    }
+
+    /// The tab is on screen again.
+    var onShow: (() -> Void)?
+
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        onShow?()
     }
 
     /// Before the page gets a new size: its zoom.
@@ -96,7 +108,9 @@ final class PageTabView: NSView {
         device.frame = layout.page.insetBy(dx: -1, dy: -1)
         panel?.frame = layout.panel
         // Over the page it would cover what's being annotated, and the box for the note.
-        panel?.isHidden = layout.panelIsOver && state.annotating
+        if let panel {
+            if layout.panelIsOver && state.annotating { hide(panel) } else { panel.isHidden = false }
+        }
 
         let size = buttons.fittingSize
         buttons.frame = CGRect(x: ((layout.stage.width - size.width) / 2).rounded(),
