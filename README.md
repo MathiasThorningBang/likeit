@@ -96,7 +96,8 @@ Besides the files you open, this is everything likeit touches, and why.
   window that works like a browser: unlike everything else that shows a page of yours in
   likeit, it may use the internet, so it can reach the service your app signs in with. The
   title shows the host you're on. Only you can open it, the pages in it get nothing of
-  likeit's (no scripts, no files) and likeit never reads what you type. Its cookies are
+  likeit's (no way into the app, no files) and likeit never reads what you type. Service
+  workers are off in it, so nothing can lend a frame its internet access. Its cookies are
   the ones your frames use, so they're signed in when you close it. Frames still can't
   reach the internet. Google refuses to sign in inside apps like this one, and a session
   that only lives in localStorage stays in the window: frames have their own.

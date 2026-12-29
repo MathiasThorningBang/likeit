@@ -43,6 +43,7 @@ What doesn't work, so say it instead of trying to get around it:
   Don't change or fake the user agent; offer another way to sign in, such as e-mail and
   password for a test user.
 - **A link in an email** opens in the user's browser, not in likeit.
+- **A login that needs a service worker**: they are off in the sign-in window.
 
 The frames themselves reach nothing but this Mac.
 

@@ -211,7 +211,11 @@ final class SessionModel: ObservableObject {
         showSettings = false
         recentDocs.removeAll { $0 === doc }
         recentDocs.append(doc)
-        recentDocs.dropLast(Self.liveEditorLimit).forEach { editorPool.close($0.id) }
+        // Not a board whose sign-in window is open: it would close in the middle of a login.
+        for doc in recentDocs.dropLast(Self.liveEditorLimit)
+        where (editorPool.controllers[doc.id] as? CanvasController)?.signInWindow == nil {
+            editorPool.close(doc.id)
+        }
         if let url = doc.url { noteRecent(url) }
         updateWindowChrome()
     }

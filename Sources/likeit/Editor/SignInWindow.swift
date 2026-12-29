@@ -6,7 +6,7 @@ import WebKit
 /// (a hosted auth service, a redirect, a popup) works here, and the frames load again after.
 ///
 /// Unlike every other web view in likeit this one has no network rules, so it gets nothing of
-/// the app's: no scripts, message handlers, URL schemes or files. Only the user opens it.
+/// the app's: no message handlers, URL schemes or files. Only the user opens it.
 @MainActor
 final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
     /// How a window gets on screen. Tests keep theirs off it.
@@ -19,6 +19,7 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
     private(set) var windows: [NSWindow] = []
     /// The page didn't load: asked for again, it's tried again.
     private(set) var failed = false
+    private var errorPage: WKNavigation?
 
     init(url: URL, store: WKWebsiteDataStore, over parent: NSWindow?) {
         self.url = url
@@ -27,8 +28,14 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
         config.websiteDataStore = store
         // Popups open on a click, as in a browser.
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        // No service or shared workers. WebKit runs them in a process of their own that keeps
+        // the network rules of whoever started it: started from here, a live frame's worker
+        // would reach the internet. (The other way round, this window's was blocked anyway.)
+        config.userContentController.addUserScript(WKUserScript(
+            source: "delete Navigator.prototype.serviceWorker; delete window.SharedWorker",
+            injectionTime: .atDocumentStart, forMainFrameOnly: false))
         let webView = addWindow(config, size: NSSize(width: 480, height: 720), over: parent)
-        windows[0].title = Self.host(of: url)
+        (windows[0] as? BrowserWindow)?.host = Self.host(of: url)
         webView.load(URLRequest(url: url))
         Self.present(windows[0])
     }
@@ -62,7 +69,8 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
         window.tabbingMode = .disallowed
         window.contentView = webView
         window.delegate = self
-        window.title = "about:blank"
+        window.minSize = NSSize(width: 320, height: 320)
+        window.host = "about:blank"
         if let parent {
             window.setFrameOrigin(NSPoint(x: parent.frame.midX - window.frame.width / 2,
                                           y: parent.frame.midY - window.frame.height / 2))
@@ -71,6 +79,10 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
         }
         windows.append(window)
         return webView
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        (notification.object as? BrowserWindow)?.fitTitle()
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -97,7 +109,8 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
     /// The title follows what is on screen, not where a page says it is going.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard let url = webView.backForwardList.currentItem?.url ?? webView.url else { return }
-        webView.window?.title = Self.host(of: url)
+        (webView.window as? BrowserWindow)?.host = Self.host(of: url)
+        if webView.window === windows.first, navigation != errorPage { failed = false }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -108,10 +121,11 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
         if webView.window === windows.first { failed = true }
         let reason = error.localizedDescription
             .replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-        webView.loadSimulatedRequest(URLRequest(url: url), responseHTML: """
+        let page = webView.loadSimulatedRequest(URLRequest(url: url), responseHTML: """
             <meta name=color-scheme content='light dark'>
             <p style='font: 16px system-ui; padding: 32px'>This page couldn't be opened. \(reason)</p>
             """)
+        if webView.window === windows.first { errorPage = page }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -154,6 +168,8 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
         alert.messageText = "\(frame.securityOrigin.host) says"
         alert.informativeText = message
         for button in buttons { alert.addButton(withTitle: button) }
+        // The sheet is the key window: without this ⌘W goes on to Close File.
+        alert.window.contentView?.addSubview(IgnoreCloseShortcut())
         return await alert.beginSheetModal(for: window)
     }
 
@@ -165,12 +181,41 @@ final class SignInWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindow
 
 /// ⌘W closes this window. The app's Close File would close the board's tab behind it.
 private final class BrowserWindow: NSWindow {
+    var host = "" {
+        didSet { fitTitle() }
+    }
+
+    /// A title is cut at its end, which would hide whose site a long host is. It's cut at
+    /// the front instead.
+    func fitTitle() {
+        let room = frame.width - 110 // the buttons and margins
+        let font = NSFont.titleBarFont(ofSize: 0)
+        var shown = host[...]
+        var text = host
+        while !shown.isEmpty, (text as NSString).size(withAttributes: [.font: font]).width > room {
+            shown = shown.dropFirst()
+            text = "…\(shown)"
+        }
+        title = text
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-           event.charactersIgnoringModifiers == "w" {
+        if event.isCloseShortcut {
             performClose(nil)
             return true
         }
         return super.performKeyEquivalent(with: event)
+    }
+}
+
+private final class IgnoreCloseShortcut: NSView {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool { event.isCloseShortcut }
+}
+
+private extension NSEvent {
+    /// ⌘W, also with Caps Lock on, as the menu has it.
+    var isCloseShortcut: Bool {
+        modifierFlags.intersection([.command, .shift, .option, .control]) == .command
+            && charactersIgnoringModifiers?.lowercased() == "w"
     }
 }
