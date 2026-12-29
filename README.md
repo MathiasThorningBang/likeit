@@ -75,7 +75,7 @@ Besides the files you open, this is everything likeit touches, and why.
     a small notice says so. Turn off Settings › About › Update automatically, and nothing
     is downloaded until you click Update. Sparkle's system profile is off. The
     User-Agent, to likeit.website and to GitHub alike, holds likeit's and Sparkle's
-    version (`likeit/1.4 Sparkle/2.11.1`), not macOS's.
+    version (`likeit/1.4.1 Sparkle/2.11.1`), not macOS's.
   - An app you built from a clone fetches `https://www.likeit.website/latest.json` at
     launch and every 24 hours. If there's a newer version, a small notice offers Update.
     Click it, and likeit fetches from the clone's origin, fast-forwards to the release
