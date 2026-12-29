@@ -7,8 +7,9 @@
 // then annotated. Reload (⌘R) sits beside Annotate.
 // Expects window.__likeitNotes = { frame, folder, theme } and gets the list through
 // likeitNotes.set(list). Swift assigns id, n and dates and writes the file. It also holds
-// the note being written, and hands it back through likeitNotes.restore after a reload.
-import { h, notesList, notesPanel, showButton, draftCard, pick, toCopy, shorten, agentPrompt, flashCopied, copyable, pulsePhase, written } from './notes-panel.js'
+// the note being written and the one being edited, and hands them back through
+// likeitNotes.restore after a reload.
+import { h, notesList, notesPanel, showButton, draftCard, pick, toCopy, shorten, agentPrompt, flashCopied, copyable, pulsePhase, written, restoreEdit, replaceKeepingEdit } from './notes-panel.js'
 import panelCSS from './notes-panel.css'
 
 (() => {
@@ -131,6 +132,26 @@ import panelCSS from './notes-panel.css'
       : null })
   }
 
+  // The same for a saved note being edited in the panel.
+  const keepEdit = (edit) => post({ action: 'editDraft', page, draft: edit })
+  const editNote = (note, text) => post({ action: 'edit', id: note.id, note: text })
+
+  function restoreEditing(saved) {
+    const note = notes.find((n) => n.id === saved.id && n.status !== 'working')
+    // Deleted, or the agent's now: the note can't change any more, as without a reload.
+    if (!note) return keepEdit(null)
+    const edit = restoreEdit(note, saved, editNote, keepEdit)
+    if (!edit) return
+    // A resolved note is behind Show resolved: its box mustn't come back out of sight.
+    if (note.status === 'resolved') showResolved = true
+    renderPanel()
+    if (saved.focused) {
+      edit.input.scrollIntoView({ block: 'nearest' })
+      edit.input.focus()
+    }
+    edit.keep()
+  }
+
   const whereOf = (note) => {
     const el = note.element ?? {}
     return [el.dataId ? `[data-id="${el.dataId}"]` : el.tag, el.text ? `“${shorten(el.text, 40)}”` : null].filter(Boolean).join(' · ')
@@ -157,7 +178,8 @@ import panelCSS from './notes-panel.css'
         onClick: (note, e) => selectNote(note, e),
         onStatus: (note, status) => post({ action: status === 'resolved' ? 'resolve' : 'reopen', id: note.id }),
         onDelete: (note) => { picked.delete(note.id); post({ action: 'delete', id: note.id }) },
-        onEdit: (note, text) => post({ action: 'edit', id: note.id, note: text }),
+        onEdit: editNote,
+        onKeepEdit: keepEdit,
         others,
         onCopyAll: () => post({ action: 'copyAll' }),
         onCopy: copyForAgent,
@@ -166,7 +188,7 @@ import panelCSS from './notes-panel.css'
       parts.push(keep(showButton(open, () => setHidden(false))))
     }
     const scroll = panelLayer.querySelector('.notes-body')?.scrollTop ?? 0
-    panelLayer.replaceChildren(...parts)
+    replaceKeepingEdit(panelLayer, ...parts)
     const body = panelLayer.querySelector('.notes-body')
     if (body) body.scrollTop = scroll
   }
@@ -362,7 +384,10 @@ import panelCSS from './notes-panel.css'
   setInterval(() => { if (notes.length) queue() }, 500)
 
   window.likeitNotes = {
-    restore: restoreDraft,
+    restore({ draft, editDraft }) {
+      if (draft) restoreDraft(draft)
+      if (editDraft) restoreEditing(editDraft)
+    },
     set(list) {
       notes = (list ?? []).filter((n) => n.frame === config.frame)
       const rest = (list ?? []).filter((n) => n.frame !== config.frame && copyable(n))
