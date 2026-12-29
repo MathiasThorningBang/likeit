@@ -589,16 +589,18 @@ final class CanvasController: NSObject, DocumentViewController, WKNavigationDele
         let has = { (folder: URL, name: String) in fm.fileExists(atPath: folder.appendingPathComponent(name).path) }
         guard let folder = Self.upFrom(boardFolder).first(where: { has($0, "package.json") }) else { return nil }
         let lockfiles = [("pnpm-lock.yaml", "pnpm dev"), ("bun.lock", "bun dev"), ("bun.lockb", "bun dev"), ("yarn.lock", "yarn dev"), ("package-lock.json", "npm run dev")]
-        let command = Self.upFrom(folder).lazy.compactMap { dir in lockfiles.first { has(dir, $0.0) }?.1 }.first ?? "npm run dev"
+        // first(where:), as .first would make compactMap eager and look through every folder.
+        let command = Self.upFrom(folder).lazy.compactMap { dir in lockfiles.first { has(dir, $0.0) }?.1 }.first { _ in true } ?? "npm run dev"
         let quoted = "'" + folder.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
         return ["command": command, "folder": folder.lastPathComponent, "copy": "cd \(quoted) && \(command)"]
     }
 
     /// The folder and its parents, short of the home folder.
-    private static func upFrom(_ start: URL) -> some Sequence<URL> {
+    static func upFrom(_ start: URL) -> some Sequence<URL> {
         sequence(first: start) { folder in
+            // Stop at "/" by name: a URL from NSURL (open panel, Finder) goes on to "/..", "/../.." and so on.
             let parent = folder.deletingLastPathComponent()
-            return parent.path == folder.path || parent.path == NSHomeDirectory() ? nil : parent
+            return folder.path == "/" || parent.path == NSHomeDirectory() ? nil : parent
         }
     }
 

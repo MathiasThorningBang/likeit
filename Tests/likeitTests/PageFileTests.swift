@@ -18,4 +18,13 @@ import Testing
         #expect(CanvasController.pageFile(for: url, from: project) == "app/pricing/page.tsx")
         #expect(CanvasController.pageFile(for: url, from: project.appendingPathComponent("likeit")) == "../app/pricing/page.tsx")
     }
+
+    /// The open panel and Finder hand over URLs from NSURL, whose parent of "/" is "/..".
+    @Test func theWalkUpEndsAtTheRoot() {
+        for url in [URL(fileURLWithPath: "/tmp/site/likeit"), NSURL(fileURLWithPath: "/tmp/site/likeit") as URL] {
+            // Capped, so that a walk without an end fails here instead of hanging.
+            let folders = CanvasController.upFrom(url).prefix(10).map(\.path)
+            #expect(folders == ["/tmp/site/likeit", "/tmp/site", "/tmp", "/"])
+        }
+    }
 }
